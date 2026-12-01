@@ -1,0 +1,29 @@
+package com.example.fcc.ui
+
+import android.app.Application
+import com.example.fcc.agent.AgentPhase
+
+open class FccViewModelChatFailure(application: Application) : FccViewModelChatStream(application) {
+
+    internal fun applyChatFailure(convId: String, assistantId: String, e: Exception) {
+        val canceled = chatJob?.isCancelled == true
+        updateAssistantMessage(convId, assistantId) { prev ->
+            if (canceled) {
+                prev.copy(
+                    text = prev.text.ifBlank { "Geração interrompida." },
+                    isStreaming = false,
+                    activePhase = AgentPhase.CANCELLED,
+                    activePhaseLabel = AgentPhase.CANCELLED.defaultLabel,
+                )
+            } else {
+                prev.copy(
+                    text = e.message ?: "Falha na conexão com o proxy local.",
+                    isStreaming = false,
+                    isError = true,
+                    activePhase = AgentPhase.FAILED,
+                    activePhaseLabel = AgentPhase.FAILED.defaultLabel,
+                )
+            }
+        }
+    }
+}

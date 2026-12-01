@@ -1,0 +1,55 @@
+package com.example.fcc.ui
+
+import android.app.Application
+import com.example.fcc.agent.AgentPhase
+import com.example.fcc.agent.AgentProgressSnapshot
+
+open class FccViewModelChatStream(application: Application) : FccViewModelChatImages(application) {
+
+    fun stopChatGeneration() {
+        runtime.agentOrchestrator.cancelActiveRun()
+        chatJob?.cancel()
+        _isChatStreaming.value = false
+        val finalized = _chatMessages.value.map {
+            if (it.isStreaming) {
+                it.copy(
+                    isStreaming = false,
+                    text = it.text.ifBlank { "Geração interrompida." },
+                    activePhase = AgentPhase.CANCELLED,
+                    activePhaseLabel = AgentPhase.CANCELLED.defaultLabel,
+                )
+            } else {
+                it
+            }
+        }
+        _chatMessages.value = finalized
+        _activeConversationId.value?.let { convId ->
+            persistActiveConversation(convId, finalized)
+        }
+    }
+
+    internal fun updateAssistantMessage(
+        convId: String,
+        id: String,
+        transform: (ChatUiMessage) -> ChatUiMessage,
+    ) {
+        if (_activeConversationId.value != convId) return
+        _chatMessages.value = _chatMessages.value.map { msg ->
+            if (msg.id == id) transform(msg) else msg
+        }
+    }
+
+    internal fun ChatUiMessage.withSnapshot(
+        snap: AgentProgressSnapshot,
+        streaming: Boolean = !snap.isFinished,
+    ): ChatUiMessage = copy(
+        text = if (snap.isError) (snap.errorMessage ?: text) else snap.text,
+        thinking = snap.thinking,
+        isStreaming = streaming,
+        isError = snap.isError,
+        agentSteps = snap.steps,
+        previewArtifacts = snap.previewArtifacts,
+        activePhase = snap.phase,
+        activePhaseLabel = snap.phaseLabel,
+    )
+}
