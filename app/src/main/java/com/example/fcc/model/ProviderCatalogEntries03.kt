@@ -1,0 +1,67 @@
+package com.example.fcc.model
+
+internal fun providerCatalogEntries03(): List<ProviderDescriptor> = listOf(
+ProviderDescriptor(
+            providerId = "siliconflow",
+            displayName = "SiliconFlow",
+            websiteUrl = "https://siliconflow.com/",
+            logoFilename = "siliconcloud-color.svg",
+            credentialEnv = "SILICONFLOW_API_KEY",
+            credentialUrl = "https://cloud.siliconflow.com/account/ak",
+            defaultBaseUrl = "https://api.siliconflow.com/v1",
+        ),
+ProviderDescriptor(
+            providerId = "nebius",
+            displayName = "Nebius Token Factory",
+            websiteUrl = "https://tokenfactory.nebius.com/",
+            logoFilename = "nebius.svg",
+            credentialEnv = "NEBIUS_API_KEY",
+            credentialUrl = "https://tokenfactory.nebius.com/project/api-keys",
+            defaultBaseUrl = "https://api.tokenfactory.nebius.com/v1",
+        ),
+ProviderDescriptor(
+            providerId = "chutes",
+            displayName = "Chutes",
+            websiteUrl = "https://chutes.ai/",
+            logoFilename = "chutes.png",
+            credentialEnv = "CHUTES_API_KEY",
+            credentialUrl = "https://chutes.ai/docs/getting-started/authentication",
+            defaultBaseUrl = "https://llm.chutes.ai/v1",
+        ),
+ProviderDescriptor(
+            providerId = "featherless",
+            displayName = "Featherless AI",
+            websiteUrl = "https://featherless.ai/",
+            logoFilename = "featherless-color.svg",
+            credentialEnv = "FEATHERLESS_API_KEY",
+            credentialUrl = "https://featherless.ai/account/api-keys",
+            defaultBaseUrl = "https://api.featherless.ai/v1",
+        ),
+ProviderDescriptor(
+            providerId = "agnes",
+            displayName = "Agnes AI",
+            websiteUrl = "https://agnes-ai.com/",
+            logoFilename = "agnesai.svg",
+            credentialEnv = "AGNES_API_KEY",
+            credentialUrl = "https://agnes-ai.com/",
+            defaultBaseUrl = "https://apihub.agnes-ai.com/v1",
+        ),
+ProviderDescriptor(
+            providerId = "zenmux",
+            displayName = "ZenMux",
+            websiteUrl = "https://zenmux.ai/",
+            logoFilename = "zenmux.svg",
+            credentialEnv = "ZENMUX_API_KEY",
+            credentialUrl = "https://zenmux.ai/platform/pay-as-you-go",
+            defaultBaseUrl = "https://zenmux.ai/api/v1",
+        ),
+ProviderDescriptor(
+            providerId = "wandb",
+            displayName = "W&B Inference",
+            websiteUrl = "https://wandb.ai/site/inference/",
+            logoFilename = "wandb.png",
+            credentialEnv = "WANDB_API_KEY",
+            credentialUrl = "https://wandb.ai/settings",
+            defaultBaseUrl = "https://api.inference.wandb.ai/v1",
+        )
+)

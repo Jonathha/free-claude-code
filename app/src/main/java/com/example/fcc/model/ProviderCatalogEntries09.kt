@@ -1,0 +1,55 @@
+package com.example.fcc.model
+
+internal fun providerCatalogEntries09(): List<ProviderDescriptor> = listOf(
+ProviderDescriptor(
+            providerId = "opper",
+            displayName = "Opper",
+            websiteUrl = "https://opper.ai/",
+            logoFilename = "opper.svg",
+            credentialEnv = "OPPER_API_KEY",
+            credentialUrl = "https://platform.opper.ai/",
+            defaultBaseUrl = "https://api.opper.ai/v3/compat",
+        ),
+ProviderDescriptor(
+            providerId = "ollama_cloud",
+            displayName = "Ollama Cloud",
+            websiteUrl = "https://ollama.com/",
+            logoFilename = "ollama.svg",
+            credentialEnv = "OLLAMA_API_KEY",
+            credentialUrl = "https://ollama.com/settings/keys",
+            defaultBaseUrl = "https://ollama.com/v1",
+        ),
+ProviderDescriptor(
+            providerId = "lmstudio",
+            displayName = "LM Studio",
+            websiteUrl = "https://lmstudio.ai/",
+            logoFilename = "lmstudio.svg",
+            staticCredential = "lm-studio",
+            defaultBaseUrl = "http://localhost:1234/v1",
+            baseUrlEditable = true,
+            localProbePath = "/models",
+            androidNote = "Conecta ao servidor LM Studio rodando localmente (ou Termux/IP da rede).",
+        ),
+ProviderDescriptor(
+            providerId = "llamacpp",
+            displayName = "LLaMA.cpp",
+            websiteUrl = "https://github.com/ggml-org/llama.cpp",
+            logoFilename = "llamacpp.svg",
+            staticCredential = "llamacpp",
+            defaultBaseUrl = "http://localhost:8080/v1",
+            baseUrlEditable = true,
+            localProbePath = "/models",
+            androidNote = "Conecta ao llama-server local (ex: Termux/Shizuku). Altere a porta se colidir com a 8082.",
+        ),
+ProviderDescriptor(
+            providerId = "ollama",
+            displayName = "Ollama",
+            websiteUrl = "https://ollama.com/",
+            logoFilename = "ollama.svg",
+            staticCredential = "ollama",
+            defaultBaseUrl = "http://localhost:11434",
+            baseUrlEditable = true,
+            localProbePath = "/api/tags",
+            androidNote = "Conecta ao Ollama local (ex: dentro do Termux ou rede local).",
+        )
+)
