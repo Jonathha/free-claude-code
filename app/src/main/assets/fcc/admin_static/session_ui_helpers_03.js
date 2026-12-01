@@ -1,4 +1,4 @@
-  function modelControl(id, value, values, registry, onSelect) {
+  function sessionUiModelControl(id, value, values, registry, onSelect) {
     const group = sessionUiNode("div", "session-control session-model-control"),
       label = sessionUiNode("label", "", "Model");
     label.htmlFor = id;
