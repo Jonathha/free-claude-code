@@ -10,14 +10,14 @@ window.CodeSessions = {
     providerNames = new Map(providers.map((provider) => [provider.provider_id, provider.display_name]));
   },
   initialize(client) {
-    api = client;
+    codeSessionsApi = client;
     root = document.getElementById("codeRoot");
     if (desiredPath) activate(desiredPath);
   },
   activate,
   deactivate,
   async refresh(status) {
-    if (!api) return false;
+    if (!codeSessionsApi) return false;
     if (status?.startup) {
       if (catalogInstance !== status.instance_id) {
         catalogTarget = null;
