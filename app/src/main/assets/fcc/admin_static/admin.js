@@ -64,10 +64,6 @@ const VIEW_GROUPS = [
   },
 ];
 
-function viewFromLocation() {
-  return window.location.pathname.split("/")[2] || "providers";
-}
-
 const byId = (id) => document.getElementById(id);
 
 function sourceLabel(source) {
