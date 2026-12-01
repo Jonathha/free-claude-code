@@ -1,5 +1,3 @@
-async function refreshClaudeIntegration(retry = false, { background = false }
-
 function renderVSCodeChatIntegration() {
   const { connected, paths } = vscodeChatIntegration;
   const busy = vscodeChatIntegration.busy || integrationUpdating(vscodeChatIntegration, "vscode-chat");
@@ -29,5 +27,3 @@ function renderVSCodeChatIntegration() {
     });
   }
 }
-
-async function refreshVSCodeChatIntegration(retry = false, { background = false }
