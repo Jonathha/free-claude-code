@@ -1,4 +1,5 @@
-async function list(cursor = null) { "use strict";
+"use strict";
+async function list(cursor = null) {
   const requestEpoch = epoch,
     token = syncToken,
     route = viewToken,
@@ -32,7 +33,7 @@ async function list(cursor = null) { "use strict";
   render();
 }
 
-async function refreshLibrary() { "use strict";
+async function refreshLibrary() {
   listAgain = true;
   if (listFlight) return listFlight;
   listFlight = (async () => {
