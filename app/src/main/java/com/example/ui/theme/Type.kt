@@ -24,8 +24,16 @@ val JetBrainsMonoFamily = FontFamily(
 val MonoTextStyle = TextStyle(
     fontFamily = JetBrainsMonoFamily,
     fontWeight = FontWeight.Normal,
-    fontSize = 12.sp,
-    lineHeight = 18.sp,
+    fontSize = 12.5.sp,
+    lineHeight = 19.sp,
+)
+
+val EditorialBodyStyle = TextStyle(
+    fontFamily = FontFamily.Serif,
+    fontWeight = FontWeight.Normal,
+    fontSize = 16.sp,
+    lineHeight = 25.sp,
+    letterSpacing = 0.1.sp,
 )
 
 val Typography = Typography(

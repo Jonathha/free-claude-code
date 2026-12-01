@@ -1,5 +1,6 @@
 package com.example.fcc.ui.screens
 
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -36,6 +37,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -67,22 +69,29 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.fcc.agent.AgentPhase
+import com.example.fcc.agent.PreviewArtifactRecord
 import com.example.fcc.config.PreparedImageAttachment
 import com.example.fcc.model.FccConfig
 import com.example.fcc.model.ProviderCatalog
 import com.example.fcc.ui.ChatUiMessage
+import com.example.fcc.ui.components.AgentBackgroundStatusBar
+import com.example.fcc.ui.components.AgentSummaryBottomSheet
+import com.example.fcc.ui.components.ChatMarkdownContent
 import com.example.fcc.ui.components.ConnectInitialTarget
 import com.example.fcc.ui.components.ExclusiveGeneratingIndicator
 import com.example.fcc.ui.components.FluidChatComposer
 import com.example.fcc.ui.components.LocalImageThumbnail
+import com.example.fcc.ui.components.PreviewArtifactCard
 import com.example.ui.theme.LocalFccColors
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 private val STARTER_PROMPTS = listOf(
+    "Crie um site aleatório interativo",
+    "Escreva uma função em Kotlin com corrotinas",
+    "Verifique os arquivos do meu workspace",
     "Explique computação quântica de forma simples",
-    "Crie uma função em Kotlin limpa com corrotinas",
-    "Me ajude a organizar minhas tarefas de hoje",
-    "Resuma os pontos principais de um texto",
 )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -93,18 +102,32 @@ fun ChatScreen(
     pendingAttachment: PreparedImageAttachment?,
     isPreparingImage: Boolean,
     isStreaming: Boolean,
-    onAttachImageUri: (android.net.Uri?) -> Unit,
+    onAttachImageUri: (Uri?) -> Unit,
     onRemovePendingImage: () -> Unit,
     onSendMessage: (String) -> Unit,
     onStopStreaming: () -> Unit,
     onOpenConnect: (ConnectInitialTarget) -> Unit,
     onOpenModelPicker: () -> Unit,
     onOpenAdvancedProviders: () -> Unit,
+    onOpenPreview: (PreviewArtifactRecord) -> Unit = {},
+    externalVoiceText: String? = null,
+    isVoiceListening: Boolean = false,
+    voiceLevel: Float = 0f,
+    onToggleVoice: () -> Unit = {},
+    onManualDraftEditDuringVoice: () -> Unit = {},
 ) {
     val colors = LocalFccColors.current
     var draft by rememberSaveable { mutableStateOf("") }
     val listState = rememberLazyListState()
     var shouldAutoScroll by remember { mutableStateOf(true) }
+    var summaryTargetMessageId by remember { mutableStateOf<String?>(null) }
+
+    // Sync real-time voice transcription updates smoothly into the composer draft
+    LaunchedEffect(externalVoiceText) {
+        if (externalVoiceText != null && externalVoiceText != draft) {
+            draft = externalVoiceText
+        }
+    }
 
     val imagePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia(),
@@ -120,7 +143,7 @@ fun ChatScreen(
             config.customProviders.any { it.apiKeys.isNotEmpty() }
     }
 
-    // Track manual user scrolling: if user scrolls up away from the bottom, stop forcing scroll
+    // Track manual user scrolling: if user scrolls up away from bottom, stop forcing scroll
     LaunchedEffect(listState) {
         snapshotFlow {
             Triple(
@@ -146,10 +169,15 @@ fun ChatScreen(
         }
     }
 
-    // Keep following streamed tokens smoothly only while auto-scroll is active
-    val lastTextLen = messages.lastOrNull()?.text?.length ?: 0
-    val lastThinkLen = messages.lastOrNull()?.thinking?.length ?: 0
-    LaunchedEffect(lastTextLen, lastThinkLen, isStreaming) {
+    // Keep following streamed tokens, steps, and preview cards smoothly while auto-scroll is active
+    val lastMsg = messages.lastOrNull()
+    LaunchedEffect(
+        lastMsg?.text?.length ?: 0,
+        lastMsg?.thinking?.length ?: 0,
+        lastMsg?.agentSteps?.size ?: 0,
+        lastMsg?.previewArtifacts?.size ?: 0,
+        isStreaming,
+    ) {
         if (messages.isNotEmpty() && isStreaming && shouldAutoScroll) {
             listState.scrollToItem(messages.lastIndex, Int.MAX_VALUE / 2)
         }
@@ -158,6 +186,7 @@ fun ChatScreen(
     val submitCurrentMessage = {
         val currentDraft = draft
         if ((currentDraft.isNotBlank() || pendingAttachment != null) && !isStreaming && !isPreparingImage) {
+            if (isVoiceListening) onToggleVoice()
             draft = ""
             shouldAutoScroll = true
             onSendMessage(currentDraft)
@@ -327,8 +356,8 @@ fun ChatScreen(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp),
+                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 items(
@@ -343,6 +372,8 @@ fun ChatScreen(
                             AssistantChatBubble(
                                 message = msg,
                                 onConnectAccount = { onOpenConnect(ConnectInitialTarget.CHOOSE) },
+                                onOpenSummary = { summaryTargetMessageId = msg.id },
+                                onOpenPreview = onOpenPreview,
                             )
                         }
                     }
@@ -352,10 +383,18 @@ fun ChatScreen(
 
         FluidChatComposer(
             draft = draft,
-            onDraftChange = { draft = it },
+            onDraftChange = { newText ->
+                if (isVoiceListening && newText != externalVoiceText) {
+                    onManualDraftEditDuringVoice()
+                }
+                draft = newText
+            },
             pendingAttachment = pendingAttachment,
             isPreparingImage = isPreparingImage,
             isStreaming = isStreaming,
+            isVoiceListening = isVoiceListening,
+            voiceLevel = voiceLevel,
+            onToggleVoice = onToggleVoice,
             onPickImage = {
                 imagePickerLauncher.launch(
                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
@@ -364,6 +403,19 @@ fun ChatScreen(
             onRemoveImage = onRemovePendingImage,
             onSend = submitCurrentMessage,
             onStop = onStopStreaming,
+        )
+    }
+
+    val summaryMessage = remember(messages, summaryTargetMessageId) {
+        messages.firstOrNull { it.id == summaryTargetMessageId }
+    }
+    if (summaryMessage != null) {
+        AgentSummaryBottomSheet(
+            steps = summaryMessage.agentSteps,
+            activePhase = summaryMessage.activePhase,
+            activePhaseLabel = summaryMessage.activePhaseLabel,
+            isStreaming = summaryMessage.isStreaming,
+            onDismiss = { summaryTargetMessageId = null },
         )
     }
 }
@@ -397,12 +449,7 @@ private fun UserChatBubble(message: ChatUiMessage) {
             }
             if (message.text.isNotBlank()) {
                 Surface(
-                    shape = RoundedCornerShape(
-                        topStart = 20.dp,
-                        topEnd = 20.dp,
-                        bottomStart = 20.dp,
-                        bottomEnd = 6.dp,
-                    ),
+                    shape = RoundedCornerShape(18.dp),
                     color = colors.panelStrong,
                     border = BorderStroke(1.dp, colors.line),
                 ) {
@@ -411,7 +458,7 @@ private fun UserChatBubble(message: ChatUiMessage) {
                             text = message.text,
                             style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 22.sp),
                             color = colors.textStrong,
-                            modifier = Modifier.padding(horizontal = 15.dp, vertical = 10.dp),
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 11.dp),
                         )
                     }
                 }
@@ -424,14 +471,24 @@ private fun UserChatBubble(message: ChatUiMessage) {
 private fun AssistantChatBubble(
     message: ChatUiMessage,
     onConnectAccount: () -> Unit,
+    onOpenSummary: () -> Unit,
+    onOpenPreview: (PreviewArtifactRecord) -> Unit,
 ) {
     val colors = LocalFccColors.current
     val clipboard = LocalClipboardManager.current
     var showThinking by remember(message.id) { mutableStateOf(false) }
+    var copiedResponse by remember(message.id) { mutableStateOf(false) }
+
+    LaunchedEffect(copiedResponse) {
+        if (copiedResponse) {
+            delay(1800L)
+            copiedResponse = false
+        }
+    }
 
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (message.thinking.isNotBlank()) {
             Surface(
@@ -452,7 +509,7 @@ private fun AssistantChatBubble(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            if (message.isStreaming && message.text.isBlank()) {
+                            if (message.isStreaming && message.text.isBlank() && message.agentSteps.isEmpty()) {
                                 ExclusiveGeneratingIndicator()
                             }
                             Text(
@@ -507,7 +564,12 @@ private fun AssistantChatBubble(
                 }
             }
         } else {
-            val waitingFirstToken = message.isStreaming && message.text.isEmpty() && message.thinking.isEmpty()
+            val waitingFirstToken = message.isStreaming &&
+                message.text.isEmpty() &&
+                message.thinking.isEmpty() &&
+                message.agentSteps.isEmpty() &&
+                message.previewArtifacts.isEmpty()
+
             AnimatedVisibility(
                 visible = waitingFirstToken,
                 enter = fadeIn(tween(150)),
@@ -523,13 +585,37 @@ private fun AssistantChatBubble(
             }
 
             if (message.text.isNotEmpty()) {
-                SelectionContainer {
-                    Text(
-                        text = message.text,
-                        style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 24.sp),
-                        color = colors.textStrong,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                ChatMarkdownContent(text = message.text)
+            }
+
+            // Discreet inline background activity bar ("••• Publicando um artefato >")
+            val hasActivityToShow = message.agentSteps.isNotEmpty() ||
+                (message.isStreaming &&
+                    message.activePhase != AgentPhase.IDLE &&
+                    message.activePhase != AgentPhase.STREAMING_FINAL &&
+                    !waitingFirstToken)
+            if (hasActivityToShow) {
+                AgentBackgroundStatusBar(
+                    steps = message.agentSteps,
+                    activePhase = message.activePhase,
+                    activePhaseLabel = message.activePhaseLabel,
+                    isStreaming = message.isStreaming,
+                    onClick = onOpenSummary,
+                )
+            }
+
+            // Interactive HTML / site preview cards generated by agent
+            if (message.previewArtifacts.isNotEmpty()) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    message.previewArtifacts.forEach { artifact ->
+                        PreviewArtifactCard(
+                            artifact = artifact,
+                            onOpenPreview = { onOpenPreview(artifact) },
+                        )
+                    }
                 }
             }
 
@@ -539,13 +625,16 @@ private fun AssistantChatBubble(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     IconButton(
-                        onClick = { clipboard.setText(AnnotatedString(message.text)) },
-                        modifier = Modifier.size(36.dp),
+                        onClick = {
+                            clipboard.setText(AnnotatedString(message.text))
+                            copiedResponse = true
+                        },
+                        modifier = Modifier.size(34.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Default.ContentCopy,
+                            imageVector = if (copiedResponse) Icons.Default.Check else Icons.Default.ContentCopy,
                             contentDescription = "Copiar resposta",
-                            tint = colors.muted,
+                            tint = if (copiedResponse) colors.accent else colors.muted,
                             modifier = Modifier.size(16.dp),
                         )
                     }

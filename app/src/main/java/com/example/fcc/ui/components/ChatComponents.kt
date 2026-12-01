@@ -54,6 +54,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.CircularProgressIndicator
@@ -84,6 +85,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -425,6 +427,9 @@ fun FluidChatComposer(
     pendingAttachment: PreparedImageAttachment?,
     isPreparingImage: Boolean,
     isStreaming: Boolean,
+    isVoiceListening: Boolean = false,
+    voiceLevel: Float = 0f,
+    onToggleVoice: () -> Unit = {},
     onPickImage: () -> Unit,
     onRemoveImage: () -> Unit,
     onSend: () -> Unit,
@@ -435,10 +440,15 @@ fun FluidChatComposer(
     var showPlusMenu by remember { mutableStateOf(false) }
     val textScrollState = rememberScrollState()
 
-    // Reset internal scroll when draft clears; while typing, BasicTextField BringIntoView keeps cursor visible
+    // Reset internal scroll when draft clears; keep newest spoken/typed line in view while growing
     LaunchedEffect(draft.isEmpty()) {
         if (draft.isEmpty() && textScrollState.value != 0) {
             textScrollState.scrollTo(0)
+        }
+    }
+    LaunchedEffect(draft.length, isVoiceListening) {
+        if (isVoiceListening && textScrollState.maxValue > 0) {
+            textScrollState.animateScrollTo(textScrollState.maxValue)
         }
     }
 
@@ -448,17 +458,29 @@ fun FluidChatComposer(
         animationSpec = tween(160),
         label = "send_btn_bg",
     )
+    val borderColor by animateColorAsState(
+        targetValue = if (isVoiceListening) colors.orange.copy(alpha = 0.78f) else colors.lineStrong,
+        animationSpec = tween(180),
+        label = "composer_border_color",
+    )
+    val micPulseScale by animateFloatAsState(
+        targetValue = if (isVoiceListening) 1f + (voiceLevel.coerceIn(0f, 1f) * 0.24f) else 1f,
+        animationSpec = tween(90),
+        label = "mic_pulse_scale",
+    )
 
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         contentAlignment = Alignment.BottomCenter,
     ) {
         Surface(
-            shape = RoundedCornerShape(26.dp),
+            shape = RoundedCornerShape(28.dp),
             color = colors.input,
-            border = BorderStroke(1.dp, colors.lineStrong),
+            border = BorderStroke(1.dp, borderColor),
+            tonalElevation = 2.dp,
+            shadowElevation = 4.dp,
             modifier = Modifier
                 .widthIn(max = 720.dp)
                 .fillMaxWidth()
@@ -472,7 +494,7 @@ fun FluidChatComposer(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                    .padding(horizontal = 10.dp, vertical = 7.dp),
             ) {
                 // Image attachment preview (if selected or loading)
                 AnimatedVisibility(
@@ -483,7 +505,7 @@ fun FluidChatComposer(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 8.dp),
+                            .padding(start = 6.dp, end = 6.dp, top = 4.dp, bottom = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
@@ -539,16 +561,16 @@ fun FluidChatComposer(
                     }
                 }
 
-                // Bottom row: "+" button | Expanding text field | Send / Stop button
+                // Bottom row: "+" button | Expanding text field | Mic button | Send / Stop button
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.Bottom,
                 ) {
-                    Box(modifier = Modifier.padding(bottom = 2.dp)) {
+                    Box(modifier = Modifier.padding(bottom = 1.dp)) {
                         Box(
                             modifier = Modifier
                                 .minimumInteractiveComponentSize()
-                                .size(40.dp)
+                                .size(38.dp)
                                 .clip(CircleShape)
                                 .background(colors.panelStrong)
                                 .clickable(enabled = !isStreaming && !isPreparingImage) {
@@ -604,16 +626,16 @@ fun FluidChatComposer(
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .heightIn(min = 42.dp, max = 148.dp)
+                            .heightIn(min = 40.dp, max = 152.dp)
                             .verticalScroll(textScrollState)
-                            .padding(vertical = 10.dp, horizontal = 4.dp),
+                            .padding(vertical = 9.dp, horizontal = 4.dp),
                         contentAlignment = Alignment.CenterStart,
                     ) {
                         if (draft.isEmpty()) {
                             Text(
-                                text = "Pergunte qualquer coisa",
+                                text = if (isVoiceListening) "Ouvindo você falar..." else "Pergunte qualquer coisa",
                                 style = MaterialTheme.typography.bodyLarge,
-                                color = colors.muted,
+                                color = if (isVoiceListening) colors.orange else colors.muted,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -624,7 +646,7 @@ fun FluidChatComposer(
                             textStyle = MaterialTheme.typography.bodyLarge.copy(
                                 color = colors.textStrong,
                             ),
-                            cursorBrush = SolidColor(colors.accent),
+                            cursorBrush = SolidColor(colors.orange),
                             keyboardOptions = KeyboardOptions(
                                 capitalization = KeyboardCapitalization.Sentences,
                                 imeAction = ImeAction.Default,
@@ -642,14 +664,59 @@ fun FluidChatComposer(
 
                     Spacer(modifier = Modifier.width(6.dp))
 
+                    // Microphone button with smooth real-time audio pulse ring
+                    Box(
+                        modifier = Modifier
+                            .padding(bottom = 1.dp)
+                            .minimumInteractiveComponentSize()
+                            .size(38.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (isVoiceListening) {
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .graphicsLayer {
+                                        scaleX = micPulseScale
+                                        scaleY = micPulseScale
+                                    }
+                                    .clip(CircleShape)
+                                    .background(colors.orange.copy(alpha = 0.24f)),
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (isVoiceListening) colors.orange else colors.panelStrong
+                                )
+                                .clickable(enabled = !isStreaming, onClick = onToggleVoice)
+                                .semantics {
+                                    contentDescription = if (isVoiceListening) "Parar ditado por voz" else "Ditado por voz"
+                                }
+                                .testTag("composer_mic_button"),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Mic,
+                                contentDescription = null,
+                                tint = if (isVoiceListening) Color.White else colors.muted,
+                                modifier = Modifier.size(19.dp),
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.width(6.dp))
+
                     if (isStreaming) {
                         Box(
                             modifier = Modifier
-                                .padding(bottom = 2.dp)
+                                .padding(bottom = 1.dp)
                                 .minimumInteractiveComponentSize()
-                                .size(40.dp)
+                                .size(38.dp)
                                 .clip(CircleShape)
-                                .background(colors.textStrong)
+                                .background(colors.panelStrong)
                                 .clickable(onClick = onStop)
                                 .semantics { contentDescription = "Parar resposta" }
                                 .testTag("chat_stop_button"),
@@ -658,16 +725,16 @@ fun FluidChatComposer(
                             Icon(
                                 imageVector = Icons.Default.Stop,
                                 contentDescription = null,
-                                tint = colors.bg,
+                                tint = colors.textStrong,
                                 modifier = Modifier.size(18.dp),
                             )
                         }
                     } else {
                         Box(
                             modifier = Modifier
-                                .padding(bottom = 2.dp)
+                                .padding(bottom = 1.dp)
                                 .minimumInteractiveComponentSize()
-                                .size(40.dp)
+                                .size(38.dp)
                                 .clip(CircleShape)
                                 .background(sendBg)
                                 .clickable(enabled = canSend, onClick = onSend)
@@ -679,7 +746,7 @@ fun FluidChatComposer(
                                 imageVector = Icons.AutoMirrored.Filled.Send,
                                 contentDescription = null,
                                 tint = if (canSend) colors.bg else colors.muted,
-                                modifier = Modifier.size(18.dp),
+                                modifier = Modifier.size(17.dp),
                             )
                         }
                     }
