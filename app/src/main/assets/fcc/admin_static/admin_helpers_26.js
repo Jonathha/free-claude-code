@@ -1,5 +1,3 @@
-async function refreshClaudeDesktopIntegration(retry = false, { background = false }
-
 function applyDshDesktopStatus(result) {
   dshDesktopIntegration.connected = result.connected;
   dshDesktopIntegration.paths = result.paths ?? dshDesktopIntegration.paths;
@@ -36,5 +34,3 @@ function renderDshDesktopIntegration() {
     });
   }
 }
-
-async function refreshDshDesktopIntegration(retry = false, { background = false }
