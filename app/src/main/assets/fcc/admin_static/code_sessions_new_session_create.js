@@ -1,6 +1,6 @@
 async function createNewSession(id, readFolder, context) {
   "use strict";
-  await api(`${base}/sessions`, {
+  await codeSessionsApi(`${base}/sessions`, {
     method: "POST",
     body: JSON.stringify({
       session_id: id,
