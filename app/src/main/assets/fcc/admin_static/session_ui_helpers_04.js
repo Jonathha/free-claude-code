@@ -1,4 +1,4 @@
-  function selectControl(id, title, options, value, onChange) {
+  function sessionUiSelectControl(id, title, options, value, onChange) {
     const group = sessionUiNode("label", "session-control"),
       select = sessionUiNode("select");
     select.id = id;
@@ -18,7 +18,7 @@
     return { group, select, update };
   }
 
-  function composer(id, draft, placeholder, onInput, onSend, onStop) {
+  function sessionUiComposer(id, draft, placeholder, onInput, onSend, onStop) {
     const element = sessionUiNode("div", "session-composer"),
       textarea = sessionUiNode("textarea");
     textarea.id = `${id}Composer`;
@@ -47,7 +47,7 @@
     return element;
   }
 
-  function message(role, label) {
+  function sessionUiMessage(role, label) {
     const element = sessionUiNode("article", `session-message ${role}-message`);
     element.append(sessionUiNode("div", "session-message-label", label));
     return element;
