@@ -1,0 +1,188 @@
+package com.example.fcc.agent
+
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+
+object LocalToolRegistry {
+
+    fun buildAnthropicToolsSchema(): JsonArray = buildJsonArray {
+        add(buildJsonObject {
+            put("name", "get_environment_capabilities")
+            put(
+                "description",
+                "Inspeciona as capacidades reais do ambiente Android atual: workspace, diretório atual, status real do Shizuku, binários disponíveis, modelo ativo e estado do proxy. Use antes de presumir qualquer ferramenta ou permissão."
+            )
+            put("input_schema", buildJsonObject {
+                put("type", "object")
+                put("properties", buildJsonObject {})
+            })
+        })
+
+        add(buildJsonObject {
+            put("name", "run_terminal_command")
+            put(
+                "description",
+                "Executa um comando shell não-interativo no terminal Android oculto do aplicativo e retorna stdout, stderr, exit_code e cwd. O diretório de trabalho persiste entre chamadas. Use apenas comandos reais e nunca tente comandos destrutivos ou interativos (como top/vim)."
+            )
+            put("input_schema", buildJsonObject {
+                put("type", "object")
+                put("properties", buildJsonObject {
+                    put("command", buildJsonObject {
+                        put("type", "string")
+                        put("description", "Comando shell a executar.")
+                    })
+                    put("cwd", buildJsonObject {
+                        put("type", "string")
+                        put("description", "Diretório de trabalho opcional para esta execução.")
+                    })
+                    put("use_shizuku", buildJsonObject {
+                        put("type", "boolean")
+                        put("description", "Defina true somente se a operação exigir privilégio de shell (uid 2000) e o Shizuku estiver autorizado.")
+                    })
+                    put("timeout_ms", buildJsonObject {
+                        put("type", "integer")
+                        put("description", "Tempo máximo em milissegundos (1000 a 45000). Padrão: 15000.")
+                    })
+                })
+                put("required", buildJsonArray { add(kotlinx.serialization.json.JsonPrimitive("command")) })
+            })
+        })
+
+        add(buildJsonObject {
+            put("name", "list_directory")
+            put(
+                "description",
+                "Lista arquivos e subdiretórios em um caminho. Se omitido, lista o diretório de trabalho atual."
+            )
+            put("input_schema", buildJsonObject {
+                put("type", "object")
+                put("properties", buildJsonObject {
+                    put("path", buildJsonObject {
+                        put("type", "string")
+                        put("description", "Caminho absoluto ou relativo ao workspace.")
+                    })
+                    put("max_depth", buildJsonObject {
+                        put("type", "integer")
+                        put("description", "Profundidade máxima de listagem (1 a 3). Padrão: 1.")
+                    })
+                })
+            })
+        })
+
+        add(buildJsonObject {
+            put("name", "read_file")
+            put(
+                "description",
+                "Lê o conteúdo de um arquivo de texto de forma segura e paginada por linhas."
+            )
+            put("input_schema", buildJsonObject {
+                put("type", "object")
+                put("properties", buildJsonObject {
+                    put("path", buildJsonObject {
+                        put("type", "string")
+                        put("description", "Caminho do arquivo.")
+                    })
+                    put("start_line", buildJsonObject {
+                        put("type", "integer")
+                        put("description", "Linha inicial (1-indexed). Padrão: 1.")
+                    })
+                    put("end_line", buildJsonObject {
+                        put("type", "integer")
+                        put("description", "Linha final (1-indexed). Padrão: 250.")
+                    })
+                })
+                put("required", buildJsonArray { add(kotlinx.serialization.json.JsonPrimitive("path")) })
+            })
+        })
+
+        add(buildJsonObject {
+            put("name", "write_file")
+            put(
+                "description",
+                "Cria ou sobrescreve um arquivo dentro do workspace do aplicativo e retorna confirmação com tamanho real gravado."
+            )
+            put("input_schema", buildJsonObject {
+                put("type", "object")
+                put("properties", buildJsonObject {
+                    put("path", buildJsonObject {
+                        put("type", "string")
+                        put("description", "Caminho relativo ao workspace ou caminho completo dentro do workspace.")
+                    })
+                    put("content", buildJsonObject {
+                        put("type", "string")
+                        put("description", "Conteúdo textual completo a gravar.")
+                    })
+                })
+                put("required", buildJsonArray {
+                    add(kotlinx.serialization.json.JsonPrimitive("path"))
+                    add(kotlinx.serialization.json.JsonPrimitive("content"))
+                })
+            })
+        })
+
+        add(buildJsonObject {
+            put("name", "search_files")
+            put(
+                "description",
+                "Busca texto ou nomes de arquivos dentro de um diretório."
+            )
+            put("input_schema", buildJsonObject {
+                put("type", "object")
+                put("properties", buildJsonObject {
+                    put("query", buildJsonObject {
+                        put("type", "string")
+                        put("description", "Texto ou trecho a buscar.")
+                    })
+                    put("path", buildJsonObject {
+                        put("type", "string")
+                        put("description", "Diretório raiz da busca (padrão: workspace).")
+                    })
+                })
+                put("required", buildJsonArray { add(kotlinx.serialization.json.JsonPrimitive("query")) })
+            })
+        })
+
+        add(buildJsonObject {
+            put("name", "inspect_device_info")
+            put(
+                "description",
+                "Obtém diagnóstico seguro e real do dispositivo Android (modelo, SDK, ABIs, armazenamento livre, Shizuku e estado do proxy local)."
+            )
+            put("input_schema", buildJsonObject {
+                put("type", "object")
+                put("properties", buildJsonObject {})
+            })
+        })
+
+        add(buildJsonObject {
+            put("name", "publish_preview")
+            put(
+                "description",
+                "Publica uma página HTML/CSS/JS autocontida como prévia interativa para o usuário abrir diretamente na interface."
+            )
+            put("input_schema", buildJsonObject {
+                put("type", "object")
+                put("properties", buildJsonObject {
+                    put("title", buildJsonObject {
+                        put("type", "string")
+                        put("description", "Título curto exibido no cartão e no topo do preview.")
+                    })
+                    put("html", buildJsonObject {
+                        put("type", "string")
+                        put("description", "Documento HTML completo (incluindo <style> e <script> se necessário).")
+                    })
+                    put("filename", buildJsonObject {
+                        put("type", "string")
+                        put("description", "Nome opcional do arquivo .html no workspace.")
+                    })
+                })
+                put("required", buildJsonArray {
+                    add(kotlinx.serialization.json.JsonPrimitive("title"))
+                    add(kotlinx.serialization.json.JsonPrimitive("html"))
+                })
+            })
+        })
+    }
+}

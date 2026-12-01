@@ -1,0 +1,374 @@
+package com.example.fcc.agent
+
+import android.content.Context
+import android.os.Build
+import android.os.StatFs
+import com.example.fcc.config.AssetExtractor
+import com.example.fcc.config.SecureConfigStore
+import com.example.fcc.proxy.FccProxyServer
+import com.example.fcc.proxy.ProxyLogBuffer
+import com.example.fcc.shizuku.ShizukuManager
+import com.example.fcc.shizuku.ShizukuStatus
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
+
+data class ShellExecutionOutput(
+    val exitCode: Int,
+    val stdout: String,
+    val stderr: String,
+    val cwd: String,
+    val usedShizuku: Boolean,
+    val uid: Int?,
+    val timedOut: Boolean = false,
+    val blockedByPolicy: Boolean = false,
+)
+
+/**
+ * Hidden local Android terminal bridge dedicated to the AI agent.
+ * Maintains working directory across commands, enforces safety policies,
+ * probes real environment binaries, and routes to Shizuku only when actually authorized.
+ */
+class AgentTerminalBridge(
+    private val context: Context,
+    private val configStore: SecureConfigStore,
+    private val assetExtractor: AssetExtractor,
+    private val proxyServer: FccProxyServer,
+    private val shizukuManager: ShizukuManager,
+    private val logBuffer: ProxyLogBuffer,
+) {
+    private val cwdRef = AtomicReference(assetExtractor.workspaceDir.absolutePath)
+    private val activeProcess = AtomicReference<Process?>(null)
+
+    @Volatile
+    private var cachedBinaries: List<String>? = null
+
+    fun currentWorkingDirectory(): String {
+        val cur = File(cwdRef.get())
+        if (!cur.exists() || !cur.isDirectory) {
+            assetExtractor.workspaceDir.mkdirs()
+            cwdRef.set(assetExtractor.workspaceDir.absolutePath)
+        }
+        return cwdRef.get()
+    }
+
+    fun resetWorkingDirectory() {
+        assetExtractor.workspaceDir.mkdirs()
+        cwdRef.set(assetExtractor.workspaceDir.absolutePath)
+    }
+
+    fun cancelActiveExecution() {
+        activeProcess.getAndSet(null)?.let { proc ->
+            runCatching { proc.destroyForcibly() }
+        }
+    }
+
+    suspend fun probeCapabilities(): AgentCapabilitiesSnapshot = withContext(Dispatchers.IO) {
+        val cfg = configStore.current()
+        val shizuku = shizukuManager.refreshStatus()
+        val shizukuReady = shizuku is ShizukuStatus.Ready
+        val shizukuUid = (shizuku as? ShizukuStatus.Ready)?.uid
+        val binaries = cachedBinaries ?: detectAvailableBinaries().also { cachedBinaries = it }
+
+        val freeMb = runCatching {
+            val stat = StatFs(assetExtractor.workspaceDir.absolutePath)
+            (stat.availableBytes / (1024L * 1024L))
+        }.getOrDefault(0L)
+
+        AgentCapabilitiesSnapshot(
+            workspacePath = assetExtractor.workspaceDir.absolutePath,
+            filesDirPath = context.filesDir.absolutePath,
+            currentWorkingDir = currentWorkingDirectory(),
+            shizukuStatusLabel = shizuku.label,
+            shizukuReady = shizukuReady,
+            shizukuUid = shizukuUid,
+            availableBinaries = binaries,
+            deviceModel = "${Build.MANUFACTURER} ${Build.MODEL}".trim(),
+            androidSdkInt = Build.VERSION.SDK_INT,
+            supportedAbis = Build.SUPPORTED_ABIS?.toList().orEmpty(),
+            freeSpaceMb = freeMb,
+            proxyRunning = proxyServer.isRunning(),
+            proxyPort = cfg.port,
+            activeModelRef = cfg.model,
+        )
+    }
+
+    suspend fun executeCommand(
+        command: String,
+        cwdOverride: String? = null,
+        useShizuku: Boolean = false,
+        timeoutMs: Long = 15_000L,
+    ): ShellExecutionOutput = withContext(Dispatchers.IO) {
+        val trimmed = command.trim()
+        if (trimmed.isEmpty()) {
+            return@withContext ShellExecutionOutput(
+                exitCode = 2,
+                stdout = "",
+                stderr = "Comando vazio.",
+                cwd = currentWorkingDirectory(),
+                usedShizuku = false,
+                uid = null,
+            )
+        }
+
+        val policyViolation = checkCommandPolicy(trimmed)
+        if (policyViolation != null) {
+            logBuffer.warn("AgentTerminal", "Blocked command by safety policy: $policyViolation")
+            return@withContext ShellExecutionOutput(
+                exitCode = 126,
+                stdout = "",
+                stderr = policyViolation,
+                cwd = currentWorkingDirectory(),
+                usedShizuku = false,
+                uid = null,
+                blockedByPolicy = true,
+            )
+        }
+
+        val targetDir = resolveWorkingDirectory(cwdOverride)
+        if (targetDir == null) {
+            return@withContext ShellExecutionOutput(
+                exitCode = 1,
+                stdout = "",
+                stderr = "Diretório de trabalho inválido ou inacessível: ${cwdOverride ?: currentWorkingDirectory()}",
+                cwd = currentWorkingDirectory(),
+                usedShizuku = false,
+                uid = null,
+            )
+        }
+
+        // Pure directory change command
+        val pureCd = parsePureCd(trimmed)
+        if (pureCd != null) {
+            val nextDir = resolveCandidateDir(targetDir, pureCd)
+            return@withContext if (nextDir != null && nextDir.isDirectory && !isSensitivePath(nextDir)) {
+                cwdRef.set(nextDir.absolutePath)
+                ShellExecutionOutput(
+                    exitCode = 0,
+                    stdout = nextDir.absolutePath,
+                    stderr = "",
+                    cwd = nextDir.absolutePath,
+                    usedShizuku = false,
+                    uid = null,
+                )
+            } else {
+                ShellExecutionOutput(
+                    exitCode = 1,
+                    stdout = "",
+                    stderr = "cd: diretório inexistente ou restrito: $pureCd",
+                    cwd = targetDir.absolutePath,
+                    usedShizuku = false,
+                    uid = null,
+                )
+            }
+        }
+
+        val clampedTimeout = timeoutMs.coerceIn(1_000L, 45_000L)
+
+        if (useShizuku) {
+            val status = shizukuManager.refreshStatus()
+            if (status !is ShizukuStatus.Ready) {
+                return@withContext ShellExecutionOutput(
+                    exitCode = 126,
+                    stdout = "",
+                    stderr = "Shizuku não está pronto no momento (${status.label}). Execute sem use_shizuku para usar o sandbox local ou peça ao usuário para autorizar o Shizuku.",
+                    cwd = targetDir.absolutePath,
+                    usedShizuku = false,
+                    uid = null,
+                )
+            }
+            val shizukuRes = shizukuManager.executeShell(
+                command = trimmed,
+                cwd = targetDir.absolutePath,
+                timeoutMs = clampedTimeout,
+            )
+            return@withContext ShellExecutionOutput(
+                exitCode = shizukuRes.exitCode,
+                stdout = truncateOutput(shizukuRes.stdout),
+                stderr = truncateOutput(shizukuRes.stderr),
+                cwd = targetDir.absolutePath,
+                usedShizuku = true,
+                uid = shizukuRes.uid,
+                timedOut = shizukuRes.exitCode == 124 && shizukuRes.stderr.contains("Timed out"),
+            )
+        }
+
+        runLocalSandboxProcess(trimmed, targetDir, clampedTimeout)
+    }
+
+    private fun runLocalSandboxProcess(
+        command: String,
+        workDir: File,
+        timeoutMs: Long,
+    ): ShellExecutionOutput {
+        return runCatching {
+            val pb = ProcessBuilder("sh", "-c", command).directory(workDir)
+            val env = pb.environment()
+            env["HOME"] = assetExtractor.workspaceDir.absolutePath
+            env["TMPDIR"] = context.cacheDir.absolutePath
+            env["FCC_WORKSPACE"] = assetExtractor.workspaceDir.absolutePath
+
+            val process = pb.start()
+            activeProcess.set(process)
+
+            val stdoutBuf = StringBuilder()
+            val stderrBuf = StringBuilder()
+
+            val tOut = Thread {
+                runCatching {
+                    process.inputStream.bufferedReader().useLines { lines ->
+                        lines.forEach { line ->
+                            if (stdoutBuf.length < MAX_OUTPUT_CHARS) {
+                                stdoutBuf.appendLine(line)
+                            }
+                        }
+                    }
+                }
+            }
+            val tErr = Thread {
+                runCatching {
+                    process.errorStream.bufferedReader().useLines { lines ->
+                        lines.forEach { line ->
+                            if (stderrBuf.length < MAX_OUTPUT_CHARS) {
+                                stderrBuf.appendLine(line)
+                            }
+                        }
+                    }
+                }
+            }
+            tOut.start()
+            tErr.start()
+
+            val finished = process.waitFor(timeoutMs, TimeUnit.MILLISECONDS)
+            if (!finished) {
+                process.destroyForcibly()
+                activeProcess.compareAndSet(process, null)
+                tOut.join(400)
+                tErr.join(400)
+                ShellExecutionOutput(
+                    exitCode = 124,
+                    stdout = truncateOutput(stdoutBuf.toString().trimEnd()),
+                    stderr = truncateOutput((stderrBuf.toString() + "\n[Tempo limite excedido após ${timeoutMs}ms]").trim()),
+                    cwd = workDir.absolutePath,
+                    usedShizuku = false,
+                    uid = android.os.Process.myUid(),
+                    timedOut = true,
+                )
+            } else {
+                activeProcess.compareAndSet(process, null)
+                tOut.join(800)
+                tErr.join(800)
+                ShellExecutionOutput(
+                    exitCode = process.exitValue(),
+                    stdout = truncateOutput(stdoutBuf.toString().trimEnd()),
+                    stderr = truncateOutput(stderrBuf.toString().trimEnd()),
+                    cwd = workDir.absolutePath,
+                    usedShizuku = false,
+                    uid = android.os.Process.myUid(),
+                )
+            }
+        }.getOrElse { err ->
+            activeProcess.set(null)
+            ShellExecutionOutput(
+                exitCode = 1,
+                stdout = "",
+                stderr = err.message ?: err.javaClass.simpleName,
+                cwd = workDir.absolutePath,
+                usedShizuku = false,
+                uid = null,
+            )
+        }
+    }
+
+    private fun detectAvailableBinaries(): List<String> {
+        val candidates = listOf(
+            "sh", "ls", "cat", "grep", "find", "sed", "awk", "head", "tail", "wc",
+            "mkdir", "cp", "mv", "touch", "chmod", "uname", "id", "df", "du", "ps",
+            "toybox", "busybox", "getprop", "pm", "am", "dumpsys", "curl", "python3", "git",
+        )
+        return runCatching {
+            val script = candidates.joinToString("; ") { bin ->
+                "command -v $bin >/dev/null 2>&1 && echo $bin"
+            }
+            val proc = ProcessBuilder("sh", "-c", script)
+                .directory(assetExtractor.workspaceDir)
+                .start()
+            val out = proc.inputStream.bufferedReader().readText()
+            proc.waitFor(3, TimeUnit.SECONDS)
+            out.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.distinct().toList()
+        }.getOrElse { listOf("sh", "ls", "cat") }
+    }
+
+    fun isSensitivePath(file: File): Boolean {
+        val path = runCatching { file.canonicalPath }.getOrElse { file.absolutePath }.lowercase()
+        return SENSITIVE_PATH_TOKENS.any { path.contains(it) }
+    }
+
+    private fun resolveWorkingDirectory(override: String?): File? {
+        val base = File(currentWorkingDirectory())
+        val resolved = if (override.isNullOrBlank()) base else resolveCandidateDir(base, override)
+        if (resolved == null || !resolved.exists() || !resolved.isDirectory) return null
+        if (isSensitivePath(resolved)) return null
+        return resolved
+    }
+
+    private fun resolveCandidateDir(base: File, rawPath: String): File? {
+        val expanded = if (rawPath == "~" || rawPath.startsWith("~/")) {
+            assetExtractor.workspaceDir.absolutePath + rawPath.removePrefix("~")
+        } else {
+            rawPath
+        }
+        val f = if (expanded.startsWith("/")) File(expanded) else File(base, expanded)
+        return runCatching { f.canonicalFile }.getOrNull()
+    }
+
+    private fun parsePureCd(command: String): String? {
+        if (!command.startsWith("cd")) return null
+        if (command == "cd") return assetExtractor.workspaceDir.absolutePath
+        if (!command.startsWith("cd ")) return null
+        val arg = command.removePrefix("cd").trim()
+        if (arg.contains("&&") || arg.contains(";") || arg.contains("|")) return null
+        return arg.trim('"', '\'')
+    }
+
+    private fun checkCommandPolicy(cmd: String): String? {
+        val lower = cmd.lowercase()
+        for ((pattern, reason) in BLOCKED_COMMAND_PATTERNS) {
+            if (pattern.containsMatchIn(lower)) {
+                return "Operação bloqueada pela política de segurança local: $reason"
+            }
+        }
+        if (SENSITIVE_PATH_TOKENS.any { lower.contains(it) }) {
+            return "Acesso bloqueado: arquivos internos de credenciais, chaves e configurações criptografadas não podem ser lidos pelo agente."
+        }
+        return null
+    }
+
+    private fun truncateOutput(raw: String): String {
+        val clean = raw.trimEnd()
+        if (clean.length <= MAX_OUTPUT_CHARS) return clean
+        return clean.take(MAX_OUTPUT_CHARS) + "\n... [saída truncada em $MAX_OUTPUT_CHARS caracteres]"
+    }
+
+    companion object {
+        private const val MAX_OUTPUT_CHARS = 14_000
+        private val SENSITIVE_PATH_TOKENS = listOf(
+            "fcc_secure_config",
+            ".fcc_test_keystore",
+            "shared_prefs",
+            "fcc_chat_history",
+            "androidkeystore",
+        )
+        private val BLOCKED_COMMAND_PATTERNS = listOf(
+            Regex("""\brm\s+-[a-z]*r[a-z]*f[a-z]*\s+(/|\*|\.\.)""") to "remoção recursiva ampla ou na raiz",
+            Regex("""\brm\s+-[a-z]*f[a-z]*r[a-z]*\s+(/|\*|\.\.)""") to "remoção recursiva ampla ou na raiz",
+            Regex("""\b(mkfs|wipefs|fdisk|parted)\b""") to "formatação ou particionamento de disco",
+            Regex("""\bdd\s+if=""") to "gravação direta em dispositivo de bloco",
+            Regex("""\b(reboot|shutdown|poweroff|halt)\b""") to "reinicialização ou desligamento do sistema",
+            Regex(""":\(\)\s*\{""") to "fork bomb",
+            Regex("""\bchmod\s+(-R\s+)?777\s+/""") to "alteração ampla de permissões na raiz",
+        )
+    }
+}

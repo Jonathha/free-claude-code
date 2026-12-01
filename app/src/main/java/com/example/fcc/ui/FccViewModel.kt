@@ -5,6 +5,9 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.fcc.FccRuntime
+import com.example.fcc.agent.AgentPhase
+import com.example.fcc.agent.AgentStepRecord
+import com.example.fcc.agent.PreviewArtifactRecord
 import com.example.fcc.auth.OpenAiDeviceCodeSession
 import com.example.fcc.auth.OpenAiPkceSession
 import com.example.fcc.auth.WebAuthState
@@ -22,8 +25,6 @@ import com.example.fcc.model.ThemeMode
 import com.example.fcc.proxy.ProviderCheckResult
 import com.example.fcc.proxy.ProxyLogEntry
 import com.example.fcc.proxy.ProxyServerState
-import com.example.fcc.proxy.WireTranslators
-import com.example.fcc.proxy.WireTranslators.jsonPrimitiveOrNull
 import com.example.fcc.shizuku.ShizukuStatus
 import com.example.fcc.terminal.TerminalSession
 import kotlinx.coroutines.Dispatchers
@@ -32,22 +33,13 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
-import okhttp3.Call
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
 import java.util.UUID
-import java.util.concurrent.TimeUnit
 
 data class ChatUiMessage(
     val id: String = UUID.randomUUID().toString(),
@@ -59,6 +51,10 @@ data class ChatUiMessage(
     val imageMimeType: String? = null,
     val isStreaming: Boolean = false,
     val isError: Boolean = false,
+    val agentSteps: List<AgentStepRecord> = emptyList(),
+    val previewArtifacts: List<PreviewArtifactRecord> = emptyList(),
+    val activePhase: AgentPhase = AgentPhase.IDLE,
+    val activePhaseLabel: String = "",
 )
 
 data class ChatConversationSummary(
@@ -71,12 +67,6 @@ data class ChatConversationSummary(
 class FccViewModel(application: Application) : AndroidViewModel(application) {
 
     private val runtime = FccRuntime.get(application)
-
-    private val chatHttp = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(180, TimeUnit.SECONDS)
-        .writeTimeout(30, TimeUnit.SECONDS)
-        .build()
 
     val config: StateFlow<FccConfig> = runtime.configStore.config
     val serverState: StateFlow<ProxyServerState> = runtime.proxyServer.state
@@ -125,7 +115,6 @@ class FccViewModel(application: Application) : AndroidViewModel(application) {
     val openAiDeviceSession: StateFlow<OpenAiDeviceCodeSession?> = _openAiDeviceSession.asStateFlow()
 
     private var chatJob: Job? = null
-    private var activeCall: Call? = null
     private var devicePollJob: Job? = null
 
     init {
@@ -277,10 +266,12 @@ class FccViewModel(application: Application) : AndroidViewModel(application) {
             text = "",
             modelLabel = activeModel.substringAfter('/'),
             isStreaming = true,
+            activePhase = AgentPhase.RECEIVING_REQUEST,
+            activePhaseLabel = AgentPhase.RECEIVING_REQUEST.defaultLabel,
         )
 
         val historyBefore = _chatMessages.value.filterNot {
-            it.isError || (it.role == "assistant" && it.text.isBlank())
+            it.isError || (it.role == "assistant" && it.text.isBlank() && it.previewArtifacts.isEmpty())
         }
         val nextMessages = _chatMessages.value + userMsg + placeholderAssistant
         _chatMessages.value = nextMessages
@@ -300,9 +291,8 @@ class FccViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
 
-                val latestCfg = config.value
-                val payloadMessages = withContext(Dispatchers.IO) {
-                    buildJsonArray {
+                val initialApiMessages = withContext(Dispatchers.IO) {
+                    buildList {
                         historyBefore.forEach { msg ->
                             add(buildApiMessageJson(msg, preloadedBase64 = null))
                         }
@@ -310,110 +300,32 @@ class FccViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
 
-                val payload = buildJsonObject {
-                    put("model", latestCfg.model)
-                    put("max_tokens", 8192)
-                    put("stream", true)
-                    put("system", "Você é um assistente de IA prestativo. Responda de forma clara e direta no idioma do usuário.")
-                    put("messages", payloadMessages)
-                }
-
-                val reqBuilder = Request.Builder()
-                    .url("http://127.0.0.1:${latestCfg.port}/v1/messages")
-                    .header("content-type", "application/json")
-                    .header("anthropic-version", "2023-06-01")
-                    .post(payload.toString().toRequestBody("application/json".toMediaType()))
-
-                if (latestCfg.proxyAuthEnabled && latestCfg.proxyAuthToken.isNotBlank()) {
-                    reqBuilder.header("x-api-key", latestCfg.proxyAuthToken)
-                    reqBuilder.header("Authorization", "Bearer ${latestCfg.proxyAuthToken}")
-                }
-
-                val textBuf = StringBuilder()
-                val thinkBuf = StringBuilder()
-
-                withContext(Dispatchers.IO) {
-                    val call = chatHttp.newCall(reqBuilder.build())
-                    activeCall = call
-                    call.execute().use { resp ->
-                        if (!resp.isSuccessful) {
-                            val errBody = resp.body?.string().orEmpty()
-                            val parsedErr = runCatching {
-                                val obj = WireTranslators.parseObject(errBody)
-                                (obj["error"] as? JsonObject)?.get("message")?.jsonPrimitiveOrNull()?.contentOrNull
-                                    ?: obj["message"]?.jsonPrimitiveOrNull()?.contentOrNull
-                            }.getOrNull()
-                            val readable = parsedErr?.takeIf { it.isNotBlank() }
-                                ?: "Não foi possível obter resposta (HTTP ${resp.code}). Conecte sua conta ChatGPT ou Gemini."
-                            updateAssistantMessage(convId, assistantId) {
-                                it.copy(text = readable, isStreaming = false, isError = true)
-                            }
-                            return@withContext
-                        }
-
-                        val source = resp.body?.source()
-                        if (source == null) {
-                            updateAssistantMessage(convId, assistantId) {
-                                it.copy(text = "Resposta vazia do servidor local.", isStreaming = false, isError = true)
-                            }
-                            return@withContext
-                        }
-
-                        var lastUiFlushMs = 0L
-                        while (isActive && !source.exhausted()) {
-                            val line = source.readUtf8Line() ?: break
-                            if (!line.startsWith("data:")) continue
-                            val data = line.removePrefix("data:").trim()
-                            if (data.isBlank() || data == "[DONE]") continue
-                            val evt = runCatching { WireTranslators.parseObject(data) }.getOrNull() ?: continue
-                            when (evt["type"]?.jsonPrimitiveOrNull()?.contentOrNull) {
-                                "content_block_delta" -> {
-                                    val delta = evt["delta"] as? JsonObject ?: continue
-                                    when (delta["type"]?.jsonPrimitiveOrNull()?.contentOrNull) {
-                                        "text_delta" -> {
-                                            val chunk = delta["text"]?.jsonPrimitiveOrNull()?.contentOrNull.orEmpty()
-                                            if (chunk.isNotEmpty()) {
-                                                textBuf.append(chunk)
-                                                val now = System.currentTimeMillis()
-                                                if (now - lastUiFlushMs >= 24L || textBuf.length <= 24) {
-                                                    lastUiFlushMs = now
-                                                    updateAssistantMessage(convId, assistantId) {
-                                                        it.copy(text = textBuf.toString(), thinking = thinkBuf.toString())
-                                                    }
-                                                }
-                                            }
-                                        }
-                                        "thinking_delta" -> {
-                                            val chunk = delta["thinking"]?.jsonPrimitiveOrNull()?.contentOrNull.orEmpty()
-                                            if (chunk.isNotEmpty()) {
-                                                thinkBuf.append(chunk)
-                                                val now = System.currentTimeMillis()
-                                                if (now - lastUiFlushMs >= 40L) {
-                                                    lastUiFlushMs = now
-                                                    updateAssistantMessage(convId, assistantId) {
-                                                        it.copy(thinking = thinkBuf.toString())
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                                "error" -> {
-                                    val errMsg = (evt["error"] as? JsonObject)?.get("message")?.jsonPrimitiveOrNull()?.contentOrNull
-                                        ?: "Erro no streaming do provedor."
-                                    updateAssistantMessage(convId, assistantId) {
-                                        it.copy(text = errMsg, thinking = thinkBuf.toString(), isStreaming = false, isError = true)
-                                    }
-                                    return@withContext
-                                }
-                            }
-                        }
-
-                        val finalText = textBuf.toString().ifBlank { "(Sem conteúdo retornado)" }
-                        updateAssistantMessage(convId, assistantId) {
-                            it.copy(text = finalText, thinking = thinkBuf.toString(), isStreaming = false)
-                        }
+                val finalSnap = runtime.agentOrchestrator.runTurn(initialApiMessages) { snap ->
+                    updateAssistantMessage(convId, assistantId) { prev ->
+                        prev.copy(
+                            text = if (snap.isError) (snap.errorMessage ?: prev.text) else snap.text,
+                            thinking = snap.thinking,
+                            isStreaming = !snap.isFinished,
+                            isError = snap.isError,
+                            agentSteps = snap.steps,
+                            previewArtifacts = snap.previewArtifacts,
+                            activePhase = snap.phase,
+                            activePhaseLabel = snap.phaseLabel,
+                        )
                     }
+                }
+
+                updateAssistantMessage(convId, assistantId) { prev ->
+                    prev.copy(
+                        text = if (finalSnap.isError) (finalSnap.errorMessage ?: prev.text) else finalSnap.text,
+                        thinking = finalSnap.thinking,
+                        isStreaming = false,
+                        isError = finalSnap.isError,
+                        agentSteps = finalSnap.steps,
+                        previewArtifacts = finalSnap.previewArtifacts,
+                        activePhase = finalSnap.phase,
+                        activePhaseLabel = finalSnap.phaseLabel,
+                    )
                 }
             } catch (e: Exception) {
                 val canceled = chatJob?.isCancelled == true
@@ -422,17 +334,20 @@ class FccViewModel(application: Application) : AndroidViewModel(application) {
                         prev.copy(
                             text = prev.text.ifBlank { "Geração interrompida." },
                             isStreaming = false,
+                            activePhase = AgentPhase.CANCELLED,
+                            activePhaseLabel = AgentPhase.CANCELLED.defaultLabel,
                         )
                     } else {
                         prev.copy(
                             text = e.message ?: "Falha na conexão com o proxy local.",
                             isStreaming = false,
                             isError = true,
+                            activePhase = AgentPhase.FAILED,
+                            activePhaseLabel = AgentPhase.FAILED.defaultLabel,
                         )
                     }
                 }
             } finally {
-                activeCall = null
                 _isChatStreaming.value = false
                 if (_activeConversationId.value == convId) {
                     persistActiveConversation(convId, _chatMessages.value)
@@ -485,11 +400,20 @@ class FccViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun stopChatGeneration() {
-        runCatching { activeCall?.cancel() }
+        runtime.agentOrchestrator.cancelActiveRun()
         chatJob?.cancel()
         _isChatStreaming.value = false
         val finalized = _chatMessages.value.map {
-            if (it.isStreaming) it.copy(isStreaming = false, text = it.text.ifBlank { "Geração interrompida." }) else it
+            if (it.isStreaming) {
+                it.copy(
+                    isStreaming = false,
+                    text = it.text.ifBlank { "Geração interrompida." },
+                    activePhase = AgentPhase.CANCELLED,
+                    activePhaseLabel = AgentPhase.CANCELLED.defaultLabel,
+                )
+            } else {
+                it
+            }
         }
         _chatMessages.value = finalized
         _activeConversationId.value?.let { convId ->
@@ -568,6 +492,8 @@ class FccViewModel(application: Application) : AndroidViewModel(application) {
         imageMimeType = imageMimeType,
         isStreaming = false,
         isError = isError,
+        agentSteps = agentSteps,
+        previewArtifacts = previewArtifacts,
     )
 
     private fun ChatMessageRecord.toUi(): ChatUiMessage = ChatUiMessage(
@@ -580,6 +506,9 @@ class FccViewModel(application: Application) : AndroidViewModel(application) {
         imageMimeType = imageMimeType,
         isStreaming = false,
         isError = isError,
+        agentSteps = agentSteps,
+        previewArtifacts = previewArtifacts,
+        activePhase = if (isError) AgentPhase.FAILED else if (agentSteps.isNotEmpty() || previewArtifacts.isNotEmpty()) AgentPhase.COMPLETED else AgentPhase.IDLE,
     )
 
     // --- Web Proxy Account Auth (ChatGPT / Gemini) ---

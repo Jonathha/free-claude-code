@@ -1,6 +1,9 @@
 package com.example.fcc
 
 import android.content.Context
+import com.example.fcc.agent.AgentOrchestrator
+import com.example.fcc.agent.AgentTerminalBridge
+import com.example.fcc.agent.LocalToolExecutor
 import com.example.fcc.auth.WebAccountAuthManager
 import com.example.fcc.config.AssetExtractor
 import com.example.fcc.config.ChatHistoryStore
@@ -18,10 +21,18 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import okhttp3.OkHttpClient
+import java.util.concurrent.TimeUnit
 
 class FccRuntime private constructor(appContext: Context) {
     private val context = appContext.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    private val localAgentHttp = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(180, TimeUnit.SECONDS)
+        .writeTimeout(30, TimeUnit.SECONDS)
+        .build()
 
     val logBuffer = ProxyLogBuffer()
     val configStore = SecureConfigStore(context)
@@ -41,6 +52,15 @@ class FccRuntime private constructor(appContext: Context) {
         private set
 
     lateinit var terminalEngine: TerminalEngine
+        private set
+
+    lateinit var agentTerminalBridge: AgentTerminalBridge
+        private set
+
+    lateinit var localToolExecutor: LocalToolExecutor
+        private set
+
+    lateinit var agentOrchestrator: AgentOrchestrator
         private set
 
     init {
@@ -69,6 +89,26 @@ class FccRuntime private constructor(appContext: Context) {
             shizukuManager = shizukuManager,
             onStartServerService = { startServer() },
             onStopServerService = { stopServer() },
+        )
+        agentTerminalBridge = AgentTerminalBridge(
+            context = context,
+            configStore = configStore,
+            assetExtractor = assetExtractor,
+            proxyServer = proxyServer,
+            shizukuManager = shizukuManager,
+            logBuffer = logBuffer,
+        )
+        localToolExecutor = LocalToolExecutor(
+            assetExtractor = assetExtractor,
+            terminalBridge = agentTerminalBridge,
+        )
+        agentOrchestrator = AgentOrchestrator(
+            terminalBridge = agentTerminalBridge,
+            toolExecutor = localToolExecutor,
+            logBuffer = logBuffer,
+            configProvider = { configStore.current() },
+            endpointUrlProvider = { "http://127.0.0.1:${configStore.current().port}/v1/messages" },
+            httpClient = localAgentHttp,
         )
     }
 

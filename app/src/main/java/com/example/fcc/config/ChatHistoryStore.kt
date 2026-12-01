@@ -6,6 +6,9 @@ import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.net.Uri
 import android.util.Base64
+import com.example.fcc.agent.AgentStepRecord
+import com.example.fcc.agent.AgentStepStatus
+import com.example.fcc.agent.PreviewArtifactRecord
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.ByteArrayOutputStream
@@ -23,6 +26,8 @@ data class ChatMessageRecord(
     val imageMimeType: String? = null,
     val isStreaming: Boolean = false,
     val isError: Boolean = false,
+    val agentSteps: List<AgentStepRecord> = emptyList(),
+    val previewArtifacts: List<PreviewArtifactRecord> = emptyList(),
 )
 
 @Serializable
@@ -68,11 +73,21 @@ class ChatHistoryStore(private val context: Context) {
                 val sanitized = parsed.conversations.map { conv ->
                     conv.copy(
                         messages = conv.messages.map { msg ->
+                            val cleanSteps = msg.agentSteps.map { step ->
+                                if (step.status == AgentStepStatus.RUNNING) {
+                                    step.copy(status = AgentStepStatus.ERROR)
+                                } else {
+                                    step
+                                }
+                            }
                             if (msg.isStreaming) {
                                 msg.copy(
                                     isStreaming = false,
                                     text = msg.text.ifBlank { "(Geração interrompida)" },
+                                    agentSteps = cleanSteps,
                                 )
+                            } else if (cleanSteps != msg.agentSteps) {
+                                msg.copy(agentSteps = cleanSteps)
                             } else {
                                 msg
                             }
@@ -93,7 +108,16 @@ class ChatHistoryStore(private val context: Context) {
                 conversations = snapshot.conversations.map { conv ->
                     conv.copy(
                         messages = conv.messages.map { msg ->
-                            msg.copy(isStreaming = false)
+                            msg.copy(
+                                isStreaming = false,
+                                agentSteps = msg.agentSteps.map { step ->
+                                    if (step.status == AgentStepStatus.RUNNING) {
+                                        step.copy(status = AgentStepStatus.DONE)
+                                    } else {
+                                        step
+                                    }
+                                },
+                            )
                         }
                     )
                 }
