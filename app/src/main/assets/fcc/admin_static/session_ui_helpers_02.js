@@ -1,4 +1,4 @@
-  function header(
+  function sessionUiHeader(
     backLabel,
     back,
     titleValue,
