@@ -622,22 +622,6 @@ async function apply(providerId = null, customAction = null) {
   if (context) await executeApply(context);
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 byId("applyButton").addEventListener("click", () => apply());
 byId("saveProvider").addEventListener("click", () => apply(state.providerId));
 byId("closeProviderDialog").addEventListener("click", () => byId("providerDialog").close());
