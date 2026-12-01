@@ -66,27 +66,6 @@ const VIEW_GROUPS = [
 
 const byId = (id) => document.getElementById(id);
 
-function sourceLabel(source) {
-  const labels = {
-    default: "default",
-    managed_env: "",
-    process: "process env",
-  };
-  return Object.prototype.hasOwnProperty.call(labels, source) ? labels[source] : source;
-}
-
-function sourceText(field) {
-  const parts = [];
-  const label = sourceLabel(field.source);
-  if (label) {
-    parts.push(label);
-  }
-  if (field.locked) {
-    parts.push("locked");
-  }
-  return parts.join(" ");
-}
-
 async function api(path, options = {}) {
   const response = await fetch(path, {
     headers: { "Content-Type": "application/json", ...(options.headers || {}) },
