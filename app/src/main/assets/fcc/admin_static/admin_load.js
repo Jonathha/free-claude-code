@@ -1,0 +1,31 @@
+async function load({ providersOnly = false } = {}) {
+  const request = ++state.configRequest;
+  state.localStatusRequest = null;
+  state.startupRequest?.controller.abort();
+  state.startupRequest = null;
+  showMessage("Loading admin config");
+  const config = await api("/admin/api/config");
+  if (request !== state.configRequest) return;
+  config.custom_providers ||= [];
+  config.provider_status.push(...config.custom_providers.map((provider) => ({ ...provider, kind: "custom", status: "configured", settings_keys: [], missing_configuration_keys: [] })));
+  state.config = config;
+  state.configRefreshRequired = false;
+  window.CodeSessions.setProviderNames(config.custom_providers);
+  state.startup = null;
+  state.fields = new Map(config.fields.map((field) => [field.key, field]));
+  if (!providersOnly) renderNav();
+  state.providerChecks.clear();
+  renderProviders(config.provider_status);
+  if (!providersOnly) renderSections(config.sections, config.fields);
+  document.querySelectorAll(".model-list-editor").forEach((element) => element.modelListEditor.refreshKeyOptions());
+  byId("configPath").textContent = config.paths.managed;
+  void refreshLocalStatus(config);
+  void refreshStartup();
+  void refreshConnectedAccounts();
+  void hydrateModelOptions();
+  if (providersOnly) void window.CodeSessions.refresh();
+  else window.CodeSessions.initialize(api);
+  if (state.config !== config) return;
+  updateDirtyState();
+  showMessage("");
+}
