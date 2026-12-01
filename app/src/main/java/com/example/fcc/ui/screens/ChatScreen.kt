@@ -94,7 +94,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import java.util.Locale
 
-private val STARTER_PROMPTS = listOf(
+internal val STARTER_PROMPTS = listOf(
     "Crie um site aleatório interativo",
     "Escreva uma função em Kotlin com corrotinas",
     "Verifique os arquivos do meu workspace",
@@ -214,7 +214,6 @@ fun ChatScreen(
                 onOpenModelPicker = onOpenModelPicker,
                 onOpenConnect = onOpenConnect,
                 onOpenAdvancedProviders = onOpenAdvancedProviders,
-                onSendMessage = onSendMessage,
                 onStarterPromptClick = { suggestion ->
                     shouldAutoScroll = true
                     onSendMessage(suggestion)
