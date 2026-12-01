@@ -1,12 +1,5 @@
 "use strict";
 window.addEventListener("pagehide", deactivate);
-function pauseCatalog() {
-  clearTimeout(catalogRetryTimer);
-  catalogRetryTimer = null;
-  catalogAgain = false;
-  ++catalogRequest;
-  catalogController?.abort();
-}
 window.addEventListener("pagehide", pauseCatalog);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) pauseCatalog();
