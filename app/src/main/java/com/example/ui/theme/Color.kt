@@ -1,0 +1,41 @@
+package com.example.ui.theme
+
+import androidx.compose.ui.graphics.Color
+
+// ChatGPT-inspired Obsidian Charcoal Dark Palette (rich dark without pitch-black harshness)
+val FccDarkBg = Color(0xFF17181B)
+val FccDarkPanel = Color(0xFF1F2024)
+val FccDarkPanelStrong = Color(0xFF292B30)
+val FccDarkCard = Color(0xFF212226)
+val FccDarkCardHover = Color(0xFF2C2E34)
+val FccDarkInput = Color(0xFF25262B)
+val FccDarkText = Color(0xFFECEEF2)
+val FccDarkTextStrong = Color(0xFFFFFFFF)
+val FccDarkMuted = Color(0xFF9EA4B0)
+val FccDarkLine = Color(0x16FFFFFF)
+val FccDarkLineStrong = Color(0x28FFFFFF)
+
+// Light Theme Palette
+val FccLightBg = Color(0xFFF4F6FA)
+val FccLightPanel = Color(0xFFFFFFFF)
+val FccLightPanelStrong = Color(0xFFE8EDF5)
+val FccLightCard = Color(0xFFFFFFFF)
+val FccLightCardHover = Color(0xFFF1F5F9)
+val FccLightInput = Color(0xFFF8FAFC)
+val FccLightText = Color(0xFF111827)
+val FccLightTextStrong = Color(0xFF030712)
+val FccLightMuted = Color(0xFF4B5563)
+val FccLightLine = Color(0x140F172A)
+val FccLightLineStrong = Color(0x280F172A)
+
+// Brand & Semantic Accents (shared)
+val FccAccent = Color(0xFF10B981)
+val FccAccentDark = Color(0xFF059669)
+val FccAccentMuted = Color(0x1810B981)
+val FccWarn = Color(0xFFF59E0B)
+val FccWarnBg = Color(0x1AF59E0B)
+val FccError = Color(0xFFEF4444)
+val FccErrorBg = Color(0x1AEF4444)
+val FccInfo = Color(0xFF3B82F6)
+val FccInfoBg = Color(0x1A3B82F6)
+val FccBrandOrange = Color(0xFFF97316)

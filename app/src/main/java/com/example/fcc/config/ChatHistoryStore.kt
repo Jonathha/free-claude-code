@@ -1,0 +1,199 @@
+package com.example.fcc.config
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.net.Uri
+import android.util.Base64
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.util.UUID
+
+@Serializable
+data class ChatMessageRecord(
+    val id: String = UUID.randomUUID().toString(),
+    val role: String,
+    val text: String,
+    val thinking: String = "",
+    val modelLabel: String = "",
+    val imagePath: String? = null,
+    val imageMimeType: String? = null,
+    val isStreaming: Boolean = false,
+    val isError: Boolean = false,
+)
+
+@Serializable
+data class ChatConversationRecord(
+    val id: String = UUID.randomUUID().toString(),
+    val title: String = "Nova conversa",
+    val updatedAtMs: Long = System.currentTimeMillis(),
+    val messages: List<ChatMessageRecord> = emptyList(),
+)
+
+@Serializable
+data class ChatHistorySnapshot(
+    val activeConversationId: String? = null,
+    val conversations: List<ChatConversationRecord> = emptyList(),
+)
+
+data class PreparedImageAttachment(
+    val localPath: String,
+    val mimeType: String,
+    val base64Data: String,
+    val width: Int,
+    val height: Int,
+)
+
+class ChatHistoryStore(private val context: Context) {
+
+    private val json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+        prettyPrint = false
+    }
+
+    private val historyFile = File(context.filesDir, "fcc_chat_history.json")
+    private val imagesDir = File(context.filesDir, "chat_images").apply { mkdirs() }
+    private val lock = Any()
+
+    fun load(): ChatHistorySnapshot {
+        synchronized(lock) {
+            if (!historyFile.exists()) return ChatHistorySnapshot()
+            val raw = runCatching {
+                val parsed = json.decodeFromString<ChatHistorySnapshot>(historyFile.readText(Charsets.UTF_8))
+                // Normalize any interrupted streaming state from prior app exit
+                val sanitized = parsed.conversations.map { conv ->
+                    conv.copy(
+                        messages = conv.messages.map { msg ->
+                            if (msg.isStreaming) {
+                                msg.copy(
+                                    isStreaming = false,
+                                    text = msg.text.ifBlank { "(Geração interrompida)" },
+                                )
+                            } else {
+                                msg
+                            }
+                        }
+                    )
+                }
+                parsed.copy(conversations = sanitized)
+            }.getOrElse {
+                ChatHistorySnapshot()
+            }
+            return raw
+        }
+    }
+
+    fun save(snapshot: ChatHistorySnapshot) {
+        synchronized(lock) {
+            val clean = snapshot.copy(
+                conversations = snapshot.conversations.map { conv ->
+                    conv.copy(
+                        messages = conv.messages.map { msg ->
+                            msg.copy(isStreaming = false)
+                        }
+                    )
+                }
+            )
+            val encoded = json.encodeToString(ChatHistorySnapshot.serializer(), clean)
+            val tmp = File(context.filesDir, "fcc_chat_history.json.tmp")
+            tmp.writeText(encoded, Charsets.UTF_8)
+            if (!tmp.renameTo(historyFile)) {
+                historyFile.writeText(encoded, Charsets.UTF_8)
+                tmp.delete()
+            }
+        }
+    }
+
+    fun prepareImageFromUri(uri: Uri): Result<PreparedImageAttachment> {
+        return runCatching {
+            val resolver = context.contentResolver
+            val mime = resolver.getType(uri)?.lowercase().orEmpty()
+            if (mime.isNotBlank() && !mime.startsWith("image/")) {
+                error("Formato incompatível. Selecione um arquivo de imagem válido.")
+            }
+
+            // First pass: decode bounds safely to prevent OOM on ultra-high-res camera photos
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            resolver.openInputStream(uri)?.use { stream ->
+                BitmapFactory.decodeStream(stream, null, bounds)
+            } ?: error("Não foi possível abrir a imagem selecionada.")
+
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+                error("Formato de imagem não suportado ou arquivo corrompido.")
+            }
+
+            val maxDim = 1280
+            var sampleSize = 1
+            while ((bounds.outWidth / sampleSize) > maxDim * 2 || (bounds.outHeight / sampleSize) > maxDim * 2) {
+                sampleSize *= 2
+            }
+
+            val decodeOpts = BitmapFactory.Options().apply {
+                inSampleSize = sampleSize
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+            }
+            val decoded = resolver.openInputStream(uri)?.use { stream ->
+                BitmapFactory.decodeStream(stream, null, decodeOpts)
+            } ?: error("Falha ao decodificar a imagem.")
+
+            val scaled = scaleBitmapIfNeeded(decoded, maxDim)
+            if (scaled !== decoded) decoded.recycle()
+
+            val outStream = ByteArrayOutputStream()
+            val ok = scaled.compress(Bitmap.CompressFormat.JPEG, 86, outStream)
+            val width = scaled.width
+            val height = scaled.height
+            scaled.recycle()
+            if (!ok) error("Não foi possível processar a imagem.")
+
+            val bytes = outStream.toByteArray()
+            if (bytes.size > 6 * 1024 * 1024) {
+                error("Imagem muito grande mesmo após compressão.")
+            }
+
+            imagesDir.mkdirs()
+            val outFile = File(imagesDir, "img_${UUID.randomUUID()}.jpg")
+            outFile.writeBytes(bytes)
+            val b64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
+
+            PreparedImageAttachment(
+                localPath = outFile.absolutePath,
+                mimeType = "image/jpeg",
+                base64Data = b64,
+                width = width,
+                height = height,
+            )
+        }
+    }
+
+    fun readImageBase64(localPath: String): String? {
+        val file = File(localPath)
+        if (!file.exists() || !file.isFile) return null
+        return runCatching {
+            Base64.encodeToString(file.readBytes(), Base64.NO_WRAP)
+        }.getOrNull()
+    }
+
+    fun deleteImageFile(localPath: String?) {
+        if (localPath.isNullOrBlank()) return
+        runCatching {
+            val f = File(localPath)
+            if (f.parentFile?.absolutePath == imagesDir.absolutePath) {
+                f.delete()
+            }
+        }
+    }
+
+    private fun scaleBitmapIfNeeded(src: Bitmap, maxDim: Int): Bitmap {
+        val w = src.width
+        val h = src.height
+        if (w <= maxDim && h <= maxDim) return src
+        val ratio = minOf(maxDim.toFloat() / w, maxDim.toFloat() / h)
+        val matrix = Matrix().apply { postScale(ratio, ratio) }
+        return Bitmap.createBitmap(src, 0, 0, w, h, matrix, true)
+    }
+}

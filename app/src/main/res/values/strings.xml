@@ -1,0 +1,15 @@
+<resources>
+    <string name="app_name">Free Claude Code</string>
+    <string name="nav_chat">Chat</string>
+    <string name="nav_providers">Provedores</string>
+    <string name="nav_models">Modelos</string>
+    <string name="nav_messaging">Mensagens</string>
+    <string name="nav_server">Servidor</string>
+    <string name="nav_terminal">Terminal</string>
+    <string name="proxy_service_channel_name">Proxy Local FCC</string>
+    <string name="proxy_service_channel_desc">Mantém o proxy local do Free Claude Code ativo em segundo plano</string>
+    <string name="proxy_notif_title">Free Claude Code ativo</string>
+    <string name="proxy_notif_stop">Parar</string>
+    <string name="proxy_notif_restart">Reiniciar</string>
+    <string name="proxy_disclaimer">O FCC conecta sua conta ou chaves gratuitas de provedores como ChatGPT, Gemini, NVIDIA NIM, Groq e OpenRouter no proxy local. Não promete Claude ilimitado da Anthropic; cada provedor aplica seus próprios limites.</string>
+</resources>

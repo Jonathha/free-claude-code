@@ -1,0 +1,6 @@
+{
+  "name": "Free Claude Code",
+  "description": "Local AI routing proxy and terminal harness for 61 providers on Android with Shizuku support (AGPL-3.0).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,122 @@
+package com.example.fcc.config
+
+import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import com.example.fcc.model.FccConfig
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.serialization.json.Json
+import java.io.File
+import java.security.KeyStore
+import java.security.SecureRandom
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.spec.SecretKeySpec
+
+class SecureConfigStore(private val context: Context) {
+
+    private val json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+        prettyPrint = false
+    }
+
+    private val configFile = File(context.filesDir, "fcc_secure_config.bin")
+    private val lock = Any()
+
+    private val _config = MutableStateFlow(loadInternal())
+    val config: StateFlow<FccConfig> = _config.asStateFlow()
+
+    fun current(): FccConfig = _config.value
+
+    fun update(transform: (FccConfig) -> FccConfig): FccConfig {
+        synchronized(lock) {
+            val next = transform(_config.value)
+            saveInternal(next)
+            _config.value = next
+            return next
+        }
+    }
+
+    fun replace(next: FccConfig): FccConfig {
+        synchronized(lock) {
+            saveInternal(next)
+            _config.value = next
+            return next
+        }
+    }
+
+    private fun loadInternal(): FccConfig {
+        if (!configFile.exists()) return FccConfig()
+        return runCatching {
+            val bytes = configFile.readBytes()
+            if (bytes.size <= GCM_IV_LENGTH + 1) return FccConfig()
+            val iv = bytes.copyOfRange(0, GCM_IV_LENGTH)
+            val cipherText = bytes.copyOfRange(GCM_IV_LENGTH, bytes.size)
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            cipher.init(Cipher.DECRYPT_MODE, getOrCreateSecretKey(), GCMParameterSpec(GCM_TAG_BITS, iv))
+            val plain = cipher.doFinal(cipherText).toString(Charsets.UTF_8)
+            json.decodeFromString<FccConfig>(plain)
+        }.getOrElse {
+            FccConfig()
+        }
+    }
+
+    private fun saveInternal(cfg: FccConfig) {
+        val plain = json.encodeToString(FccConfig.serializer(), cfg).toByteArray(Charsets.UTF_8)
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateSecretKey())
+        val iv = cipher.iv
+        val encrypted = cipher.doFinal(plain)
+        val tmp = File(context.filesDir, "fcc_secure_config.bin.tmp")
+        tmp.writeBytes(iv + encrypted)
+        if (!tmp.renameTo(configFile)) {
+            configFile.writeBytes(iv + encrypted)
+            tmp.delete()
+        }
+    }
+
+    private fun getOrCreateSecretKey(): SecretKey {
+        // Use AndroidKeyStore on real Android devices; deterministic fallback only when AndroidKeyStore is absent (e.g. JVM Robolectric).
+        val hasAndroidKeyStore = runCatching { KeyStore.getInstance(ANDROID_KEYSTORE) }.isSuccess
+        if (!hasAndroidKeyStore) {
+            val fallbackFile = File(context.filesDir, ".fcc_test_keystore")
+            val raw = if (fallbackFile.exists() && fallbackFile.length() == 32L) {
+                fallbackFile.readBytes()
+            } else {
+                ByteArray(32).also {
+                    SecureRandom().nextBytes(it)
+                    fallbackFile.writeBytes(it)
+                }
+            }
+            return SecretKeySpec(raw, "AES")
+        }
+
+        val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+        (keyStore.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
+
+        val keyGen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
+        val spec = KeyGenParameterSpec.Builder(
+            KEY_ALIAS,
+            KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
+        )
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setKeySize(256)
+            .build()
+        keyGen.init(spec)
+        return keyGen.generateKey()
+    }
+
+    companion object {
+        private const val ANDROID_KEYSTORE = "AndroidKeyStore"
+        private const val KEY_ALIAS = "fcc_config_master_key_v1"
+        private const val TRANSFORMATION = "AES/GCM/NoPadding"
+        private const val GCM_IV_LENGTH = 12
+        private const val GCM_TAG_BITS = 128
+    }
+}
