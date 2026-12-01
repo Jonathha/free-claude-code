@@ -12,7 +12,7 @@
     return element;
   }
 
-  function libraryHeader(title, description, create) {
+  function sessionUiLibraryHeader(title, description, create) {
     const header = sessionUiNode("header", "session-library-header"),
       copy = sessionUiNode("div");
     copy.append(sessionUiNode("h2", "", title), sessionUiNode("p", "", description));
@@ -20,7 +20,7 @@
     return header;
   }
 
-  function search(label, value, onChange) {
+  function sessionUiSearch(label, value, onChange) {
     const input = sessionUiNode("input", "session-search");
     input.type = "search";
     input.placeholder = label;
@@ -36,7 +36,7 @@
     return input;
   }
 
-  function card(title, preview, meta, action) {
+  function sessionUiCard(title, preview, meta, action) {
     const element = sessionUiButton("", "session-card", action);
     element.append(
       sessionUiNode("strong", "", title),
@@ -46,7 +46,7 @@
     return element;
   }
 
-  function shell(header, notice, transcript, composer) {
+  function sessionUiShell(header, notice, transcript, composer) {
     const element = sessionUiNode("div", "session-shell");
     element.append(header, notice, transcript, composer);
     return element;
