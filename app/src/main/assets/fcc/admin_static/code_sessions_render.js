@@ -1,3 +1,4 @@
+"use strict";
 function render(outputChanged = false) {
   "use strict";
   if (!root) return;
