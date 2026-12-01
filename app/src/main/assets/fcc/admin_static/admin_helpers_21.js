@@ -28,8 +28,6 @@ function renderClaudeOnboarding() {
   }
 }
 
-async function refreshClaudeOnboarding({ replaceCheck = false }
-
 function integrationMessage(id, message, error = false) {
   const element = byId(id);
   element.textContent = message;
