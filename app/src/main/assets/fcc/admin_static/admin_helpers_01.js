@@ -1,5 +1,3 @@
-async function api(path, options = {}
-
 function startupButton(button, loading) {
   if (button.dataset.operationBusy) return;
   button.disabled = loading;
