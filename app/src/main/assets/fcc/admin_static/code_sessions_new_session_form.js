@@ -28,7 +28,7 @@ function buildNewSessionForm(form, context, id) {
     context.setBusy(true);
     context.message("");
     try {
-      const result = await api(`${base}/folder-picker`, {
+      const result = await codeSessionsApi(`${base}/folder-picker`, {
         method: "POST",
         body: JSON.stringify({ initial_path: initial || null }),
         signal: context.signal,
