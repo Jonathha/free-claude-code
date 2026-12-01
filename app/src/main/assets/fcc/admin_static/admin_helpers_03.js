@@ -18,8 +18,6 @@ function renderNav() {
   setActiveView(state.activeView, { scroll: false });
 }
 
-function setActiveView(viewId, { scroll = false }
-
 function navigateToView(viewId) {
   const target = viewId === "providers" ? "/admin" : `/admin/${viewId}`;
   if (window.location.pathname + window.location.search !== target) {
