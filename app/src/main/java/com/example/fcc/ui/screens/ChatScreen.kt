@@ -1,6 +1,8 @@
 package com.example.fcc.ui.screens
 
 import android.net.Uri
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -39,6 +41,8 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -52,6 +56,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -63,6 +68,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
@@ -86,6 +92,7 @@ import com.example.fcc.ui.components.PreviewArtifactCard
 import com.example.ui.theme.LocalFccColors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
+import java.util.Locale
 
 private val STARTER_PROMPTS = listOf(
     "Crie um site aleatório interativo",
@@ -475,8 +482,37 @@ private fun AssistantChatBubble(
 ) {
     val colors = LocalFccColors.current
     val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
     var showThinking by remember(message.id) { mutableStateOf(false) }
     var copiedResponse by remember(message.id) { mutableStateOf(false) }
+    var isSpeaking by remember(message.id) { mutableStateOf(false) }
+    var ttsReady by remember(message.id) { mutableStateOf(false) }
+    val textToSpeech = remember(context, message.id) {
+        TextToSpeech(context) { status ->
+            ttsReady = status == TextToSpeech.SUCCESS
+        }
+    }
+
+    DisposableEffect(textToSpeech) {
+        textToSpeech.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) {
+                isSpeaking = true
+            }
+
+            override fun onDone(utteranceId: String?) {
+                isSpeaking = false
+            }
+
+            override fun onError(utteranceId: String?) {
+                isSpeaking = false
+            }
+        })
+        onDispose {
+            textToSpeech.stop()
+            textToSpeech.shutdown()
+            isSpeaking = false
+        }
+    }
 
     LaunchedEffect(copiedResponse) {
         if (copiedResponse) {
@@ -637,10 +673,51 @@ private fun AssistantChatBubble(
                             modifier = Modifier.size(16.dp),
                         )
                     }
+                    IconButton(
+                        onClick = {
+                            if (isSpeaking || textToSpeech.isSpeaking) {
+                                textToSpeech.stop()
+                                isSpeaking = false
+                            } else if (ttsReady) {
+                                textToSpeech.language = Locale("pt", "BR")
+                                val spokenText = prepareAssistantSpeechText(message.text)
+                                if (spokenText.isNotBlank()) {
+                                    textToSpeech.speak(
+                                        spokenText,
+                                        TextToSpeech.QUEUE_FLUSH,
+                                        null,
+                                        "assistant-${message.id}",
+                                    )
+                                }
+                            }
+                        },
+                        modifier = Modifier.size(34.dp).testTag("assistant_speak_button"),
+                    ) {
+                        Icon(
+                            imageVector = if (isSpeaking) Icons.Default.Stop else Icons.Default.VolumeUp,
+                            contentDescription = if (isSpeaking) "Parar leitura" else "Ouvir resposta",
+                            tint = if (isSpeaking) colors.accent else colors.muted,
+                            modifier = Modifier.size(17.dp),
+                        )
+                    }
                 }
             }
         }
     }
+}
+
+private fun prepareAssistantSpeechText(markdown: String): String {
+    return markdown
+        .replace(Regex("```[\\w-]*(?::[^\\n]*)?\\n[\\s\\S]*?```"), "bloco de código")
+        .replace(Regex("!\\[([^]]*)]\\([^)]*\\)"), "$1")
+        .replace(Regex("\\[([^]]+)]\\([^)]*\\)"), "$1")
+        .replace(Regex("`([^`]+)`"), "$1")
+        .replace(Regex("(?m)^\\s*#{1,6}\\s*"), "")
+        .replace(Regex("(?m)^\\s*[-*+]\\s+"), "")
+        .replace(Regex("(?m)^\\s*\\d+[.)]\\s+"), "")
+        .replace(Regex("[*_~]{1,3}"), "")
+        .replace(Regex("\\s+"), " ")
+        .trim()
 }
 
 fun formatModelFriendly(modelRef: String): String {
