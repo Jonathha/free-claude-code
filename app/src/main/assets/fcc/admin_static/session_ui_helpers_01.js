@@ -6,8 +6,8 @@
   }
 
   function sessionUiButton(label, className, action) {
-    const element = sessionUiNode("sessionUiButton", className, label);
-    element.type = "sessionUiButton";
+    const element = sessionUiNode("button", className, label);
+    element.type = "button";
     element.addEventListener("click", action);
     return element;
   }
