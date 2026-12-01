@@ -11,7 +11,7 @@ async function detail(id, before = null) {
       if (!value.complete) params.append("include_item_ids", value.id);
   let data;
   try {
-    data = await api(
+    data = await codeSessionsApi(
       `${base}/sessions/${id}${before ? "/items" : ""}?${params}`,
     );
   } catch (error) {
