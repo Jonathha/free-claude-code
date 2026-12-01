@@ -66,7 +66,7 @@ const VIEW_GROUPS = [
 
 const byId = (id) => document.getElementById(id);
 
-async function api(path, options = {}) {
+) {
   const response = await fetch(path, {
     headers: { "Content-Type": "application/json", ...(options.headers || {}) },
     ...options,
@@ -87,86 +87,11 @@ async function api(path, options = {}) {
   return response.json();
 }
 
-function startupButton(button, loading) {
-  if (button.dataset.operationBusy) return;
-  button.disabled = loading;
-  button.classList.toggle("startup-busy", loading);
-  button.setAttribute("aria-busy", String(loading));
-}
 
-function renderStartup() {
-  const startup = state.startup?.startup;
-  const message = byId("startupMessage");
-  if (message) {
-    const messaging = startup?.messaging;
-    const visible = state.activeView === "messaging" && (["starting", "failed"].includes(messaging?.state) || Boolean(messaging?.warning));
-    message.hidden = !visible;
-    message.classList.toggle("startup-spinner", visible && messaging.state === "starting");
-    message.classList.toggle("error", messaging?.state === "failed");
-    message.textContent = messaging?.state === "failed" ? messaging.message || "Messaging could not start." : messaging?.warning || "";
-    message.setAttribute("aria-label", messaging?.state === "starting" ? "Messaging is starting" : "Messaging status");
-  }
-  if (!startup) return;
-  document.querySelectorAll("[data-startup-provider]").forEach((button) => {
-    startupButton(button, startup.providers?.[button.dataset.startupProvider] === "starting");
-  });
-  document.querySelectorAll("[data-startup-catalog]").forEach((button) => {
-    startupButton(button, Object.values(startup.providers || {}).includes("starting"));
-  });
-  state.config.provider_status.forEach((provider) => {
-    renderProviderCheckResult(provider.provider_id);
-  });
-  renderClaudeIntegration();
-  renderVSCodeChatIntegration();
-  renderJetBrainsIntegration();
-  renderCodexIntegration();
-  renderClaudeDesktopIntegration();
-  renderDshDesktopIntegration();
-}
 
-async function refreshStartup() {
-  if (!state.config || document.hidden || state.restart) return;
-  if (state.startupRequest) { state.startupAgain = true; return; }
-  clearTimeout(state.startupTimer);
-  state.startupTimer = null;
-  const request = { controller: new AbortController(), config: state.config };
-  state.startupRequest = request;
-  let pending = false;
-  try {
-    const result = await api("/admin/api/status", { signal: request.controller.signal });
-    if (state.startupRequest !== request || state.config !== request.config) return;
-    const previous = state.startup;
-    const current = result.startup;
-    if (!current) return;
-    if (previous?.instance_id === result.instance_id && (
-      current.generation_id < previous.startup.generation_id ||
-      (current.generation_id === previous.startup.generation_id &&
-       current.catalog_revision < previous.startup.catalog_revision)
-    )) return;
-    state.startup = result;
-    renderStartup();
-    refreshIntegrationUpdates(
-      previous?.instance_id === result.instance_id ? previous.startup.integrations : null,
-      current.integrations,
-    );
-    const changed = !previous || previous.instance_id !== result.instance_id ||
-      JSON.stringify(previous.startup) !== JSON.stringify(current);
-    if (changed) void hydrateModelOptions();
-    if (changed) void window.CodeSessions?.refresh(result);
-    pending = current.catalog === "starting" || current.catalog_file === "starting" ||
-      current.code?.state === "starting" || current.messaging?.state === "starting" ||
-      Object.values(current.integrations || {}).some((update) => update.state === "starting") ||
-      Object.values(current.providers || {}).includes("starting");
-  } catch (error) {
-    if (error.name !== "AbortError") pending = true;
-  } finally {
-    if (state.startupRequest === request) {
-      state.startupRequest = null;
-      if ((pending || state.startupAgain) && !document.hidden) state.startupTimer = setTimeout(refreshStartup, 500);
-      state.startupAgain = false;
-    }
-  }
-}
+
+
+
 
 document.addEventListener("visibilitychange", () => {
   clearTimeout(state.startupTimer);
@@ -183,7 +108,7 @@ window.addEventListener("pagehide", () => {
   state.startupRequest = null;
 });
 
-async function load({ providersOnly = false } = {}) {
+ = {}) {
   const request = ++state.configRequest;
   state.localStatusRequest = null;
   state.startupRequest?.controller.abort();
@@ -215,27 +140,9 @@ async function load({ providersOnly = false } = {}) {
   showMessage("");
 }
 
-function renderNav() {
-  const nav = byId("sectionNav");
-  nav.innerHTML = "";
-  VIEW_GROUPS.forEach((view, index) => {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = `nav-link${index === 0 ? " active" : ""}`;
-    button.dataset.view = view.id;
-    button.textContent = view.label;
-    if (index === 0) {
-      button.setAttribute("aria-current", "page");
-    }
-    button.addEventListener("click", () => {
-      navigateToView(view.id);
-    });
-    nav.appendChild(button);
-  });
-  setActiveView(state.activeView, { scroll: false });
-}
 
-function setActiveView(viewId, { scroll = false } = {}) {
+
+ = {}) {
   const activeView =
     VIEW_GROUPS.find((view) => view.id === viewId) || VIEW_GROUPS[0];
   state.activeView = activeView.id;
@@ -281,69 +188,9 @@ function setActiveView(viewId, { scroll = false } = {}) {
   }
 }
 
-function navigateToView(viewId) {
-  const target = viewId === "providers" ? "/admin" : `/admin/${viewId}`;
-  if (window.location.pathname + window.location.search !== target) {
-    window.history.pushState({}, "", target);
-  }
-  setActiveView(viewId, { scroll: true });
-}
 
-function renderProviders(providerStatus) {
-  const container = byId("providerGroups");
-  container.replaceChildren();
-  [
-    ["oauth", "OAuth providers"],
-    ["cloud", "Cloud providers"],
-    ["local", "Local providers"],
-  ].forEach(([kind, label]) => {
-    const group = document.createElement("section");
-    group.className = "provider-strip";
-    group.dataset.providerGroup = kind;
-    const heading = document.createElement("h3");
-    heading.textContent = label;
-    group.appendChild(heading);
-    const subgroups = [
-      ["configured", kind === "oauth" ? "Connected" : "Configured"],
-      ["unconfigured", kind === "oauth" ? "Not connected" : "Not configured"],
-    ];
-    if (kind === "oauth") subgroups.unshift(["loading", "Checking account status"]);
-    subgroups.forEach(([subgroupId, subgroupLabel]) => {
-      const subgroup = document.createElement("div");
-      subgroup.dataset.providerSubgroup = subgroupId;
-      subgroup.hidden = true;
-      const title = document.createElement("h4");
-      title.textContent = subgroupLabel;
-      title.hidden = subgroupId === "loading";
-      const grid = document.createElement("div");
-      grid.className = "provider-grid";
-      grid.id = `providers-${kind}-${subgroupId}`;
-      subgroup.append(title, grid);
-      group.appendChild(subgroup);
-    });
-    container.appendChild(group);
-  });
-  const custom = document.createElement("section");
-  custom.className = "provider-strip";
-  custom.dataset.providerGroup = "custom";
-  const heading = document.createElement("h3");
-  heading.textContent = "Custom providers";
-  const add = authButton("Add provider", () => openCustomProviderDialog(), "primary-button");
-  add.id = "addCustomProvider";
-  add.disabled = !!state.config.custom_providers_locked;
-  const empty = document.createElement("p");
-  empty.textContent = "No custom providers yet.";
-  empty.hidden = state.config.custom_providers.length > 0;
-  const grid = document.createElement("div");
-  grid.className = "provider-grid";
-  grid.id = "providers-custom";
-  const header = document.createElement("div");
-  header.className = "strip-header";
-  header.append(heading, add);
-  custom.append(header, empty, grid);
-  container.appendChild(custom);
-  providerStatus.forEach(updateProviderCard);
-}
+
+
 
 function updateProviderCard(provider) {
   const oauth = provider.kind === "connected_account";
@@ -412,46 +259,9 @@ function updateProviderCard(provider) {
   renderProviderCheckResult(provider.provider_id);
 }
 
-async function refreshProviderConfig() {
-  if (!state.configRefreshRequired) return true;
-  try { await load({ providersOnly: true }); return true; }
-  catch (error) { showMessage(`Could not reload settings: ${error.message}`, "error"); return false; }
-}
 
-async function openProviderDialog(providerId) {
-  if (!await refreshProviderConfig()) return;
-  if (connectedAccountDescriptor(providerId)?.kind === "custom") return openCustomProviderDialog(providerId);
-  state.customProvider = null;
-  state.providerId = providerId;
-  const provider = connectedAccountDescriptor(providerId);
-  byId("providerDialogTitle").textContent = connectedAccountName(provider);
-  byId("providerMessage").textContent = "";
-  const fields = byId("providerFields");
-  fields.replaceChildren();
-  (provider.settings_keys || []).forEach((key) => {
-    const field = state.fields.get(key);
-    const wrapper = renderField(field);
-    const shared = state.config.provider_status.filter((other) =>
-      other.provider_id !== providerId && other.settings_keys?.includes(key),
-    );
-    if (shared.length) {
-      const note = document.createElement("div");
-      note.className = "field-description";
-      note.textContent = `Shared with ${shared.map(connectedAccountName).join(", ")}.`;
-      wrapper.appendChild(note);
-    }
-    fields.appendChild(wrapper);
-  });
-  renderProviderDialogActions(provider);
-  updateDirtyState();
-  if (!byId("providerDialog").open) byId("providerDialog").showModal();
-  const missing = provider.missing_configuration_keys?.[0];
-  const target = missing ? byId(`field-${missing}`) : null;
-  const first = target?.dataset.fieldType === "api_key_list"
-    ? target.closest(".api-key-editor").querySelector("input:not([type=hidden]):not(:disabled), button:not(:disabled)")
-    : target || fields.querySelector("input:not([type=hidden]):not(:disabled), select:not(:disabled), textarea:not(:disabled), button:not(:disabled)");
-  first?.focus();
-}
+
+
 
 const CUSTOM_LABELS = {
   provider_default: "Provider default", openai_effort: "OpenAI effort", limited_effort: "Limited effort (low / medium / high)",
@@ -459,359 +269,47 @@ const CUSTOM_LABELS = {
   native_responses: "Native reasoning", messages_manual: "Token-budget thinking", messages_adaptive: "Adaptive thinking",
 };
 
-async function openCustomProviderDialog(providerId = null) {
-  if (!await refreshProviderConfig()) return;
-  const provider = state.config.custom_providers.find((item) => item.provider_id === providerId) || {
-    display_name: "", base_url: "", api_keys: { revision: null, entries: [] }, api_format: "openai_chat", reasoning_format: "provider_default", reasoning_history_format: "reasoning_content", model_ids: [],
-  };
-  state.providerId = providerId || "__custom_new__";
-  state.customProvider = provider;
-  byId("providerDialogTitle").textContent = providerId ? provider.display_name : "Add provider";
-  byId("providerMessage").textContent = "";
-  byId("providerDialogCheck").hidden = true;
-  renderProviderCheckMessage(byId("providerDialogAvailability"), null);
-  const fields = byId("providerFields");
-  fields.replaceChildren();
-  const formats = (state.config.custom_reasoning_formats || {})[provider.api_format] || ["provider_default"];
-  const definitions = [
-    ["display_name", "Name", "string", [], ""],
-    ["base_url", "Base URL", "string", [], "Include the API path, for example https://gateway.example/v1."],
-    ["api_keys", "API keys", "api_key_list", [], "Key 1 is used. Leave the list empty for endpoints that do not require a key."],
-    ["api_format", "API format", "select", [["openai_chat", "Chat Completions"], ["openai_responses", "Responses"], ["anthropic_messages", "Anthropic Messages"]], "Select the API exposed by your endpoint."],
-    ["reasoning_format", "Reasoning format", "select", formats.map((value) => [value, CUSTOM_LABELS[value]]), "How FCC sends reasoning controls. Provider default leaves computation to the upstream."],
-    ["reasoning_history_format", "Reasoning history format", "select", [["reasoning_content", "reasoning_content"], ["reasoning", "reasoning"]], "How previous reasoning is sent to a Chat Completions endpoint."],
-    ["model_ids", "Model IDs", "textarea", [], "Optional, one upstream model ID per line. Leave empty to discover models automatically."],
-  ];
-  for (const [key, label, type, options, description] of definitions) {
-    fields.appendChild(renderField({ key, label, type, options: options.map(([value, label]) => ({value, label})), description,
-      value: key === "model_ids" ? provider.model_ids.join("\n") : key === "reasoning_history_format" && provider.api_format !== "openai_chat" ? "reasoning_content" : provider[key], nullable: key === "api_keys", secret: key === "api_keys",
-      configured: key === "api_keys" && !!provider.api_keys?.entries.length, locked: !!state.config.custom_providers_locked, source: state.config.custom_providers_locked ? "process" : "managed_env" }));
-  }
-  const format = byId("field-api_format");
-  const reasoning = byId("field-reasoning_format");
-  const history = byId("field-reasoning_history_format");
-  history.closest(".field").hidden = format.value !== "openai_chat";
-  format.addEventListener("change", () => {
-    const allowed = state.config.custom_reasoning_formats[format.value];
-    const previous = reasoning.value;
-    reasoning.replaceChildren(...allowed.map((value) => option(value, CUSTOM_LABELS[value])));
-    reasoning.value = allowed.includes(previous) ? previous : "provider_default";
-    history.closest(".field").hidden = format.value !== "openai_chat";
-    updateDirtyState();
-  });
-  const actions = byId("providerDialogActions");
-  actions.replaceChildren();
-  if (providerId && !state.config.custom_providers_locked) {
-    if (!provider.model_ids.length) actions.appendChild(authButton("Refresh models", (button) => testProvider(providerId, button), "secondary-button"));
-    actions.appendChild(authButton("Remove provider", () => apply(providerId, "delete"), "danger-button"));
-    const modelConfig = document.createElement("a");
-    modelConfig.href = "/admin/model_config";
-    modelConfig.textContent = "Model Config";
-    modelConfig.addEventListener("click", (event) => { event.preventDefault(); byId("providerDialog").close(); navigateToView("model_config"); });
-    actions.appendChild(modelConfig);
-  }
-  byId("saveProvider").hidden = false;
-  updateDirtyState();
-  if (!byId("providerDialog").open) byId("providerDialog").showModal();
-  byId("field-display_name").focus();
-}
 
-function renderProviderDialogActions(provider) {
-  if (state.customProvider) return;
-  if (state.providerId !== provider.provider_id) return;
-  const actions = byId("providerDialogActions");
-  actions.replaceChildren();
-  const oauth = provider.kind === "connected_account";
-  if (!oauth && !provider.missing_configuration_keys.length) {
-    const button = authButton(provider.kind === "local" ? "Test" : "Refresh models", (target) => testProvider(provider.provider_id, target), "secondary-button");
-    button.dataset.startupProvider = provider.provider_id;
-    if (state.providerChecks.get(provider.provider_id)?.status === "checking") {
-      button.dataset.operationBusy = "true";
-      button.disabled = true;
-      button.textContent = "Checking...";
-    }
-    actions.appendChild(button);
-  }
-  const check = oauth ? null : providerCheckResult(provider.provider_id);
-  renderProviderCheckMessage(byId("providerDialogCheck"), check);
-  renderProviderCheckMessage(byId("providerDialogAvailability"), check?.availability);
-  byId("saveProvider").hidden = !provider.settings_keys?.length;
-  renderStartup();
-}
 
-function connectedAccountName(provider) {
-  return provider.display_name || provider.provider_id;
-}
 
-function connectedAccountMeta(provider, status) {
-  if (!status) return "Checking account status…";
-  const providerName = connectedAccountName(provider);
-  if (status.state === "connecting") {
-    if (status.mode === "device" && status.user_code && status.verification_url) {
-      return `Enter code ${status.user_code} at ${status.verification_url}`;
-    }
-    return status.message || "Finish signing in, then return to this page.";
-  }
-  if (status.connected) {
-    return providerCheckResult(provider.provider_id)?.message || "Checking models…";
-  }
-  return status.message || `Connect your ${providerName} account to discover models.`;
-}
 
-function populateConnectedAccountActions(provider, status, actions) {
-  const providerId = provider.provider_id;
-  if (!status) {
-    const loading = authButton("Loading…", () => {}, "secondary-button startup-busy");
-    loading.disabled = true;
-    loading.setAttribute("aria-busy", "true");
-    actions.appendChild(loading);
-    return;
-  }
-  if (status.state === "connecting") {
-    const target = status.authorization_url || status.verification_url;
-    if (target) {
-      actions.appendChild(authButton("Open sign-in", () => window.open(target, "_blank", "noopener")));
-    }
-    if (status.mode === "device" && status.user_code) {
-      actions.appendChild(
-        authButton("Copy code", () => copyDeviceCode(status.user_code), "secondary-button"),
-      );
-    }
-    actions.appendChild(
-      authButton("Cancel sign-in", () => cancelConnectedAccountLogin(providerId), "secondary-button"),
-    );
-    return;
-  }
-  if (status.connected) {
-    actions.appendChild(authButton("Disconnect", () => disconnectConnectedAccount(providerId), "danger-button"));
-    return;
-  }
-  const modes = Array.isArray(status.supported_login_modes) ? status.supported_login_modes : [];
-  const defaultMode = status.default_login_mode;
-  if (!["browser", "device"].includes(defaultMode) || !modes.includes(defaultMode)) {
-    actions.appendChild(authButton("Retry", () => refreshConnectedAccount(provider)));
-    return;
-  }
-  actions.appendChild(
-    authButton(
-      "Connect",
-      (button) => startConnectedAccountLogin(providerId, defaultMode, button),
-    ),
-  );
-}
 
-function authButton(label, action, className = "primary-button") {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = className;
-  button.textContent = label;
-  button.addEventListener("click", () => action(button));
-  return button;
-}
 
-async function refreshConnectedAccounts() {
-  const providers = (state.config?.provider_status || []).filter(
-    (provider) => provider.kind === "connected_account",
-  );
-  await Promise.all(providers.map(refreshConnectedAccount));
-}
 
-async function refreshConnectedAccount(provider) {
-  const config = state.config;
-  clearConnectedAccountPoll(provider.provider_id);
-  updateConnectedAccountCard(provider, null);
-  try {
-    const status = await api(`/admin/api/providers/${provider.provider_id}/auth`);
-    if (config !== state.config) return;
-    updateConnectedAccountCard(provider, status);
-    if (status.state === "connecting") pollConnectedAccount(provider);
-  } catch (error) {
-    if (config !== state.config) return;
-    updateConnectedAccountCard(provider, {
-      state: "error",
-      connected: null,
-      message: error.message,
-    });
-  }
-}
 
-function updateConnectedAccountCard(provider, status) {
-  if (status) void refreshStartup();
-  if (JSON.stringify(state.authStatuses.get(provider.provider_id)) === JSON.stringify(status)) return;
-  state.authStatuses.set(provider.provider_id, status);
-  updateProviderCard(provider);
-  renderProviderDialogActions(provider);
-}
 
-async function startConnectedAccountLogin(providerId, mode, button) {
-  const buttons = button.closest(".provider-actions").querySelectorAll("button");
-  buttons.forEach((action) => { action.disabled = true; });
-  clearConnectedAccountPoll(providerId);
-  const popup = mode === "browser" ? window.open("about:blank", "_blank") : null;
-  if (popup) popup.opener = null;
-  try {
-    const status = await api(`/admin/api/providers/${providerId}/auth/login`, {
-      method: "POST",
-      body: JSON.stringify({ mode }),
-    });
-    const provider = connectedAccountDescriptor(providerId);
-    updateConnectedAccountCard(provider, status);
-    const target = status.authorization_url || status.verification_url;
-    if (mode === "browser") {
-      if (target && popup) {
-        popup.location.replace(target);
-      } else if (target) {
-        window.open(target, "_blank", "noopener");
-      } else if (popup) {
-        popup.close();
-      }
-    }
-    if (status.state === "connecting") pollConnectedAccount(provider);
-    else if (status.connected) await hydrateModelOptions();
-  } catch (error) {
-    if (popup) popup.close();
-    showMessage(error.message, true);
-    buttons.forEach((action) => { action.disabled = false; });
-  }
-}
 
-async function cancelConnectedAccountLogin(providerId) {
-  clearConnectedAccountPoll(providerId);
-  const provider = connectedAccountDescriptor(providerId);
-  try {
-    const status = await api(`/admin/api/providers/${providerId}/auth/cancel`, {
-      method: "POST",
-    });
-    updateConnectedAccountCard(provider, status);
-  } catch (error) {
-    showMessage(error.message, true);
-    pollConnectedAccount(provider);
-  }
-}
 
-async function disconnectConnectedAccount(providerId) {
-  const provider = connectedAccountDescriptor(providerId);
-  if (!window.confirm(`Disconnect this ${connectedAccountName(provider)} account from FCC?`)) return;
-  clearConnectedAccountPoll(providerId);
-  try {
-    const status = await api(`/admin/api/providers/${providerId}/auth`, { method: "DELETE" });
-    updateConnectedAccountCard(provider, status);
-    await hydrateModelOptions();
-  } catch (error) {
-    showMessage(error.message, true);
-  }
-}
 
-function pollConnectedAccount(provider) {
-  const providerId = provider.provider_id;
-  clearConnectedAccountPoll(providerId);
-  const poller = { timer: null };
-  state.authPollers.set(providerId, poller);
-  const poll = async () => {
-    try {
-      const status = await api(`/admin/api/providers/${providerId}/auth`);
-      if (state.authPollers.get(providerId) !== poller) return;
-      updateConnectedAccountCard(provider, status);
-      if (status.state === "connecting") {
-        poller.timer = window.setTimeout(poll, 1000);
-      } else {
-        state.authPollers.delete(providerId);
-        if (status.connected) await hydrateModelOptions();
-      }
-    } catch (error) {
-      if (state.authPollers.get(providerId) !== poller) return;
-      state.authPollers.delete(providerId);
-      showMessage(error.message, true);
-    }
-  };
-  poller.timer = window.setTimeout(poll, 1000);
-}
 
-function clearConnectedAccountPoll(providerId) {
-  const poller = state.authPollers.get(providerId);
-  if (poller?.timer) window.clearTimeout(poller.timer);
-  state.authPollers.delete(providerId);
-}
 
-function connectedAccountDescriptor(providerId) {
-  return state.config.provider_status.find(
-    (provider) => provider.provider_id === providerId,
-  );
-}
 
-async function copyDeviceCode(code) {
-  try {
-    await navigator.clipboard.writeText(code);
-    showMessage("Device code copied.");
-  } catch {
-    showMessage(`Copy this device code: ${code}`);
-  }
-}
 
-function modelCountMessage(count) {
-  return `${count} model${count === 1 ? "" : "s"} available`;
-}
 
-function providerCheckResult(providerId) {
-  const check = state.providerChecks.get(providerId);
-  // An explicit check takes precedence over background discovery and reachability.
-  if (check?.source === "manual") return check;
-  const discovery = state.startup?.startup?.providers?.[providerId];
-  let result;
-  if (discovery === "starting") {
-    result = { status: "checking", message: "Checking models…" };
-  } else if (discovery === "failed") {
-    result = { status: "error", message: state.startup.startup.provider_errors?.[providerId] || "Could not load models. Check the provider's settings and retry." };
-  } else if (discovery === "ready") {
-    result = { status: "ok", message: modelCountMessage(state.startup.cached_models[providerId]?.length || 0) };
-  } else if (discovery === "unavailable") {
-    return {
-      status: "",
-      message: "Local server unavailable",
-      availability: check ? { ...check, status: "" } : undefined,
-    };
-  }
-  // Model discovery and endpoint reachability are separate observations.
-  return result ? { ...result, availability: check } : check;
-}
 
-function updateProviderCheckResult(providerId, status, message, source = "manual") {
-  state.providerChecks.set(providerId, { status, message, source });
-  renderProviderCheckResult(providerId);
-}
 
-function renderProviderCheckMessage(element, check) {
-  for (const status of ["ok", "error", "checking"]) {
-    element.classList.toggle(status, check?.status === status);
-  }
-  element.textContent = check?.message || "";
-  element.hidden = !check?.message;
-}
 
-function renderProviderCheckResult(providerId) {
-  const check = providerCheckResult(providerId);
-  const { status = "" } = check || {};
-  const card = document.querySelector(`[data-provider="${providerId}"]`);
-  if (!card) return;
-  const provider = connectedAccountDescriptor(providerId);
-  if (provider.kind === "connected_account") {
-    const account = state.authStatuses.get(providerId);
-    const meta = card.querySelector(".provider-meta");
-    meta.textContent = connectedAccountMeta(provider, account);
-    meta.className = "provider-meta";
-    if (account?.connected && account.state !== "connecting") {
-      meta.classList.add("provider-check-result", status || "checking");
-    }
-    if (account?.state === "error") meta.classList.add("error");
-    return;
-  }
-  renderProviderCheckMessage(card.querySelector(".provider-check-result"), check);
-  renderProviderCheckMessage(card.querySelector(".provider-availability-result"), check?.availability);
-  if (state.providerId === providerId) {
-    renderProviderCheckMessage(byId("providerDialogCheck"), check);
-    renderProviderCheckMessage(byId("providerDialogAvailability"), check?.availability);
-  }
-}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 function renderSections(sections, fields) {
   state.modelComboboxes.clear();
@@ -878,27 +376,7 @@ function renderSections(sections, fields) {
   });
 }
 
-function renderModelRoutes(grid, fields) {
-  const fieldsByKey = new Map(fields.map((field) => [field.key, field]));
-  const routes = [
-    ["Default", "MODEL", "REASONING_POLICY"],
-    ["Fable", "MODEL_FABLE", "REASONING_FABLE"],
-    ["Opus", "MODEL_OPUS", "REASONING_OPUS"],
-    ["Sonnet", "MODEL_SONNET", "REASONING_SONNET"],
-    ["Haiku", "MODEL_HAIKU", "REASONING_HAIKU"],
-  ];
-  for (const [name, modelKey, effortKey] of routes) {
-    const row = document.createElement("div");
-    row.className = "model-route-row";
-    row.setAttribute("role", "group");
-    row.setAttribute("aria-label", `${name} model and effort`);
-    row.append(renderField(fieldsByKey.get(modelKey)), renderField(fieldsByKey.get(effortKey)));
-    grid.appendChild(row);
-    fieldsByKey.delete(modelKey);
-    fieldsByKey.delete(effortKey);
-  }
-  fieldsByKey.forEach((field) => grid.appendChild(renderField(field)));
-}
+
 
 function renderField(field) {
   const wrapper = document.createElement("div");
@@ -992,79 +470,9 @@ function renderField(field) {
   return wrapper;
 }
 
-function inputForField(field) {
-  if (field.type === "textarea") { const input = document.createElement("textarea"); input.rows = 3; input.value = field.value || ""; return input; }
-  if (field.type === "boolean") {
-    const input = document.createElement("input");
-    input.type = "checkbox";
-    input.checked = String(field.value).toLowerCase() === "true";
-    input.dataset.original = input.checked ? "true" : "false";
-    return input;
-  }
 
-  if (field.type === "select") {
-    const select = document.createElement("select");
-    field.options.forEach((item) =>
-      select.appendChild(option(item.value, item.label)),
-    );
-    select.value = field.value || field.options[0]?.value || "";
-    return select;
-  }
 
-  if (field.type === "textarea") {
-    const textarea = document.createElement("textarea");
-    textarea.value = field.value || "";
-    return textarea;
-  }
 
-  if (field.type === "model" || field.type === "optional_model") {
-    const input = document.createElement("input");
-    input.type = "text";
-    input.value = field.value || (field.type === "optional_model" ? "None" : "");
-    input.autocomplete = "off";
-    return input;
-  }
-
-  if (field.type === "model_list") {
-    const input = document.createElement("input");
-    input.type = "hidden";
-    input.value = field.value || "";
-    return input;
-  }
-
-  const input = document.createElement("input");
-  input.type = field.type === "number" ? "number" : "text";
-  if (field.type === "secret") {
-    input.setAttribute("autocapitalize", "none");
-    input.spellcheck = false;
-    input.setAttribute("autocorrect", "off");
-    input.placeholder = field.configured
-      ? "Configured - enter a new value to replace"
-      : "Not configured";
-    input.value = "";
-    input.autocomplete = "off";
-  } else {
-    input.value = field.value || "";
-  }
-  return input;
-}
-
-function createModelCombobox(input, field) {
-  return new window.FccModelCombobox(input, {
-    listboxId: `model-options-${field.key}`,
-    label: field.label,
-    displayValue: (value) => state.modelLabels.get(value) || value,
-    values: () =>
-      field.type === "optional_model"
-        ? ["None", ...state.modelOptions]
-        : state.modelOptions,
-    emptyMessage: () =>
-      state.modelOptions.length
-        ? "No matching models. You can still enter a custom slug."
-        : "No discovered models. Refresh models or enter a custom slug.",
-    registry: state.modelComboboxes,
-  });
-}
 
 class ModelListEditor {
   constructor(input, field) {
@@ -1340,205 +748,33 @@ class ModelListEditor {
   }
 }
 
-function option(value, label) {
-  const optionEl = document.createElement("option");
-  optionEl.value = value;
-  optionEl.textContent = label;
-  return optionEl;
-}
 
-function readFieldValue(input) {
-  if (input.dataset.fieldType === "api_key_list") return JSON.parse(input.value);
-  if (input.type === "checkbox") return input.checked ? "true" : "false";
-  if (input.dataset.remove === "true") return null;
-  if (
-    input.dataset.fieldType === "optional_model" &&
-    input.value.trim().toLowerCase() === "none"
-  ) {
-    return null;
-  }
-  if (input.dataset.secret === "true" && input.dataset.configured === "true") {
-    return input.value ? input.value : MASKED_SECRET;
-  }
-  if (input.dataset.nullable === "true" && !input.value.trim()) return null;
-  return input.value;
-}
 
-function comparableValue(value) {
-  if (value !== null && typeof value === "object") return JSON.stringify(value);
-  return value === null ? NULL_VALUE : String(value);
-}
 
-function changedValues(root = byId("adminViews")) {
-  const values = {};
-  root.querySelectorAll("[data-key]").forEach((input) => {
-    if (input.disabled || !input.matches("input, select, textarea")) return;
-    const value = readFieldValue(input);
-    if (comparableValue(value) !== input.dataset.original) {
-      values[input.dataset.key] = value;
-    }
-  });
-  return values;
-}
 
-function updateDirtyState() {
-  const count = Object.keys(changedValues()).length;
-  byId("dirtyState").textContent =
-    state.restart ? "Changes saved" : count === 0 ? "No changes" : `${count} unsaved change${count === 1 ? "" : "s"}`;
-  byId("applyButton").disabled = state.applying || (!state.restart && count === 0);
-  byId("saveProvider").disabled = state.applying || !!state.restart || state.configRefreshRequired || !Object.keys(changedValues(byId("providerFields"))).length;
-}
 
-function clearCredentialError(input) {
-  byId(`${input.id}-error`)?.remove();
-  input.removeAttribute("aria-invalid");
-  input.removeAttribute("aria-describedby");
-}
 
-function credentialEditors() {
-  return [...byId("providerFields").querySelectorAll(".api-key-editor")].map((element) => element.apiKeyEditor);
-}
 
-function showCredentialErrors(checks, rowErrors = []) {
-  let first = null;
-  [...rowErrors.map((error) => ({ ...error, status: "rejected" })), ...checks].forEach((check) => {
-    const editor = credentialEditors().find((editor) => editor.field.key === check.key);
-    if (editor) {
-      if (check.status === "rejected" || check.status === "unverified") {
-        const input = editor.showResult(check.index, check.message, check.status === "rejected");
-        if (check.status === "rejected") first ||= input;
-      }
-      return;
-    }
-    const input = byId(`field-${check.key}`);
-    if (!input) return;
-    clearCredentialError(input);
-    if (check.status !== "rejected") return;
-    const error = document.createElement("div");
-    error.id = `${input.id}-error`;
-    error.className = "field-error";
-    error.textContent = check.message;
-    input.closest(".field").appendChild(error);
-    input.setAttribute("aria-invalid", "true");
-    input.setAttribute("aria-describedby", error.id);
-    first ||= input;
-  });
-  return first;
-}
 
-function setApplying(applying) {
-  state.applying = applying;
-  VIEW_GROUPS.filter((view) => view.id !== "code").forEach((view) => {
-    byId(`view-${view.id}`).inert = applying || !!state.restart;
-  });
-  if (applying) state.modelComboboxes.forEach((combobox) => combobox.close());
-  byId("providerDialogBody").inert = applying || !!state.restart;
-  byId("closeProviderDialog").disabled = applying;
-  byId("cancelProviderDialog").disabled = applying;
-  byId("saveProvider").textContent = applying ? "Saving…" : "Save";
-  byId("saveProvider").classList.toggle("startup-busy", applying);
-  byId("saveProvider").setAttribute("aria-busy", String(applying));
-  byId("applyButton").textContent = state.restart
-    ? applying ? "Reconnecting…" : "Reconnect"
-    : applying ? "Applying…" : "Apply";
-  updateDirtyState();
-}
 
-async function waitForRestart(restart, target) {
-  const deadline = performance.now() + 30_000;
-  const statusUrl = new URL("/admin/api/status", target);
-  while (performance.now() < deadline) {
-    try {
-      const response = await fetch(statusUrl, {
-        cache: "no-store",
-        credentials: "omit",
-        signal: AbortSignal.timeout(1500),
-      });
-      if (response.ok) {
-        const status = await response.json();
-        if (status.status === "running" && typeof status.instance_id === "string"
-          && status.instance_id !== restart.instance_id) return;
-      }
-    } catch {
-      // Closing listeners and unfinished startup are expected during a restart.
-    }
-    await new Promise((resolve) => setTimeout(resolve, 250));
-  }
-  throw new Error("The server has not reconnected yet.");
-}
 
-function appendAdminLink(target) {
-  const link = document.createElement("a");
-  link.href = target.href;
-  link.textContent = "Open Admin";
-  byId("messageArea").append(document.createElement("br"), link);
-}
 
-async function reconnectAfterRestart() {
-  clearTimeout(state.startupTimer);
-  state.startupTimer = null;
-  state.startupRequest?.controller.abort();
-  state.startupRequest = null;
-  state.startupAgain = false;
-  const { restart, warnings, providersOnly, providerId, checks } = state.restart;
-  const target = new URL(restart.admin_url || "/admin", window.location.href);
-  setApplying(true);
-  showMessage(["Applied. Reconnecting to the server…", ...warnings].join("\n"), warnings.length ? "warn" : "ok");
-  try {
-    await waitForRestart(restart, target);
-    if (target.origin !== window.location.origin) {
-      // Carry only the safe warning text across an address change, never edits.
-      target.hash = new URLSearchParams({ "fcc-applied": JSON.stringify(warnings), ...(providerId ? { "fcc-provider": providerId, "fcc-checks": JSON.stringify(checks) } : {}) }).toString();
-      window.location.replace(target.href);
-      return;
-    }
-    await load({ providersOnly });
-    state.restart = null;
-    void refreshStartup();
-    showMessage(["Applied", ...warnings].join("\n"), warnings.length ? "warn" : "ok");
-    if (providerId) await restoreSavedProvider(providerId, checks);
-  } catch (error) {
-    state.configRefreshRequired = true;
-    showMessage([`Settings were saved. ${error.message} Use Reconnect to try again.`, ...warnings].join("\n"), "warn");
-    appendAdminLink(target);
-  } finally {
-    setApplying(false);
-  }
-}
 
-async function showRestartNotice() {
-  const url = new URL(window.location.href);
-  const fragment = new URLSearchParams(url.hash.slice(1));
-  const notice = fragment.get("fcc-applied");
-  if (notice === null) return;
-  fragment.delete("fcc-applied");
-  const providerId = fragment.get("fcc-provider");
-  const checks = fragment.get("fcc-checks");
-  fragment.delete("fcc-provider");
-  fragment.delete("fcc-checks");
-  url.hash = fragment.toString();
-  window.history.replaceState(window.history.state, "", url);
-  try {
-    const warnings = JSON.parse(notice);
-    if (Array.isArray(warnings) && warnings.every((warning) => typeof warning === "string")) {
-      showMessage(["Applied", ...warnings].join("\n"), warnings.length ? "warn" : "ok");
-      if (providerId && checks) {
-        const parsed = JSON.parse(checks);
-        if (Array.isArray(parsed) && parsed.every((check) => check && typeof check.key === "string" && Number.isInteger(check.index) && typeof check.message === "string" && check.status === "unverified")) await restoreSavedProvider(providerId, parsed);
-      }
-    }
-  } catch {
-    // A malformed navigation notice must not prevent normal Admin use.
-  }
-}
 
-async function restoreSavedProvider(providerId, checks) {
-  if (!connectedAccountDescriptor(providerId)) return;
-  await openProviderDialog(providerId);
-  showCredentialErrors(checks.map((check) => ({ ...check, message: `Key saved. ${check.message}` })));
-  byId("providerMessage").textContent = "Saved. Some keys could not be verified.";
-  byId("providerMessage").className = "message-area warn";
-}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 async function apply(providerId = null, customAction = null) {
   if (state.applying) return;
@@ -1634,162 +870,21 @@ async function apply(providerId = null, customAction = null) {
   }
 }
 
-async function refreshLocalStatus(config) {
-  const request = {
-    providerIds: new Set(config.provider_status.filter((provider) =>
-      provider.kind === "local" && provider.status === "configured",
-    ).map((provider) => provider.provider_id)),
-  };
-  state.localStatusRequest = request;
-  try {
-    await Promise.all([...request.providerIds].map(async (providerId) => {
-      try {
-        const provider = await api(`/admin/api/providers/${providerId}/local-status`);
-        if (state.localStatusRequest !== request || !request.providerIds.has(providerId)) return;
-        if (provider.status === "missing_url") return;
-        const diagnostics = [];
-        if (provider.probe_path) diagnostics.push(`GET ${provider.probe_path}`);
-        if (typeof provider.latency_ms === "number" && Number.isFinite(provider.latency_ms)) {
-          diagnostics.push(`${provider.latency_ms} ms`);
-        }
-        const suffix = diagnostics.length ? ` (${diagnostics.join(", ")})` : "";
-        if (provider.status === "reachable") {
-          updateProviderCheckResult(providerId, "ok", `Reachable: ${provider.base_url}${suffix}`, "availability");
-          return;
-        }
-        const detail = provider.message
-          ? provider.message
-          : provider.status_code
-            ? `${provider.base_url} returned HTTP ${provider.status_code}`
-            : "The local provider did not respond.";
-        updateProviderCheckResult(providerId, "error", `Unavailable: ${detail}${suffix}`, "availability");
-      } catch {
-        if (state.localStatusRequest !== request || !request.providerIds.has(providerId)) return;
-        updateProviderCheckResult(providerId, "error", "Availability check failed. Use Test to retry.", "availability");
-      }
-    }));
-  } finally {
-    if (state.localStatusRequest === request) state.localStatusRequest = null;
-  }
-}
 
-async function testProvider(providerId, button) {
-  const config = state.config;
-  state.localStatusRequest?.providerIds.delete(providerId);
-  const original = button.textContent;
-  button.dataset.operationBusy = "true";
-  button.disabled = true;
-  button.textContent = "Checking...";
-  updateProviderCheckResult(providerId, "checking", "Checking...");
-  try {
-    const result = await api(`/admin/api/providers/${providerId}/test`, {
-      method: "POST",
-      body: "{}",
-    });
-    if (config !== state.config) return;
-    if (result.ok) {
-      updateProviderCheckResult(
-        providerId,
-        "ok",
-        modelCountMessage(result.models.length),
-      );
-      void hydrateModelOptions();
-    } else {
-      updateProviderCheckResult(
-        providerId,
-        "error",
-        `Unavailable: ${result.message || "Provider check failed."}`,
-      );
-    }
-  } catch {
-    if (config !== state.config) return;
-    updateProviderCheckResult(
-      providerId,
-      "error",
-      "Provider check could not be completed.",
-    );
-  } finally {
-    delete button.dataset.operationBusy;
-    button.disabled = false;
-    button.textContent = original;
-    if (config === state.config) renderProviderDialogActions(connectedAccountDescriptor(providerId));
-    void refreshStartup();
-    renderStartup();
-  }
-}
 
-async function hydrateModelOptions() {
-  try {
-    await loadModelOptions();
-  } catch {
-    // Model fields remain editable when optional catalog hydration is unavailable.
-  }
-}
 
-async function loadModelOptions(refresh = false) {
-  const request = ++state.modelOptionsRequest;
-  const config = state.config;
-  const result = await api("/admin/api/models" + (refresh ? "/refresh" : ""), {
-    method: refresh ? "POST" : "GET",
-  });
-  if (request === state.modelOptionsRequest && config === state.config) { state.modelLabels = new Map(Object.entries(result.model_labels || {})); setModelOptions(result.models); }
-  if (refresh && window.CodeSessions) void window.CodeSessions.refresh();
-  return result;
-}
 
-async function refreshModelOptions(button) {
-  const original = button.textContent;
-  button.dataset.operationBusy = "true";
-  button.disabled = true;
-  button.textContent = "Refreshing";
-  try {
-    const result = await loadModelOptions(true);
-    const failedProviders = result.failed_providers || [];
-    if (failedProviders.length) {
-      const labels = failedProviders.map(providerDisplayName).join(", ");
-      showMessage(
-        `${state.modelOptions.length} models available; could not refresh ${labels}`,
-        "warn",
-      );
-    } else {
-      showMessage(`${state.modelOptions.length} models available`, "ok");
-    }
-  } catch (error) {
-    showMessage(`Could not refresh models: ${error.message}`, "error");
-  } finally {
-    delete button.dataset.operationBusy;
-    button.disabled = false;
-    button.textContent = original;
-    void refreshStartup();
-    renderStartup();
-  }
-}
 
-function providerDisplayName(providerId) {
-  const provider = state.config?.provider_status?.find(
-    (candidate) => candidate.provider_id === providerId,
-  );
-  return provider?.display_name || providerId;
-}
 
-function setModelOptions(models) {
-  state.modelOptions = Array.from(
-    new Set(models.filter((model) => typeof model === "string" && model.trim())),
-  );
-  state.modelComboboxes.forEach((combobox) => {
-    if (combobox.isOpen) combobox.render(combobox.query);
-  });
-}
 
-function showMessage(message, kind = "") {
-  const area = byId("messageArea");
-  area.textContent = message;
-  area.className = `message-area ${kind}`.trim();
-  if (byId("providerDialog").open) {
-    byId("providerMessage").textContent = message;
-    byId("providerMessage").className = area.className;
-  }
-}
+
+
+
+
+
+
+
+
 
 byId("applyButton").addEventListener("click", () => apply());
 byId("saveProvider").addEventListener("click", () => apply(state.providerId));
@@ -1839,27 +934,9 @@ const claudeOnboardingDialog = byId("claudeOnboardingDialog");
 const claudeOnboarding = { completed: null, busy: false, paths: null, refreshAfterSave: false };
 const claudeOnboardingPath = "/admin/api/integrations/claude-onboarding";
 
-function renderClaudeOnboarding() {
-  const { completed, busy, paths, checkRequest } = claudeOnboarding;
-  const button = byId("openClaudeOnboarding");
-  button.textContent = busy ? checkRequest ? "Loading…" : "Saving…" : completed === null ? "Retry" : completed ? "Completed" : "Complete onboarding";
-  button.disabled = busy || completed === true;
-  button.setAttribute("aria-busy", String(busy));
-  const action = byId("confirmClaudeOnboarding");
-  action.textContent = busy ? "Saving…" : "Complete onboarding";
-  action.disabled = busy || completed !== false;
-  const files = byId("claudeOnboardingFiles");
-  files.replaceChildren();
-  if (paths) {
-    const item = document.createElement("li");
-    const code = document.createElement("code");
-    code.textContent = paths.claude_state;
-    item.appendChild(code);
-    files.appendChild(item);
-  }
-}
 
-async function refreshClaudeOnboarding({ replaceCheck = false } = {}) {
+
+ = {}) {
   if (claudeOnboarding.busy && !claudeOnboarding.checkRequest) {
     claudeOnboarding.refreshAfterSave = true;
     return;
@@ -1926,93 +1003,21 @@ claudeOnboardingDialog.addEventListener("click", (event) => {
   }
 });
 
-function integrationMessage(id, message, error = false) {
-  const element = byId(id);
-  element.textContent = message;
-  element.hidden = !message;
-  element.classList.toggle("error", error);
-}
 
-function integrationUpdating(integration, id) {
-  return integration.update?.state === "starting" ||
-    state.startup?.startup?.integrations?.[id]?.state === "starting";
-}
 
-function beginIntegrationCheck(integration) {
-  if (integration.busy && (!integration.checkRequest || integration.checkRequest.config === state.config)) return null;
-  const request = { config: state.config };
-  integration.checkRequest = request;
-  integration.busy = true;
-  return request;
-}
 
-function currentIntegrationCheck(integration, request) {
-  return integration.checkRequest === request && request.config === state.config;
-}
 
-function finishIntegrationCheck(integration, request, render) {
-  if (integration.checkRequest !== request) return;
-  integration.checkRequest = null;
-  integration.busy = false;
-  render();
-  if (request.config === state.config && integration.update?.state === "starting") void refreshStartup();
-}
 
-function refreshIntegrationUpdates(previous, current) {
-  if (state.activeView !== "integrations") return;
-  for (const [id, integration, refresh, messageId, message] of [
-    ["vscode-chat", vscodeChatIntegration, refreshVSCodeChatIntegration, "vscodeChatIntegrationMessage", "Models updated in VS Code."],
-    ["claude-vscode", claudeIntegration, refreshClaudeIntegration, "claudeIntegrationMessage", "Settings updated. Reload VS Code."],
-    ["jetbrains-acp", jetBrainsIntegration, refreshJetBrainsIntegration, "jetBrainsIntegrationMessage", "Settings updated. Reopen JetBrains and start a new chat."],
-    ["codex", codexIntegration, refreshCodexIntegration, "codexIntegrationMessage", "Settings updated. Restart Codex."],
-    ["claude-desktop", claudeDesktopIntegration, refreshClaudeDesktopIntegration, "claudeDesktopIntegrationMessage", "Settings updated. Reopen Claude Desktop."],
-    ["dsh-desktop", dshDesktopIntegration, refreshDshDesktopIntegration, "dshDesktopIntegrationMessage", "DSH Desktop configuration updated."],
-  ]) {
-    const phase = current?.[id]?.state;
-    // Successful actions clear update metadata, not the last observed state.
-    const observedPhase = integration.update?.state ?? previous?.[id]?.state;
-    // Polling can miss a short update. Reconcile state independently of notices.
-    if (phase && phase !== "starting" && (
-      previous?.[id]?.state === "starting" || observedPhase !== phase
-    )) {
-      if (integration.busy) state.startupAgain = true;
-      else void refresh(false, { background: true });
-    }
-    if (previous?.[id]?.state === "starting" && phase === "ready" && current[id].changed === true) {
-      integrationMessage(messageId, message);
-    }
-  }
-}
 
-function renderClaudeIntegration() {
-  const { connected, paths } = claudeIntegration;
-  const busy = claudeIntegration.busy || integrationUpdating(claudeIntegration, "claude-vscode");
-  const action = connected ? "Disconnect" : "Connect";
-  byId("openClaudeIntegration").textContent = busy ? "Loading…" : connected === null ? "Retry" : action;
-  byId("openClaudeIntegration").disabled = busy;
-  byId("openClaudeIntegration").setAttribute("aria-busy", String(busy));
-  byId("confirmClaudeIntegration").textContent = busy ? "Saving…" : action;
-  byId("confirmClaudeIntegration").disabled = busy || connected === null;
-  byId("openClaudeIntegration").className = connected && !busy ? "danger-button" : "primary-button";
-  byId("confirmClaudeIntegration").className = connected ? "danger-button" : "primary-button";
-  byId("claudeIntegrationDescription").textContent = connected
-    ? "Remove FCC's VS Code settings."
-    : "Will set FCC's URL and token, enable model discovery, skip VS Code login, and complete Claude onboarding.";
-  const files = byId("claudeIntegrationFiles");
-  files.replaceChildren();
-  if (paths) {
-    const targets = connected ? [paths.vscode_settings] : [paths.vscode_settings, paths.claude_state];
-    targets.forEach((path) => {
-      const item = document.createElement("li");
-      const code = document.createElement("code");
-      code.textContent = path;
-      item.appendChild(code);
-      files.appendChild(item);
-    });
-  }
-}
 
-async function refreshClaudeIntegration(retry = false, { background = false } = {}) {
+
+
+
+
+
+
+
+ = {}) {
   if (!background) integrationMessage("claudeIntegrationMessage", "");
   const request = beginIntegrationCheck(claudeIntegration);
   if (!request) return;
@@ -2081,37 +1086,9 @@ const vscodeChatIntegrationDialog = byId("vscodeChatIntegrationDialog");
 const vscodeChatIntegration = { connected: null, busy: false, paths: null, update: null };
 const vscodeChatIntegrationPath = "/admin/api/integrations/vscode-chat";
 
-function renderVSCodeChatIntegration() {
-  const { connected, paths } = vscodeChatIntegration;
-  const busy = vscodeChatIntegration.busy || integrationUpdating(vscodeChatIntegration, "vscode-chat");
-  byId("retryVSCodeChatIntegration").hidden = connected === null || vscodeChatIntegration.update?.state !== "failed";
-  byId("retryVSCodeChatIntegration").disabled = busy;
-  const action = connected ? "Disconnect" : "Connect";
-  byId("openVSCodeChatIntegration").textContent = busy ? "Loading…" : connected === null ? "Retry" : action;
-  byId("openVSCodeChatIntegration").disabled = busy;
-  byId("openVSCodeChatIntegration").setAttribute("aria-busy", String(busy));
-  byId("confirmVSCodeChatIntegration").textContent = busy ? "Saving…" : action;
-  byId("confirmVSCodeChatIntegration").disabled = busy || connected === null;
-  byId("openVSCodeChatIntegration").className = connected && !busy ? "danger-button" : "primary-button";
-  byId("confirmVSCodeChatIntegration").className = connected ? "danger-button" : "primary-button";
-  byId("vscodeChatIntegrationDescription").textContent = connected
-    ? "Remove FCC's model group from VS Code Chat."
-    : "Add FCC models to VS Code Chat. Your selected models stay unchanged.";
-  const files = byId("vscodeChatIntegrationFiles");
-  files.replaceChildren();
-  if (paths) {
-    const targets = [paths.vscode_models];
-    targets.forEach((path) => {
-      const item = document.createElement("li");
-      const code = document.createElement("code");
-      code.textContent = path;
-      item.appendChild(code);
-      files.appendChild(item);
-    });
-  }
-}
 
-async function refreshVSCodeChatIntegration(retry = false, { background = false } = {}) {
+
+ = {}) {
   if (!background) integrationMessage("vscodeChatIntegrationMessage", "");
   const request = beginIntegrationCheck(vscodeChatIntegration);
   if (!request) return;
@@ -2180,40 +1157,9 @@ const codexIntegrationDialog = byId("codexIntegrationDialog");
 const codexIntegration = { connected: null, busy: false, paths: null, update: null };
 const codexIntegrationPath = "/admin/api/integrations/codex";
 
-function renderCodexIntegration() {
-  const { connected, paths } = codexIntegration;
-  const initializing = connected === false && state.startup?.startup?.catalog_file === "starting";
-  const unavailable = connected === false && state.startup?.startup?.catalog_file === "failed";
-  const busy = codexIntegration.busy || initializing || integrationUpdating(codexIntegration, "codex");
-  const catalogError = "Could not prepare the Codex model catalog. Refresh models to retry.";
-  if (unavailable) integrationMessage("codexIntegrationMessage", catalogError, true);
-  else if (byId("codexIntegrationMessage").textContent === catalogError) integrationMessage("codexIntegrationMessage", "");
-  const action = connected ? "Disconnect" : "Connect";
-  byId("openCodexIntegration").textContent = busy ? "Loading…" : connected === null ? "Retry" : action;
-  byId("openCodexIntegration").disabled = busy;
-  byId("openCodexIntegration").setAttribute("aria-busy", String(busy));
-  byId("confirmCodexIntegration").textContent = busy ? "Saving…" : action;
-  byId("confirmCodexIntegration").disabled = busy || connected === null || unavailable;
-  byId("openCodexIntegration").className = connected && !busy ? "danger-button" : "primary-button";
-  byId("confirmCodexIntegration").className = connected ? "danger-button" : "primary-button";
-  byId("codexIntegrationDescription").textContent = connected
-    ? "Remove FCC's Codex configuration. Other settings stay unchanged."
-    : "Configure Codex to use FCC. Your selected model stays unchanged.";
-  const files = byId("codexIntegrationFiles");
-  files.replaceChildren();
-  if (paths) {
-    const targets = [paths.codex_config];
-    targets.forEach((path) => {
-      const item = document.createElement("li");
-      const code = document.createElement("code");
-      code.textContent = path;
-      item.appendChild(code);
-      files.appendChild(item);
-    });
-  }
-}
 
-async function refreshCodexIntegration(retry = false, { background = false } = {}) {
+
+ = {}) {
   if (!background) integrationMessage("codexIntegrationMessage", "");
   const request = beginIntegrationCheck(codexIntegration);
   if (!request) return;
@@ -2282,35 +1228,9 @@ const jetBrainsIntegrationDialog = byId("jetBrainsIntegrationDialog");
 const jetBrainsIntegration = { connected: null, busy: false, paths: null, update: null };
 const jetBrainsIntegrationPath = "/admin/api/integrations/jetbrains-acp";
 
-function renderJetBrainsIntegration() {
-  const { connected, paths } = jetBrainsIntegration;
-  const busy = jetBrainsIntegration.busy || integrationUpdating(jetBrainsIntegration, "jetbrains-acp");
-  const action = connected ? "Disconnect" : "Connect";
-  byId("openJetBrainsIntegration").textContent = busy ? "Loading…" : connected === null ? "Retry" : action;
-  byId("openJetBrainsIntegration").disabled = busy;
-  byId("openJetBrainsIntegration").setAttribute("aria-busy", String(busy));
-  byId("confirmJetBrainsIntegration").textContent = busy ? "Saving…" : action;
-  byId("confirmJetBrainsIntegration").disabled = busy || connected === null;
-  byId("openJetBrainsIntegration").className = connected && !busy ? "danger-button" : "primary-button";
-  byId("confirmJetBrainsIntegration").className = connected ? "danger-button" : "primary-button";
-  byId("jetBrainsIntegrationDescription").textContent = connected
-    ? "Remove the Claude Code (FCC) agent, including its custom settings. Finish any configuration edits first."
-    : "Add Claude Code (FCC) using JetBrains' installed Claude Agent. Start that agent once before connecting, and finish any configuration edits.";
-  const files = byId("jetBrainsIntegrationFiles");
-  files.replaceChildren();
-  if (paths) {
-    const targets = [paths.acp_config];
-    targets.forEach((path) => {
-      const item = document.createElement("li");
-      const code = document.createElement("code");
-      code.textContent = path;
-      item.appendChild(code);
-      files.appendChild(item);
-    });
-  }
-}
 
-async function refreshJetBrainsIntegration(retry = false, { background = false } = {}) {
+
+ = {}) {
   if (!background) integrationMessage("jetBrainsIntegrationMessage", "");
   const request = beginIntegrationCheck(jetBrainsIntegration);
   if (!request) return;
@@ -2378,38 +1298,9 @@ const claudeDesktopIntegrationDialog = byId("claudeDesktopIntegrationDialog");
 const claudeDesktopIntegration = { connected: null, disconnectPending: false, busy: false, paths: null, update: null };
 const claudeDesktopIntegrationPath = "/admin/api/integrations/claude-desktop";
 
-function renderClaudeDesktopIntegration() {
-  const { connected, paths, disconnectPending } = claudeDesktopIntegration;
-  const busy = claudeDesktopIntegration.busy || integrationUpdating(claudeDesktopIntegration, "claude-desktop");
-  const disconnect = disconnectPending || connected;
-  const action = disconnectPending ? "Retry disconnect" : connected ? "Disconnect" : "Connect";
-  byId("openClaudeDesktopIntegration").textContent = busy ? "Loading…" : connected === null && !disconnectPending ? "Retry" : action;
-  byId("openClaudeDesktopIntegration").disabled = busy;
-  byId("openClaudeDesktopIntegration").setAttribute("aria-busy", String(busy));
-  byId("confirmClaudeDesktopIntegration").textContent = busy ? "Saving…" : action;
-  byId("confirmClaudeDesktopIntegration").disabled = busy || (connected === null && !disconnectPending);
-  byId("openClaudeDesktopIntegration").className = disconnect && !busy ? "danger-button" : "primary-button";
-  byId("confirmClaudeDesktopIntegration").className = disconnect ? "danger-button" : "primary-button";
-  byId("claudeDesktopIntegrationDescription").textContent = disconnectPending
-    ? "Finish removing FCC's configuration. Fully quit Claude Desktop before retrying, then reopen it."
-    : connected
-    ? "Remove FCC's configuration and return to normal Claude sign-in. Fully quit Claude Desktop first, then reopen it."
-    : "Set FCC as Claude Desktop's gateway. Fully quit Claude Desktop before connecting, then reopen it.";
-  const files = byId("claudeDesktopIntegrationFiles");
-  files.replaceChildren();
-  if (paths) {
-    const targets = Object.values(paths);
-    targets.forEach((path) => {
-      const item = document.createElement("li");
-      const code = document.createElement("code");
-      code.textContent = path;
-      item.appendChild(code);
-      files.appendChild(item);
-    });
-  }
-}
 
-async function refreshClaudeDesktopIntegration(retry = false, { background = false } = {}) {
+
+ = {}) {
   if (!background) integrationMessage("claudeDesktopIntegrationMessage", "");
   const request = beginIntegrationCheck(claudeDesktopIntegration);
   if (!request) return;
@@ -2492,44 +1383,11 @@ const dshDesktopIntegrationDialog = byId("dshDesktopIntegrationDialog");
 const dshDesktopIntegration = { connected: null, actionRevision: 0, busy: false, paths: null, update: null };
 const dshDesktopIntegrationPath = "/admin/api/integrations/dsh-desktop";
 
-function applyDshDesktopStatus(result) {
-  dshDesktopIntegration.connected = result.connected;
-  dshDesktopIntegration.paths = result.paths ?? dshDesktopIntegration.paths;
-  dshDesktopIntegration.update = result.update ?? null;
-}
 
-function renderDshDesktopIntegration() {
-  const { connected, paths } = dshDesktopIntegration;
-  const updating = integrationUpdating(dshDesktopIntegration, "dsh-desktop");
-  const busy = dshDesktopIntegration.busy || (updating && !connected);
-  byId("retryDshDesktopIntegration").hidden = dshDesktopIntegration.update?.state !== "failed";
-  byId("retryDshDesktopIntegration").disabled = busy || updating;
-  const action = connected === null ? "Retry" : connected ? "Disconnect" : "Connect";
-  byId("openDshDesktopIntegration").textContent = busy ? "Loading…" : action;
-  byId("openDshDesktopIntegration").disabled = busy;
-  byId("openDshDesktopIntegration").setAttribute("aria-busy", String(busy));
-  byId("confirmDshDesktopIntegration").textContent = busy ? "Saving…" : action;
-  byId("confirmDshDesktopIntegration").disabled = busy || connected === null;
-  byId("openDshDesktopIntegration").className = connected && !busy ? "danger-button" : "primary-button";
-  byId("confirmDshDesktopIntegration").className = connected ? "danger-button" : "primary-button";
-  byId("dshDesktopIntegrationDescription").textContent = connected
-    ? "Remove FCC's Desktop connection. Existing FCC sessions need another model selected to continue."
-    : "Install and open DSH Desktop once, then connect FCC as the default for new sessions.";
-  const files = byId("dshDesktopIntegrationFiles");
-  files.replaceChildren();
-  if (paths) {
-    const targets = Object.values(paths);
-    targets.forEach((path) => {
-      const item = document.createElement("li");
-      const code = document.createElement("code");
-      code.textContent = path;
-      item.appendChild(code);
-      files.appendChild(item);
-    });
-  }
-}
 
-async function refreshDshDesktopIntegration(retry = false, { background = false } = {}) {
+
+
+ = {}) {
   if (!background) integrationMessage("dshDesktopIntegrationMessage", "");
   const request = beginIntegrationCheck(dshDesktopIntegration);
   if (!request) return;
