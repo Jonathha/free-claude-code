@@ -108,7 +108,7 @@ window.addEventListener("pagehide", () => {
   state.startupRequest = null;
 });
 
-async function load({ providersOnly = false }function setActiveView(viewId, { scroll = false }async function refreshClaudeOnboarding({ replaceCheck = false }async function refreshClaudeIntegration(retry = false, { background = false }async function refreshVSCodeChatIntegration(retry = false, { background = false }async function refreshCodexIntegration(retry = false, { background = false }async function refreshJetBrainsIntegration(retry = false, { background = false }async function refreshClaudeDesktopIntegration(retry = false, { background = false }async function refreshDshDesktopIntegration(retry = false, { background = false } async function load({ providersOnly = false } = {}) {
+async function load({ providersOnly = false } = {}) {
   const request = ++state.configRequest;
   state.localStatusRequest = null;
   state.startupRequest?.controller.abort();
@@ -142,7 +142,7 @@ async function load({ providersOnly = false }function setActiveView(viewId, { sc
 
 
 
- function setActiveView(viewId, { scroll = false } = {}) {
+ function setActiveView(viewId, { scroll = false } function setActiveView(viewId, { scroll = false } = {}) {
   const activeView =
     VIEW_GROUPS.find((view) => view.id === viewId) || VIEW_GROUPS[0];
   state.activeView = activeView.id;
@@ -400,7 +400,7 @@ const claudeOnboardingPath = "/admin/api/integrations/claude-onboarding";
 
 
 
- async function refreshClaudeOnboarding({ replaceCheck = false } = {}) {
+ async function refreshClaudeOnboarding({ replaceCheck = false } async function refreshClaudeOnboarding({ replaceCheck = false } = {}) {
   if (claudeOnboarding.busy && !claudeOnboarding.checkRequest) {
     claudeOnboarding.refreshAfterSave = true;
     return;
@@ -481,7 +481,7 @@ claudeOnboardingDialog.addEventListener("click", (event) => {
 
 
 
- async function refreshClaudeIntegration(retry = false, { background = false } = {}) {
+ async function refreshClaudeIntegration(retry = false, { background = false } async function refreshClaudeIntegration(retry = false, { background = false } = {}) {
   if (!background) integrationMessage("claudeIntegrationMessage", "");
   const request = beginIntegrationCheck(claudeIntegration);
   if (!request) return;
@@ -552,7 +552,7 @@ const vscodeChatIntegrationPath = "/admin/api/integrations/vscode-chat";
 
 
 
- async function refreshVSCodeChatIntegration(retry = false, { background = false } = {}) {
+ async function refreshVSCodeChatIntegration(retry = false, { background = false } async function refreshVSCodeChatIntegration(retry = false, { background = false } = {}) {
   if (!background) integrationMessage("vscodeChatIntegrationMessage", "");
   const request = beginIntegrationCheck(vscodeChatIntegration);
   if (!request) return;
@@ -623,7 +623,7 @@ const codexIntegrationPath = "/admin/api/integrations/codex";
 
 
 
- async function refreshCodexIntegration(retry = false, { background = false } = {}) {
+ async function refreshCodexIntegration(retry = false, { background = false } async function refreshCodexIntegration(retry = false, { background = false } = {}) {
   if (!background) integrationMessage("codexIntegrationMessage", "");
   const request = beginIntegrationCheck(codexIntegration);
   if (!request) return;
@@ -694,7 +694,7 @@ const jetBrainsIntegrationPath = "/admin/api/integrations/jetbrains-acp";
 
 
 
- async function refreshJetBrainsIntegration(retry = false, { background = false } = {}) {
+ async function refreshJetBrainsIntegration(retry = false, { background = false } async function refreshJetBrainsIntegration(retry = false, { background = false } = {}) {
   if (!background) integrationMessage("jetBrainsIntegrationMessage", "");
   const request = beginIntegrationCheck(jetBrainsIntegration);
   if (!request) return;
@@ -764,7 +764,7 @@ const claudeDesktopIntegrationPath = "/admin/api/integrations/claude-desktop";
 
 
 
- async function refreshClaudeDesktopIntegration(retry = false, { background = false } = {}) {
+ async function refreshClaudeDesktopIntegration(retry = false, { background = false } async function refreshClaudeDesktopIntegration(retry = false, { background = false } = {}) {
   if (!background) integrationMessage("claudeDesktopIntegrationMessage", "");
   const request = beginIntegrationCheck(claudeDesktopIntegration);
   if (!request) return;
@@ -851,7 +851,7 @@ const dshDesktopIntegrationPath = "/admin/api/integrations/dsh-desktop";
 
 
 
- async function refreshDshDesktopIntegration(retry = false, { background = false } = {}) {
+ async function refreshDshDesktopIntegration(retry = false, { background = false } async function refreshDshDesktopIntegration(retry = false, { background = false } = {}) {
   if (!background) integrationMessage("dshDesktopIntegrationMessage", "");
   const request = beginIntegrationCheck(dshDesktopIntegration);
   if (!request) return;
