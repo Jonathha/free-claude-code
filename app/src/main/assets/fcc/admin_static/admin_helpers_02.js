@@ -41,5 +41,3 @@ async function refreshStartup() {
     }
   }
 }
-
-async function load({ providersOnly = false }
