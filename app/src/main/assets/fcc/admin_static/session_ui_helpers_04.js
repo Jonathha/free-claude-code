@@ -27,8 +27,8 @@
     textarea.placeholder = placeholder;
     textarea.setAttribute("aria-label", "Message");
     const actions = sessionUiNode("div", "session-composer-actions");
-    const send = sessionUiButton("Send", "primary-sessionUiButton", onSend),
-      stop = sessionUiButton("Stop", "danger-sessionUiButton", onStop);
+    const send = sessionUiButton("Send", "primary-button", onSend),
+      stop = sessionUiButton("Stop", "danger-button", onStop);
     send.id = `${id}Send`;
     stop.id = `${id}Stop`;
     stop.hidden = true;
