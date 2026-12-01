@@ -30,5 +30,3 @@ function renderCodexIntegration() {
     });
   }
 }
-
-async function refreshCodexIntegration(retry = false, { background = false }
