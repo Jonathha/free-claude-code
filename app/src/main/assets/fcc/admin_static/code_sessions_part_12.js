@@ -30,7 +30,7 @@ async function stop() { "use strict";
   const id = selected,
     run = record.run.id;
   try {
-    await api(`${base}/sessions/${id}/stop`, {
+    await codeSessionsApi(`${base}/sessions/${id}/stop`, {
       method: "POST",
       body: JSON.stringify({ operation_id: run }),
     });
