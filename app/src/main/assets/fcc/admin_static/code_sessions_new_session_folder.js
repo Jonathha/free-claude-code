@@ -1,4 +1,5 @@
 function setNewSessionFolder(folder, manual, lineBreakNotice, path) {
+  "use strict";
     const hasLineBreaks = /[\r\n]/.test(path);
     selectedPath = hasLineBreaks ? path : null;
     folder.readOnly = hasLineBreaks;
