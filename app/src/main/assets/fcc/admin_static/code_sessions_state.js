@@ -35,7 +35,7 @@ const activeStatuses = new Set(["preparing", "running", "stopping"]);
 const records = new Map();
 const deleted = new Set();
 const sends = new Set();
-let api,
+let codeSessionsApi,
   root,
   feed,
   epoch,
