@@ -458,11 +458,6 @@ fun FluidChatComposer(
         animationSpec = tween(160),
         label = "send_btn_bg",
     )
-    val borderColor by animateColorAsState(
-        targetValue = if (isVoiceListening) colors.orange.copy(alpha = 0.78f) else colors.lineStrong,
-        animationSpec = tween(180),
-        label = "composer_border_color",
-    )
     val micPulseScale by animateFloatAsState(
         targetValue = if (isVoiceListening) 1f + (voiceLevel.coerceIn(0f, 1f) * 0.24f) else 1f,
         animationSpec = tween(90),
@@ -478,7 +473,6 @@ fun FluidChatComposer(
         Surface(
             shape = RoundedCornerShape(28.dp),
             color = colors.input,
-            border = BorderStroke(1.dp, borderColor),
             tonalElevation = 2.dp,
             shadowElevation = 4.dp,
             modifier = Modifier
@@ -626,14 +620,14 @@ fun FluidChatComposer(
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .heightIn(min = 40.dp, max = 152.dp)
+                            .heightIn(min = 48.dp, max = 152.dp)
                             .verticalScroll(textScrollState)
                             .padding(vertical = 9.dp, horizontal = 4.dp),
                         contentAlignment = Alignment.CenterStart,
                     ) {
                         if (draft.isEmpty()) {
                             Text(
-                                text = if (isVoiceListening) "Ouvindo você falar..." else "Pergunte qualquer coisa",
+                                text = if (isVoiceListening) "Ouvindo" else "Mensagem",
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = if (isVoiceListening) colors.orange else colors.muted,
                                 maxLines = 1,
@@ -699,7 +693,7 @@ fun FluidChatComposer(
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Mic,
+                                imageVector = if (isVoiceListening) Icons.Default.Stop else Icons.Default.Mic,
                                 contentDescription = null,
                                 tint = if (isVoiceListening) Color.White else colors.muted,
                                 modifier = Modifier.size(19.dp),
