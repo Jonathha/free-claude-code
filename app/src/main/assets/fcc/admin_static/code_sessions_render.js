@@ -1,6 +1,5 @@
 "use strict";
 function render(outputChanged = false) {
-  "use strict";
   if (!root) return;
   if (rendered !== (selected || "library")) shell();
   const message = root.querySelector("#codeNotice");
