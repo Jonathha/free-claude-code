@@ -1,0 +1,29 @@
+package com.example.fcc.agent
+
+internal class AgentRunState(private val onProgress: (AgentProgressSnapshot) -> Unit) {
+    val visibleText = StringBuilder()
+    val thinkingText = StringBuilder()
+    val steps = mutableListOf<AgentStepRecord>()
+    val previews = mutableListOf<PreviewArtifactRecord>()
+
+    fun emit(
+        phase: AgentPhase,
+        label: String = phase.defaultLabel,
+        finished: Boolean = false,
+        error: String? = null,
+    ): AgentProgressSnapshot {
+        val snap = AgentProgressSnapshot(
+            text = visibleText.toString(),
+            thinking = thinkingText.toString(),
+            phase = phase,
+            phaseLabel = label,
+            steps = steps.toList(),
+            previewArtifacts = previews.toList(),
+            isFinished = finished,
+            isError = error != null,
+            errorMessage = error,
+        )
+        onProgress(snap)
+        return snap
+    }
+}
