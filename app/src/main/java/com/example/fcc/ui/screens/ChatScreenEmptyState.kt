@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -41,13 +42,12 @@ import com.example.fcc.ui.components.ConnectInitialTarget
 import com.example.ui.theme.LocalFccColors
 
 @Composable
-internal fun ChatScreenEmptyState(
+internal fun ColumnScope.ChatScreenEmptyState(
     config: FccConfig,
     hasAnyAccount: Boolean,
     onOpenModelPicker: () -> Unit,
     onOpenConnect: (ConnectInitialTarget) -> Unit,
     onOpenAdvancedProviders: () -> Unit,
-    onSendMessage: (String) -> Unit,
     onStarterPromptClick: (String) -> Unit,
 ) {
     val colors = LocalFccColors.current
@@ -181,7 +181,6 @@ internal fun ChatScreenEmptyState(
                                 Surface(
                                     onClick = {
                                         onStarterPromptClick(suggestion)
-                                        onSendMessage(suggestion)
                                     },
                                     shape = RoundedCornerShape(14.dp),
                                     color = colors.panel,
