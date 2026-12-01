@@ -7,7 +7,7 @@ async function list(cursor = null) {
     request = ++libraryToken;
   const params = new URLSearchParams({ query: search });
   if (cursor) params.set("cursor", cursor);
-  const data = await api(`${base}/sessions?${params}`);
+  const data = await codeSessionsApi(`${base}/sessions?${params}`);
   if (
     requestEpoch !== epoch ||
     data.epoch !== epoch ||
