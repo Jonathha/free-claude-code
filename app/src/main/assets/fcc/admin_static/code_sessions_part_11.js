@@ -18,7 +18,7 @@ async function deliver(id) { "use strict";
   sends.add(id);
   render();
   try {
-    const receipt = await api(`${base}/sessions/${id}/turns`, {
+    const receipt = await codeSessionsApi(`${base}/sessions/${id}/turns`, {
       method: "POST",
       body: JSON.stringify(command),
     });
