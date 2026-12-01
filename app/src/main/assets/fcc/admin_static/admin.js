@@ -66,7 +66,7 @@ const VIEW_GROUPS = [
 
 const byId = (id) => document.getElementById(id);
 
-) {
+async function api(path, options = {}) {
   const response = await fetch(path, {
     headers: { "Content-Type": "application/json", ...(options.headers || {}) },
     ...options,
@@ -217,8 +217,9 @@ function updateProviderCard(provider) {
     const controls = [...card.querySelectorAll("a[href], button:not(:disabled)")];
     (controls.find((control) => control.textContent === focusedLabel) || actions.querySelector("button:not(:disabled)"))?.focus({ preventScroll: true });
   }
+
   renderProviderCheckResult(provider.provider_id);
-}}
+}
 
 
 
