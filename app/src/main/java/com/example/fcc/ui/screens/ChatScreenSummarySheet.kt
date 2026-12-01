@@ -11,8 +11,6 @@ internal fun ChatScreenSummarySheet(
     summaryTargetMessageId: String?,
     onDismiss: () -> Unit,
 ) {
-    }
-
     val summaryMessage = remember(messages, summaryTargetMessageId) {
         messages.firstOrNull { it.id == summaryTargetMessageId }
     }
@@ -22,7 +20,7 @@ internal fun ChatScreenSummarySheet(
             activePhase = summaryMessage.activePhase,
             activePhaseLabel = summaryMessage.activePhaseLabel,
             isStreaming = summaryMessage.isStreaming,
-            onDismiss = { summaryTargetMessageId = null },
+            onDismiss = onDismiss,
         )
     }
 }
