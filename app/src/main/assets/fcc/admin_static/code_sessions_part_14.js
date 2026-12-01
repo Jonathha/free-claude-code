@@ -8,7 +8,7 @@ async function updateSettings(changes) { "use strict";
   notice = "";
   renderControls();
   try {
-    const session = await api(`${base}/sessions/${id}`, {
+    const session = await codeSessionsApi(`${base}/sessions/${id}`, {
       method: "PATCH",
       body: JSON.stringify({
         expected_revision: revision,
