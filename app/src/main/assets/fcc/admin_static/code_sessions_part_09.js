@@ -1,4 +1,5 @@
-function restart(message = "Reconnecting…") { "use strict";
+"use strict";
+function restart(message = "Reconnecting…") {
   if (feed) feed.close();
   feed = null;
   connected = false;
@@ -13,7 +14,7 @@ function restart(message = "Reconnecting…") { "use strict";
   render();
 }
 
-function connect() { "use strict";
+function connect() {
   if (feed || retryTimer !== null) return;
   const source = new EventSource(`${base}/events`);
   feed = source;
@@ -42,7 +43,7 @@ function connect() { "use strict";
   source.onerror = disconnected;
 }
 
-function replaceDeletedRoute(id) { "use strict";
+function replaceDeletedRoute(id) {
   const view = root?.closest(".admin-view");
   if (
     !view ||
