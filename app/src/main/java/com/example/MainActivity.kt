@@ -63,6 +63,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -82,12 +83,14 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.fcc.agent.PreviewArtifactRecord
 import com.example.fcc.model.ThemeMode
 import com.example.fcc.proxy.ProxyServerState
 import com.example.fcc.ui.FccViewModel
 import com.example.fcc.ui.components.ChatSidebarDrawerContent
 import com.example.fcc.ui.components.ClaudeModelPickerDialog
 import com.example.fcc.ui.components.ConnectInitialTarget
+import com.example.fcc.ui.components.PreviewSheetDialog
 import com.example.fcc.ui.components.SidebarToggleButton
 import com.example.fcc.ui.components.StatusPill
 import com.example.fcc.ui.components.StatusTone
@@ -99,6 +102,7 @@ import com.example.fcc.ui.screens.ProvidersScreen
 import com.example.fcc.ui.screens.ServerScreen
 import com.example.fcc.ui.screens.TerminalScreen
 import com.example.fcc.ui.screens.formatModelFriendly
+import com.example.fcc.voice.VoiceDictationController
 import com.example.ui.theme.FccTheme
 import com.example.ui.theme.LocalFccColors
 import kotlinx.coroutines.launch
@@ -161,13 +165,36 @@ fun FccAppRoot(viewModel: FccViewModel = viewModel()) {
     val scope = rememberCoroutineScope()
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
 
+    var pendingVoiceInitialDraft by remember { mutableStateOf("") }
+    val voiceController = remember(context) { VoiceDictationController(context) }
+    val voiceState by voiceController.state.collectAsStateWithLifecycle()
+
+    DisposableEffect(voiceController) {
+        onDispose { voiceController.destroy() }
+    }
+
+    val snackbarHostState = remember { SnackbarHostState() }
+
     val notifLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
         onResult = { },
     )
+    val micPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+        onResult = { granted ->
+            if (granted) {
+                voiceController.startListening(pendingVoiceInitialDraft)
+            } else {
+                scope.launch {
+                    snackbarHostState.showSnackbar("Permissão de microfone necessária para falar.")
+                }
+            }
+        },
+    )
 
     var showQuickModelPicker by remember { mutableStateOf(false) }
     var connectDialogTarget by remember { mutableStateOf<ConnectInitialTarget?>(null) }
+    var activePreviewArtifact by remember { mutableStateOf<PreviewArtifactRecord?>(null) }
     var showSettingsOverlay by rememberSaveable { mutableStateOf(false) }
     var activeSettingsSection by rememberSaveable { mutableStateOf(SettingsSection.PROVIDERS) }
 
@@ -184,11 +211,16 @@ fun FccAppRoot(viewModel: FccViewModel = viewModel()) {
         viewModel.refreshShizuku()
     }
 
-    val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(statusBanner) {
         statusBanner?.let { msg ->
             snackbarHostState.showSnackbar(msg)
             viewModel.dismissBanner()
+        }
+    }
+    LaunchedEffect(voiceState.errorMessage) {
+        voiceState.errorMessage?.let { msg ->
+            snackbarHostState.showSnackbar(msg)
+            voiceController.clearError()
         }
     }
 
@@ -348,13 +380,39 @@ fun FccAppRoot(viewModel: FccViewModel = viewModel()) {
                         isStreaming = isChatStreaming,
                         onAttachImageUri = viewModel::attachImageFromUri,
                         onRemovePendingImage = viewModel::removePendingImage,
-                        onSendMessage = viewModel::sendChatMessage,
+                        onSendMessage = { prompt ->
+                            voiceController.pauseForManualEdit("")
+                            viewModel.sendChatMessage(prompt)
+                        },
                         onStopStreaming = viewModel::stopChatGeneration,
                         onOpenConnect = { target -> connectDialogTarget = target },
                         onOpenModelPicker = { showQuickModelPicker = true },
                         onOpenAdvancedProviders = {
                             activeSettingsSection = SettingsSection.PROVIDERS
                             showSettingsOverlay = true
+                        },
+                        onOpenPreview = { artifact -> activePreviewArtifact = artifact },
+                        externalVoiceText = voiceState.liveText,
+                        isVoiceListening = voiceState.isListening,
+                        voiceLevel = voiceState.voiceLevel,
+                        onToggleVoice = { currentDraft ->
+                            if (voiceState.isListening) {
+                                voiceController.stopListening()
+                            } else {
+                                val micGranted = ContextCompat.checkSelfPermission(
+                                    context,
+                                    Manifest.permission.RECORD_AUDIO,
+                                ) == PackageManager.PERMISSION_GRANTED
+                                if (micGranted) {
+                                    voiceController.startListening(currentDraft)
+                                } else {
+                                    pendingVoiceInitialDraft = currentDraft
+                                    micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                }
+                            }
+                        },
+                        onManualDraftEditDuringVoice = { edited ->
+                            voiceController.pauseForManualEdit(edited)
                         },
                     )
                 }
@@ -542,6 +600,16 @@ fun FccAppRoot(viewModel: FccViewModel = viewModel()) {
                 onDismiss = {
                     viewModel.resetWebAuth()
                     connectDialogTarget = null
+                },
+            )
+        }
+
+        activePreviewArtifact?.let { artifact ->
+            PreviewSheetDialog(
+                artifact = artifact,
+                onDismiss = { activePreviewArtifact = null },
+                onActionMessage = { msg ->
+                    scope.launch { snackbarHostState.showSnackbar(msg) }
                 },
             )
         }

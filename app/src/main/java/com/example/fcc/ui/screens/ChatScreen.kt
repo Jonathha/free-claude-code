@@ -113,8 +113,8 @@ fun ChatScreen(
     externalVoiceText: String? = null,
     isVoiceListening: Boolean = false,
     voiceLevel: Float = 0f,
-    onToggleVoice: () -> Unit = {},
-    onManualDraftEditDuringVoice: () -> Unit = {},
+    onToggleVoice: (String) -> Unit = {},
+    onManualDraftEditDuringVoice: (String) -> Unit = {},
 ) {
     val colors = LocalFccColors.current
     var draft by rememberSaveable { mutableStateOf("") }
@@ -186,7 +186,6 @@ fun ChatScreen(
     val submitCurrentMessage = {
         val currentDraft = draft
         if ((currentDraft.isNotBlank() || pendingAttachment != null) && !isStreaming && !isPreparingImage) {
-            if (isVoiceListening) onToggleVoice()
             draft = ""
             shouldAutoScroll = true
             onSendMessage(currentDraft)
@@ -385,7 +384,7 @@ fun ChatScreen(
             draft = draft,
             onDraftChange = { newText ->
                 if (isVoiceListening && newText != externalVoiceText) {
-                    onManualDraftEditDuringVoice()
+                    onManualDraftEditDuringVoice(newText)
                 }
                 draft = newText
             },
@@ -394,7 +393,7 @@ fun ChatScreen(
             isStreaming = isStreaming,
             isVoiceListening = isVoiceListening,
             voiceLevel = voiceLevel,
-            onToggleVoice = onToggleVoice,
+            onToggleVoice = { onToggleVoice(draft) },
             onPickImage = {
                 imagePickerLauncher.launch(
                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
