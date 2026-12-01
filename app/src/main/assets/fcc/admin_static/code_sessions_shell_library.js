@@ -36,5 +36,4 @@ const create = button("New code session", newSession, "primary-button");
   const wrapper = element("div", undefined, "session-library");
   wrapper.append(header, search, message, library, more);
   root.append(wrapper);
-    }
 }
