@@ -296,91 +296,12 @@ function renderField(field) {
   const wrapper = document.createElement("div");
   wrapper.className = `field${field.advanced ? " advanced-field" : ""}`;
   wrapper.dataset.key = field.key;
-
-  const label = document.createElement("label");
-  label.htmlFor = `field-${field.key}`;
-  const labelText = document.createElement("span");
-  labelText.textContent = field.label;
-  label.appendChild(labelText);
-
-  const source = sourceText(field);
-  if (source) {
-    const sourceEl = document.createElement("span");
-    sourceEl.className = "field-source";
-    sourceEl.textContent = source;
-    label.appendChild(sourceEl);
-  }
-
-  if (field.type === "api_key_list") {
-    label.id = `field-${field.key}-label`;
-    label.removeAttribute("for");
-    const editor = new window.FccApiKeyEditor(field, updateDirtyState);
-    wrapper.append(label, editor.element);
-    if (field.description) {
-      const description = document.createElement("div");
-      description.className = "field-description";
-      description.textContent = field.description;
-      wrapper.appendChild(description);
-    }
-    return wrapper;
-  }
-
-  const input = window.FccFormControls.configure(inputForField(field));
-  input.id = `field-${field.key}`;
-  input.dataset.key = field.key;
-  input.dataset.original = comparableValue(field.value);
-  input.dataset.secret = field.secret ? "true" : "false";
-  input.dataset.configured = field.configured ? "true" : "false";
-  input.dataset.nullable = field.nullable ? "true" : "false";
-  input.dataset.remove = "false";
-  input.dataset.fieldType = field.type;
-  input.disabled = field.locked;
-  input.addEventListener("input", updateDirtyState);
-  input.addEventListener("change", updateDirtyState);
-  input.addEventListener("input", () => {
-    input.dataset.remove = "false";
-    clearCredentialError(input);
-    if (state.providerId) credentialEditors().forEach((editor) => editor.clearResults());
-  });
-  if (field.type === "optional_model") {
-    input.addEventListener("blur", () => {
-      if (!input.value.trim() || input.value.trim().toLowerCase() === "none") {
-        input.value = "None";
-        updateDirtyState();
-      }
-    });
-  }
-
-  let control = input;
-  if (field.type === "model" || field.type === "optional_model") {
-    control = createModelCombobox(input, field).element;
-  } else if (field.type === "model_list") {
-    const editor = new ModelListEditor(input, field);
-    label.htmlFor = editor.inputId;
-    control = editor.element;
-  }
+  const label = createFieldLabel(field);
+  if (field.type === "api_key_list") return renderApiKeyListField(field, wrapper, label);
+  const input = configureFieldInput(field);
+  const control = createFieldControl(field, input, label);
   wrapper.append(label, control);
-  if (field.secret && field.nullable && field.configured && !field.locked) {
-    const removeButton = document.createElement("button");
-    removeButton.type = "button";
-    removeButton.className = "ghost-button secret-remove";
-    removeButton.textContent = "Remove";
-    removeButton.addEventListener("click", () => {
-      const removing = input.dataset.remove !== "true";
-      input.dataset.remove = removing ? "true" : "false";
-      input.readOnly = removing;
-      removeButton.textContent = removing ? "Undo removal" : "Remove";
-      clearCredentialError(input);
-      updateDirtyState();
-    });
-    wrapper.appendChild(removeButton);
-  }
-  if (field.description) {
-    const description = document.createElement("div");
-    description.className = "field-description";
-    description.textContent = field.description;
-    wrapper.appendChild(description);
-  }
+  appendFieldExtras(field, wrapper, input);
   return wrapper;
 }
 
