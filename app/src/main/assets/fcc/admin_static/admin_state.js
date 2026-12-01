@@ -1,0 +1,25 @@
+const adminAssetBase = new URL(".", document.currentScript.src);
+
+const state = {
+  config: null,
+  applying: false,
+  restart: null,
+  fields: new Map(),
+  modelOptions: [],
+  modelComboboxes: new Set(),
+  authPollers: new Map(),
+  authStatuses: new Map(),
+  providerChecks: new Map(),
+  providerId: null,
+  customProvider: null,
+  configRefreshRequired: false,
+  modelLabels: new Map(),
+  localStatusRequest: null,
+  startup: null,
+  startupRequest: null,
+  startupTimer: null,
+  startupAgain: false,
+  configRequest: 0,
+  modelOptionsRequest: 0,
+  activeView: viewFromLocation(),
+};
