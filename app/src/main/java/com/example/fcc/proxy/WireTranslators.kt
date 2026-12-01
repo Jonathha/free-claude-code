@@ -28,6 +28,21 @@ object WireTranslators {
         explicitNulls = false
     }
 
+    private val geminiThoughtSignatures = java.util.Collections.synchronizedMap(
+        object : LinkedHashMap<String, String>(128, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?): Boolean = size > 128
+        }
+    )
+
+    fun recordGeminiThoughtSignature(toolUseId: String, signature: String?) {
+        if (toolUseId.isNotBlank() && !signature.isNullOrBlank()) {
+            geminiThoughtSignatures[toolUseId] = signature
+        }
+    }
+
+    fun getGeminiThoughtSignature(toolUseId: String): String? =
+        if (toolUseId.isBlank()) null else geminiThoughtSignatures[toolUseId]
+
     fun parseObject(raw: String): JsonObject = json.parseToJsonElement(raw).jsonObject
 
     fun countAnthropicTokens(req: JsonObject): Int {
@@ -389,11 +404,15 @@ object WireTranslators {
                             val id = block["id"]?.jsonPrimitiveOrNull()?.contentOrNull.orEmpty()
                             val name = block["name"]?.jsonPrimitiveOrNull()?.contentOrNull ?: "tool"
                             if (id.isNotBlank()) idToName[id] = name
+                            val sig = getGeminiThoughtSignature(id)
                             parts += buildJsonObject {
                                 put("functionCall", buildJsonObject {
                                     put("name", name)
                                     put("args", block["input"] ?: buildJsonObject {})
                                 })
+                                if (!sig.isNullOrBlank()) {
+                                    put("thoughtSignature", sig)
+                                }
                             }
                         }
                         "tool_result" -> {
@@ -491,9 +510,12 @@ object WireTranslators {
             val fnCall = p["functionCall"] as? JsonObject
             if (fnCall != null) {
                 hasToolUse = true
+                val callId = "toolu_${UUID.randomUUID().toString().take(12)}"
+                val sig = p["thoughtSignature"]?.jsonPrimitiveOrNull()?.contentOrNull
+                recordGeminiThoughtSignature(callId, sig)
                 contentBlocks += buildJsonObject {
                     put("type", "tool_use")
-                    put("id", "toolu_${UUID.randomUUID().toString().take(12)}")
+                    put("id", callId)
                     put("name", fnCall["name"]?.jsonPrimitiveOrNull()?.contentOrNull ?: "tool")
                     put("input", fnCall["args"] ?: buildJsonObject {})
                 }
@@ -1001,6 +1023,20 @@ object WireTranslators {
             val role = msg["role"]?.jsonPrimitiveOrNull()?.contentOrNull ?: "user"
             val textType = if (role == "assistant") "output_text" else "input_text"
             val parts = mutableListOf<JsonElement>()
+            var emittedStructuredItem = false
+
+            fun flushMessageParts() {
+                if (parts.isNotEmpty()) {
+                    inputItems += buildJsonObject {
+                        put("type", "message")
+                        put("role", role)
+                        put("content", JsonArray(parts.toList()))
+                    }
+                    parts.clear()
+                    emittedStructuredItem = true
+                }
+            }
+
             val contentEl = msg["content"]
             when (contentEl) {
                 is JsonPrimitive -> {
@@ -1042,6 +1078,31 @@ object WireTranslators {
                                     }
                                 }
                             }
+                            "tool_use" -> {
+                                flushMessageParts()
+                                val callId = block["id"]?.jsonPrimitiveOrNull()?.contentOrNull
+                                    ?: "call_${UUID.randomUUID().toString().take(8)}"
+                                val name = block["name"]?.jsonPrimitiveOrNull()?.contentOrNull ?: "tool"
+                                val args = block["input"]?.toString() ?: "{}"
+                                inputItems += buildJsonObject {
+                                    put("type", "function_call")
+                                    put("call_id", callId)
+                                    put("name", name)
+                                    put("arguments", args)
+                                }
+                                emittedStructuredItem = true
+                            }
+                            "tool_result" -> {
+                                flushMessageParts()
+                                val callId = block["tool_use_id"]?.jsonPrimitiveOrNull()?.contentOrNull.orEmpty()
+                                val outputText = extractAnthropicSystemText(block["content"])
+                                inputItems += buildJsonObject {
+                                    put("type", "function_call_output")
+                                    put("call_id", callId)
+                                    put("output", outputText)
+                                }
+                                emittedStructuredItem = true
+                            }
                         }
                     }
                 }
@@ -1055,39 +1116,83 @@ object WireTranslators {
                     }
                 }
             }
-            if (parts.isEmpty()) {
-                parts += buildJsonObject {
-                    put("type", textType)
-                    put("text", "")
+            flushMessageParts()
+            if (!emittedStructuredItem) {
+                inputItems += buildJsonObject {
+                    put("type", "message")
+                    put("role", role)
+                    put("content", buildJsonArray {
+                        add(buildJsonObject {
+                            put("type", textType)
+                            put("text", "")
+                        })
+                    })
                 }
             }
-            inputItems += buildJsonObject {
-                put("type", "message")
-                put("role", role)
-                put("content", JsonArray(parts))
+        }
+
+        val out = linkedMapOf<String, JsonElement>()
+        out["model"] = JsonPrimitive(target.modelId)
+        out["instructions"] = JsonPrimitive(instructions)
+        out["input"] = JsonArray(inputItems)
+        out["store"] = JsonPrimitive(false)
+        out["stream"] = JsonPrimitive(true)
+
+        val tools = req["tools"] as? JsonArray
+        if (!tools.isNullOrEmpty()) {
+            val mappedTools = tools.mapNotNull { el ->
+                val obj = el as? JsonObject ?: return@mapNotNull null
+                val name = obj["name"]?.jsonPrimitiveOrNull()?.contentOrNull ?: return@mapNotNull null
+                val desc = obj["description"]?.jsonPrimitiveOrNull()?.contentOrNull
+                val params = obj["input_schema"] ?: buildJsonObject {
+                    put("type", "object")
+                    put("properties", buildJsonObject {})
+                }
+                buildJsonObject {
+                    put("type", "function")
+                    put("name", name)
+                    if (desc != null) put("description", desc)
+                    put("parameters", params)
+                }
+            }
+            if (mappedTools.isNotEmpty()) {
+                out["tools"] = JsonArray(mappedTools)
             }
         }
+
+        val toolChoice = req["tool_choice"] as? JsonObject
+        if (toolChoice != null) {
+            when (toolChoice["type"]?.jsonPrimitiveOrNull()?.contentOrNull) {
+                "auto" -> out["tool_choice"] = JsonPrimitive("auto")
+                "any" -> out["tool_choice"] = JsonPrimitive("required")
+                "none" -> out["tool_choice"] = JsonPrimitive("none")
+                "tool" -> toolChoice["name"]?.jsonPrimitiveOrNull()?.contentOrNull?.let { name ->
+                    out["tool_choice"] = buildJsonObject {
+                        put("type", "function")
+                        put("name", name)
+                    }
+                }
+            }
+        }
+
         val effort = resolveEffortString(target.reasoning, req)
-        return buildJsonObject {
-            put("model", target.modelId)
-            put("instructions", instructions)
-            put("input", JsonArray(inputItems))
-            put("store", false)
-            put("stream", true)
-            if (effort != null && effort != "off") {
-                put("reasoning", buildJsonObject {
-                    put("effort", effort)
-                    put("summary", "auto")
-                })
-            } else if (effort == "off") {
-                put("reasoning", buildJsonObject { put("effort", "none") })
+        if (effort != null && effort != "off") {
+            out["reasoning"] = buildJsonObject {
+                put("effort", effort)
+                put("summary", "auto")
             }
+        } else if (effort == "off") {
+            out["reasoning"] = buildJsonObject { put("effort", "none") }
         }
+        return JsonObject(out)
     }
 
     fun codexSseToAnthropicResponse(rawSse: String, requestedModel: String): JsonObject {
         val textBuf = StringBuilder()
         val thinkBuf = StringBuilder()
+        data class PendingCodexCall(val callId: String, val name: String, val args: StringBuilder = StringBuilder())
+        val toolCallsByItemId = linkedMapOf<String, PendingCodexCall>()
+        val completedToolCalls = mutableListOf<Triple<String, String, String>>()
         var inTok = 0
         var outTok = 0
         for (line in rawSse.lineSequence()) {
@@ -1102,6 +1207,35 @@ object WireTranslators {
                 "response.reasoning_summary_text.delta" -> {
                     thinkBuf.append(obj["delta"]?.jsonPrimitiveOrNull()?.contentOrNull.orEmpty())
                 }
+                "response.output_item.added" -> {
+                    val item = obj["item"] as? JsonObject
+                    if (item?.get("type")?.jsonPrimitiveOrNull()?.contentOrNull == "function_call") {
+                        val itemId = item["id"]?.jsonPrimitiveOrNull()?.contentOrNull ?: UUID.randomUUID().toString()
+                        val callId = item["call_id"]?.jsonPrimitiveOrNull()?.contentOrNull ?: itemId
+                        val name = item["name"]?.jsonPrimitiveOrNull()?.contentOrNull ?: "tool"
+                        val argsInit = item["arguments"]?.jsonPrimitiveOrNull()?.contentOrNull.orEmpty()
+                        toolCallsByItemId[itemId] = PendingCodexCall(callId, name, StringBuilder(argsInit))
+                    }
+                }
+                "response.function_call_arguments.delta" -> {
+                    val itemId = obj["item_id"]?.jsonPrimitiveOrNull()?.contentOrNull.orEmpty()
+                    val delta = obj["delta"]?.jsonPrimitiveOrNull()?.contentOrNull.orEmpty()
+                    toolCallsByItemId[itemId]?.args?.append(delta)
+                }
+                "response.output_item.done" -> {
+                    val item = obj["item"] as? JsonObject
+                    if (item?.get("type")?.jsonPrimitiveOrNull()?.contentOrNull == "function_call") {
+                        val itemId = item["id"]?.jsonPrimitiveOrNull()?.contentOrNull.orEmpty()
+                        val pending = toolCallsByItemId.remove(itemId)
+                        val callId = item["call_id"]?.jsonPrimitiveOrNull()?.contentOrNull
+                            ?: pending?.callId
+                            ?: "toolu_${UUID.randomUUID().toString().take(8)}"
+                        val name = item["name"]?.jsonPrimitiveOrNull()?.contentOrNull ?: pending?.name ?: "tool"
+                        val args = item["arguments"]?.jsonPrimitiveOrNull()?.contentOrNull
+                            ?: pending?.args?.toString().orEmpty()
+                        completedToolCalls += Triple(callId, name, args.ifBlank { "{}" })
+                    }
+                }
                 "response.completed" -> {
                     val resp = obj["response"] as? JsonObject
                     val usage = resp?.get("usage") as? JsonObject
@@ -1110,9 +1244,25 @@ object WireTranslators {
                     if (textBuf.isEmpty()) {
                         resp?.get("output_text")?.jsonPrimitiveOrNull()?.contentOrNull?.let { textBuf.append(it) }
                     }
+                    if (completedToolCalls.isEmpty() && toolCallsByItemId.isEmpty()) {
+                        (resp?.get("output") as? JsonArray)?.forEach { outEl ->
+                            val item = outEl as? JsonObject ?: return@forEach
+                            if (item["type"]?.jsonPrimitiveOrNull()?.contentOrNull == "function_call") {
+                                val callId = item["call_id"]?.jsonPrimitiveOrNull()?.contentOrNull
+                                    ?: "toolu_${UUID.randomUUID().toString().take(8)}"
+                                val name = item["name"]?.jsonPrimitiveOrNull()?.contentOrNull ?: "tool"
+                                val args = item["arguments"]?.jsonPrimitiveOrNull()?.contentOrNull ?: "{}"
+                                completedToolCalls += Triple(callId, name, args.ifBlank { "{}" })
+                            }
+                        }
+                    }
                 }
             }
         }
+        toolCallsByItemId.values.forEach { pending ->
+            completedToolCalls += Triple(pending.callId, pending.name, pending.args.toString().ifBlank { "{}" })
+        }
+
         val blocks = mutableListOf<JsonElement>()
         if (thinkBuf.isNotEmpty()) {
             blocks += buildJsonObject {
@@ -1120,17 +1270,29 @@ object WireTranslators {
                 put("thinking", thinkBuf.toString())
             }
         }
-        blocks += buildJsonObject {
-            put("type", "text")
-            put("text", textBuf.toString())
+        if (textBuf.isNotEmpty() || completedToolCalls.isEmpty()) {
+            blocks += buildJsonObject {
+                put("type", "text")
+                put("text", textBuf.toString())
+            }
         }
+        completedToolCalls.forEach { (callId, name, argsRaw) ->
+            val parsedInput = runCatching { json.parseToJsonElement(argsRaw) }.getOrElse { buildJsonObject {} }
+            blocks += buildJsonObject {
+                put("type", "tool_use")
+                put("id", callId)
+                put("name", name)
+                put("input", parsedInput)
+            }
+        }
+        val stopReason = if (completedToolCalls.isNotEmpty()) "tool_use" else "end_turn"
         return buildJsonObject {
             put("id", "msg_${UUID.randomUUID().toString().take(16)}")
             put("type", "message")
             put("role", "assistant")
             put("model", requestedModel)
             put("content", JsonArray(blocks))
-            put("stop_reason", "end_turn")
+            put("stop_reason", stopReason)
             put("stop_sequence", JsonNull)
             put("usage", buildJsonObject {
                 put("input_tokens", inTok)

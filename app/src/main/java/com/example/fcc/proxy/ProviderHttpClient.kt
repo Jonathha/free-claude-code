@@ -857,13 +857,18 @@ class ProviderHttpClient(
                     }
                     blockIdx++
                     activeKind = null
+                    val toolId = "toolu_${UUID.randomUUID().toString().take(8)}"
+                    WireTranslators.recordGeminiThoughtSignature(
+                        toolId,
+                        p["thoughtSignature"]?.jsonPrimitiveOrNull()?.contentOrNull,
+                    )
                     emitLine("event: content_block_start\ndata: ${
                         buildJsonObject {
                             put("type", "content_block_start")
                             put("index", blockIdx)
                             put("content_block", buildJsonObject {
                                 put("type", "tool_use")
-                                put("id", "toolu_${UUID.randomUUID().toString().take(8)}")
+                                put("id", toolId)
                                 put("name", fn["name"]?.jsonPrimitiveOrNull()?.contentOrNull ?: "tool")
                                 put("input", buildJsonObject {})
                             })
@@ -919,7 +924,11 @@ class ProviderHttpClient(
         var blockIdx = -1
         var activeKind: String? = null
         var streamedAnyText = false
+        var streamedAnyTool = false
+        var stopReason = "end_turn"
         var outTokens = 0
+        val codexToolBlocks = mutableMapOf<String, Int>()
+        val codexToolArgsSeen = mutableMapOf<String, Boolean>()
 
         suspend fun closeBlock() {
             if (activeKind != null && blockIdx >= 0) {
@@ -988,6 +997,91 @@ class ProviderHttpClient(
                         }\n\n")
                     }
                 }
+                "response.output_item.added" -> {
+                    val item = chunk["item"] as? JsonObject
+                    if (item?.get("type")?.jsonPrimitiveOrNull()?.contentOrNull == "function_call") {
+                        closeBlock()
+                        blockIdx++
+                        activeKind = "tool_use"
+                        streamedAnyTool = true
+                        stopReason = "tool_use"
+                        val itemId = item["id"]?.jsonPrimitiveOrNull()?.contentOrNull ?: "item_$blockIdx"
+                        val callId = item["call_id"]?.jsonPrimitiveOrNull()?.contentOrNull ?: "toolu_${UUID.randomUUID().toString().take(8)}"
+                        val name = item["name"]?.jsonPrimitiveOrNull()?.contentOrNull ?: "tool"
+                        codexToolBlocks[itemId] = blockIdx
+                        codexToolArgsSeen[itemId] = false
+                        emitLine("event: content_block_start\ndata: ${
+                            buildJsonObject {
+                                put("type", "content_block_start")
+                                put("index", blockIdx)
+                                put("content_block", buildJsonObject {
+                                    put("type", "tool_use")
+                                    put("id", callId)
+                                    put("name", name)
+                                    put("input", buildJsonObject {})
+                                })
+                            }
+                        }\n\n")
+                        val initialArgs = item["arguments"]?.jsonPrimitiveOrNull()?.contentOrNull.orEmpty()
+                        if (initialArgs.isNotEmpty()) {
+                            codexToolArgsSeen[itemId] = true
+                            emitLine("event: content_block_delta\ndata: ${
+                                buildJsonObject {
+                                    put("type", "content_block_delta")
+                                    put("index", blockIdx)
+                                    put("delta", buildJsonObject {
+                                        put("type", "input_json_delta")
+                                        put("partial_json", initialArgs)
+                                    })
+                                }
+                            }\n\n")
+                        }
+                    }
+                }
+                "response.function_call_arguments.delta" -> {
+                    val itemId = chunk["item_id"]?.jsonPrimitiveOrNull()?.contentOrNull.orEmpty()
+                    val targetIdx = codexToolBlocks[itemId]
+                    val delta = chunk["delta"]?.jsonPrimitiveOrNull()?.contentOrNull.orEmpty()
+                    if (targetIdx != null && delta.isNotEmpty()) {
+                        codexToolArgsSeen[itemId] = true
+                        emitLine("event: content_block_delta\ndata: ${
+                            buildJsonObject {
+                                put("type", "content_block_delta")
+                                put("index", targetIdx)
+                                put("delta", buildJsonObject {
+                                    put("type", "input_json_delta")
+                                    put("partial_json", delta)
+                                })
+                            }
+                        }\n\n")
+                    }
+                }
+                "response.output_item.done" -> {
+                    val item = chunk["item"] as? JsonObject
+                    if (item?.get("type")?.jsonPrimitiveOrNull()?.contentOrNull == "function_call") {
+                        val itemId = item["id"]?.jsonPrimitiveOrNull()?.contentOrNull.orEmpty()
+                        val targetIdx = codexToolBlocks[itemId]
+                        if (targetIdx != null && codexToolArgsSeen[itemId] != true) {
+                            val finalArgs = item["arguments"]?.jsonPrimitiveOrNull()?.contentOrNull.orEmpty()
+                            if (finalArgs.isNotEmpty()) {
+                                codexToolArgsSeen[itemId] = true
+                                emitLine("event: content_block_delta\ndata: ${
+                                    buildJsonObject {
+                                        put("type", "content_block_delta")
+                                        put("index", targetIdx)
+                                        put("delta", buildJsonObject {
+                                            put("type", "input_json_delta")
+                                            put("partial_json", finalArgs)
+                                        })
+                                    }
+                                }\n\n")
+                            }
+                        }
+                        if (activeKind == "tool_use" && blockIdx == targetIdx) {
+                            closeBlock()
+                        }
+                    }
+                }
                 "response.completed" -> {
                     val resp = chunk["response"] as? JsonObject
                     (resp?.get("usage") as? JsonObject)?.get("output_tokens")?.jsonPrimitiveOrNull()?.intOrNull?.let {
@@ -1010,6 +1104,45 @@ class ProviderHttpClient(
                             }\n\n")
                         }
                     }
+                    if (!streamedAnyTool) {
+                        (resp?.get("output") as? JsonArray)?.forEach { outEl ->
+                            val item = outEl as? JsonObject ?: return@forEach
+                            if (item["type"]?.jsonPrimitiveOrNull()?.contentOrNull == "function_call") {
+                                closeBlock()
+                                blockIdx++
+                                activeKind = "tool_use"
+                                streamedAnyTool = true
+                                stopReason = "tool_use"
+                                val callId = item["call_id"]?.jsonPrimitiveOrNull()?.contentOrNull
+                                    ?: "toolu_${UUID.randomUUID().toString().take(8)}"
+                                val name = item["name"]?.jsonPrimitiveOrNull()?.contentOrNull ?: "tool"
+                                val args = item["arguments"]?.jsonPrimitiveOrNull()?.contentOrNull ?: "{}"
+                                emitLine("event: content_block_start\ndata: ${
+                                    buildJsonObject {
+                                        put("type", "content_block_start")
+                                        put("index", blockIdx)
+                                        put("content_block", buildJsonObject {
+                                            put("type", "tool_use")
+                                            put("id", callId)
+                                            put("name", name)
+                                            put("input", buildJsonObject {})
+                                        })
+                                    }
+                                }\n\n")
+                                emitLine("event: content_block_delta\ndata: ${
+                                    buildJsonObject {
+                                        put("type", "content_block_delta")
+                                        put("index", blockIdx)
+                                        put("delta", buildJsonObject {
+                                            put("type", "input_json_delta")
+                                            put("partial_json", args)
+                                        })
+                                    }
+                                }\n\n")
+                                closeBlock()
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -1021,7 +1154,7 @@ class ProviderHttpClient(
         emitLine("event: message_delta\ndata: ${
             buildJsonObject {
                 put("type", "message_delta")
-                put("delta", buildJsonObject { put("stop_reason", "end_turn") })
+                put("delta", buildJsonObject { put("stop_reason", stopReason) })
                 put("usage", buildJsonObject { put("output_tokens", outTokens) })
             }
         }\n\n")

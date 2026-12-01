@@ -179,4 +179,98 @@ class WireTranslatorsTest {
         assertEquals("image/jpeg", geminiParts[0].jsonObject["inlineData"]?.jsonObject?.get("mimeType")?.jsonPrimitiveOrNull()?.contentOrNull)
         assertEquals("AQID", geminiParts[0].jsonObject["inlineData"]?.jsonObject?.get("data")?.jsonPrimitiveOrNull()?.contentOrNull)
     }
+
+    @Test
+    fun codexToolCallingAndGeminiThoughtSignatureRoundTrip() {
+        val reqWithTools = buildJsonObject {
+            put("system", "Agent system prompt")
+            put("tools", buildJsonArray {
+                add(buildJsonObject {
+                    put("name", "run_terminal_command")
+                    put("description", "Executes a shell command")
+                    put("input_schema", buildJsonObject {
+                        put("type", "object")
+                        put("properties", buildJsonObject {
+                            put("command", buildJsonObject { put("type", "string") })
+                        })
+                    })
+                })
+            })
+            put("messages", buildJsonArray {
+                add(buildJsonObject { put("role", "user"); put("content", "Check pwd") })
+                add(buildJsonObject {
+                    put("role", "assistant")
+                    put("content", buildJsonArray {
+                        add(buildJsonObject {
+                            put("type", "tool_use")
+                            put("id", "call_abc")
+                            put("name", "run_terminal_command")
+                            put("input", buildJsonObject { put("command", "pwd") })
+                        })
+                    })
+                })
+                add(buildJsonObject {
+                    put("role", "user")
+                    put("content", buildJsonArray {
+                        add(buildJsonObject {
+                            put("type", "tool_result")
+                            put("tool_use_id", "call_abc")
+                            put("content", "/data/user/0/app/files/workspace")
+                        })
+                    })
+                })
+            })
+        }
+
+        val codexTarget = ModelTarget.fromRef("openai/gpt-5.3-codex", ReasoningPreference.LOW)
+        val codexReq = WireTranslators.anthropicToCodexResponses(reqWithTools, codexTarget)
+        assertEquals(1, codexReq["tools"]?.jsonArray?.size)
+        val inputItems = codexReq["input"]!!.jsonArray
+        assertEquals("message", inputItems[0].jsonObject["type"]?.jsonPrimitiveOrNull()?.contentOrNull)
+        assertEquals("function_call", inputItems[1].jsonObject["type"]?.jsonPrimitiveOrNull()?.contentOrNull)
+        assertEquals("call_abc", inputItems[1].jsonObject["call_id"]?.jsonPrimitiveOrNull()?.contentOrNull)
+        assertEquals("function_call_output", inputItems[2].jsonObject["type"]?.jsonPrimitiveOrNull()?.contentOrNull)
+        assertEquals("/data/user/0/app/files/workspace", inputItems[2].jsonObject["output"]?.jsonPrimitiveOrNull()?.contentOrNull)
+
+        val codexToolSse = """
+            event: response.output_item.added
+            data: {"type":"response.output_item.added","item":{"id":"fc_1","type":"function_call","call_id":"call_xyz","name":"run_terminal_command","arguments":""}}
+
+            event: response.function_call_arguments.delta
+            data: {"type":"response.function_call_arguments.delta","item_id":"fc_1","delta":"{\"command\":\"ls\"}"}
+
+            event: response.output_item.done
+            data: {"type":"response.output_item.done","item":{"id":"fc_1","type":"function_call","call_id":"call_xyz","name":"run_terminal_command","arguments":"{\"command\":\"ls\"}"}}
+
+            event: response.completed
+            data: {"type":"response.completed","response":{"usage":{"input_tokens":20,"output_tokens":10}}}
+        """.trimIndent()
+        val parsedToolResp = WireTranslators.codexSseToAnthropicResponse(codexToolSse, "openai/gpt-5.3-codex")
+        assertEquals("tool_use", parsedToolResp["stop_reason"]?.jsonPrimitiveOrNull()?.contentOrNull)
+        val toolBlock = parsedToolResp["content"]!!.jsonArray.first().jsonObject
+        assertEquals("call_xyz", toolBlock["id"]?.jsonPrimitiveOrNull()?.contentOrNull)
+        assertEquals("run_terminal_command", toolBlock["name"]?.jsonPrimitiveOrNull()?.contentOrNull)
+
+        // Gemini thoughtSignature preservation
+        val gemResp = buildJsonObject {
+            put("candidates", buildJsonArray {
+                add(buildJsonObject {
+                    put("content", buildJsonObject {
+                        put("parts", buildJsonArray {
+                            add(buildJsonObject {
+                                put("functionCall", buildJsonObject {
+                                    put("name", "run_terminal_command")
+                                    put("args", buildJsonObject { put("command", "id") })
+                                })
+                                put("thoughtSignature", "sig_gem_999")
+                            })
+                        })
+                    })
+                })
+            })
+        }
+        val anthFromGem = WireTranslators.geminiToAnthropicResponse(gemResp, "gemini/gemini-2.5-flash")
+        val gemToolId = anthFromGem["content"]!!.jsonArray[0].jsonObject["id"]?.jsonPrimitiveOrNull()?.contentOrNull!!
+        assertEquals("sig_gem_999", WireTranslators.getGeminiThoughtSignature(gemToolId))
+    }
 }
