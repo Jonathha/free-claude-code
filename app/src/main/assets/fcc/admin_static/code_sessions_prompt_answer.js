@@ -13,7 +13,7 @@ function createPromptAnswer(form, prompt, sessionId) {
   form.dataset.claiming = "true";
   renderControls();
   try {
-    await api(
+    await codeSessionsApi(
       `${base}/sessions/${sessionId}/prompts/${prompt.id}/responses`,
       {
         method: "POST",
