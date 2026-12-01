@@ -20,7 +20,7 @@
       if (event.key === "Enter" && !event.isComposing) title.blur();
     });
     row.append(
-      sessionUiButton(backLabel, "session-back-sessionUiButton", back),
+      sessionUiButton(backLabel, "session-back-button", back),
       title,
       ...actions,
     );
