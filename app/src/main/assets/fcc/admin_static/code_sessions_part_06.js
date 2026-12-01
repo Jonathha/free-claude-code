@@ -1,4 +1,5 @@
-async function detail(id, before = null) { "use strict";
+"use strict";
+async function detail(id, before = null) {
   const requestEpoch = epoch,
     token = viewToken,
     connection = syncToken;
@@ -39,7 +40,7 @@ async function detail(id, before = null) { "use strict";
   render(!before && outputChanged);
 }
 
-function olderCatalog(candidate, version = catalogTarget) { "use strict";
+function olderCatalog(candidate, version = catalogTarget) {
   return candidate && version && (candidate.generation_id < version.generation_id ||
     (candidate.generation_id === version.generation_id && candidate.catalog_revision < version.catalog_revision));
 }
