@@ -26,8 +26,6 @@ function renderJetBrainsIntegration() {
   }
 }
 
-async function refreshJetBrainsIntegration(retry = false, { background = false }
-
 function renderClaudeDesktopIntegration() {
   const { connected, paths, disconnectPending } = claudeDesktopIntegration;
   const busy = claudeDesktopIntegration.busy || integrationUpdating(claudeDesktopIntegration, "claude-desktop");
