@@ -108,7 +108,7 @@ window.addEventListener("pagehide", () => {
   state.startupRequest = null;
 });
 
- = {}) {
+async function load({ providersOnly = false }function setActiveView(viewId, { scroll = false }async function refreshClaudeOnboarding({ replaceCheck = false }async function refreshClaudeIntegration(retry = false, { background = false }async function refreshVSCodeChatIntegration(retry = false, { background = false }async function refreshCodexIntegration(retry = false, { background = false }async function refreshJetBrainsIntegration(retry = false, { background = false }async function refreshClaudeDesktopIntegration(retry = false, { background = false }async function refreshDshDesktopIntegration(retry = false, { background = false } = {}) {
   const request = ++state.configRequest;
   state.localStatusRequest = null;
   state.startupRequest?.controller.abort();
