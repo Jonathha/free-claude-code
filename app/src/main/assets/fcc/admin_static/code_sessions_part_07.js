@@ -4,7 +4,7 @@ async function readBootstrap() { "use strict";
   const controller = new AbortController();
   catalogController = controller;
   try {
-    const data = await api(`${base}/bootstrap`, { signal: controller.signal });
+    const data = await codeSessionsApi(`${base}/bootstrap`, { signal: controller.signal });
     if (request !== catalogRequest || token !== syncToken || (epoch && data.epoch !== epoch) || olderCatalog(data.startup) || olderCatalog(data.startup, catalogVersion)) return false;
     if (data.startup) catalogVersion = data.startup;
     available = data.available;
@@ -27,7 +27,7 @@ async function readBootstrap() { "use strict";
 }
 
 async function bootstrap() { "use strict";
-  if (!api || document.hidden) return false;
+  if (!codeSessionsApi || document.hidden) return false;
   catalogAgain = true;
   clearTimeout(catalogRetryTimer);
   catalogRetryTimer = null;
