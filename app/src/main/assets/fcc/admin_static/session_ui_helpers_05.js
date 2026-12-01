@@ -1,4 +1,4 @@
-  function thinking() {
+  function sessionUiThinking() {
     const element = sessionUiNode("details", "session-thinking");
     element.append(sessionUiNode("summary", "", "Thinking"));
     return element;
@@ -11,7 +11,7 @@
       textarea.scrollHeight > textarea.clientHeight ? "auto" : "hidden";
   }
 
-  function nearBottom(scroller) {
+  function sessionUiNearBottom(scroller) {
     return (
       scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 80
     );
