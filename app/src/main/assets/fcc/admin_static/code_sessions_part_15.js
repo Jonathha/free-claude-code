@@ -3,7 +3,7 @@ function remove() { "use strict";
     id = selected,
     revision = record.session.revision;
   if (record.session.status === "delete_uncertain") {
-    void api(`${base}/sessions/${id}?expected_revision=${revision}`, {
+    void codeSessionsApi(`${base}/sessions/${id}?expected_revision=${revision}`, {
       method: "DELETE",
     }).catch((error) => {
       notice = error.message;
@@ -23,7 +23,7 @@ function remove() { "use strict";
     },
     "Delete session",
     () =>
-      api(`${base}/sessions/${id}?expected_revision=${revision}`, {
+      codeSessionsApi(`${base}/sessions/${id}?expected_revision=${revision}`, {
         method: "DELETE",
       }),
   );
