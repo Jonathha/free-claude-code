@@ -10,6 +10,7 @@ import com.example.fcc.proxy.ProxyServerState
 import com.example.fcc.shizuku.ShizukuStatus
 import com.example.fcc.terminal.TerminalSession
 import com.example.fcc.auth.WebAuthState
+import com.example.fcc.secrets.PendingSecretRequest
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,6 +27,13 @@ open class FccViewModelBase(application: Application) : AndroidViewModel(applica
     val terminalSessions: StateFlow<List<TerminalSession>> = runtime.terminalEngine.sessions
     val activeTerminalSessionId: StateFlow<String> = runtime.terminalEngine.activeSessionId
     val webAuthState: StateFlow<WebAuthState> = runtime.webAuthManager.authState
+    val pendingSecretRequest: StateFlow<PendingSecretRequest?> = runtime.secretBroker.pending
+
+    fun submitSecretRequest(requestId: String, values: Map<String, String>): Boolean =
+        runtime.secretBroker.submit(requestId, values)
+
+    fun cancelSecretRequest(requestId: String): Boolean =
+        runtime.secretBroker.cancel(requestId)
 
     internal val _statusBanner = MutableStateFlow<String?>(null)
     val statusBanner: StateFlow<String?> = _statusBanner.asStateFlow()
