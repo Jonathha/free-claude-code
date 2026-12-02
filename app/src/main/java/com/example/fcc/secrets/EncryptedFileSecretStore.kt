@@ -52,7 +52,10 @@ class EncryptedFileSecretStore(context: Context) : SecretStore {
     override fun secretValues(): List<Pair<String, String>> = synchronized(lock) {
         readAll().values.asSequence()
             .filter { it.secret && it.value.isNotEmpty() }
-            .map { it.name to it.value }
+            .flatMap { entry ->
+                sequenceOf(entry.name to entry.value) +
+                    if (entry.prefix.isNotEmpty()) sequenceOf(entry.name to (entry.prefix + entry.value)) else emptySequence()
+            }
             .sortedByDescending { it.second.length }
             .toList()
     }
@@ -80,6 +83,7 @@ class EncryptedFileSecretStore(context: Context) : SecretStore {
             result[name] = StoredSecret(
                 name = name,
                 value = item.getString("value"),
+                prefix = item.optString("prefix", ""),
                 secret = item.optBoolean("secret", true),
                 hosts = hosts,
                 allowShell = item.optBoolean("allowShell", false),
@@ -96,6 +100,7 @@ class EncryptedFileSecretStore(context: Context) : SecretStore {
             array.put(JSONObject()
                 .put("name", entry.name)
                 .put("value", entry.value)
+                .put("prefix", entry.prefix)
                 .put("secret", entry.secret)
                 .put("hosts", JSONArray(entry.hosts))
                 .put("allowShell", entry.allowShell)
