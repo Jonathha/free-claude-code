@@ -1,7 +1,6 @@
 package com.example.fcc.ui.components
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -20,12 +19,12 @@ internal fun RowScope.ComposerTextField(
     onSend: () -> Unit,
     minHeight: Dp = 48.dp,
     onFocusChanged: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     // A rolagem de textos longos fica por conta do próprio campo (maxLines), que mantém o
     // cursor sempre visível enquanto se digita ou dita.
     Box(
-        modifier = Modifier
-            .weight(1f)
+        modifier = modifier
             .heightIn(min = minHeight, max = 152.dp)
             .padding(vertical = 4.dp, horizontal = 4.dp),
         contentAlignment = Alignment.CenterStart,
