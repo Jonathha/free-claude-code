@@ -15,7 +15,10 @@ fun ChatMarkdownContent(
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalFccColors.current
-    val blocks = remember(text) { parseChatMarkdown(text) }
+    val sources = remember(text) { extractChatSourceLinks(text) }
+    val renderedMarkdown = remember(text) { removeSourceMarkdownLinks(text) }
+    val blocks = remember(renderedMarkdown) { parseChatMarkdown(renderedMarkdown) }
+
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -23,5 +26,6 @@ fun ChatMarkdownContent(
         blocks.forEach { block ->
             MarkdownBlockView(block = block, colors = colors)
         }
+        ChatSourceChips(sources = sources)
     }
 }
