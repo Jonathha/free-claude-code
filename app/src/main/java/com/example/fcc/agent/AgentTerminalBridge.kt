@@ -41,6 +41,9 @@ class AgentTerminalBridge(
 ) {
     private val cwdRef = AtomicReference(assetExtractor.workspaceDir.absolutePath)
     private val activeProcess = AtomicReference<Process?>(null)
+    private val protectedSecretDirectory = context.noBackupFilesDir.absolutePath
+        .trimEnd(File.separatorChar)
+        .lowercase()
 
     @Volatile
     private var cachedBinaries: List<String>? = null
@@ -303,7 +306,10 @@ class AgentTerminalBridge(
 
     fun isSensitivePath(file: File): Boolean {
         val path = runCatching { file.canonicalPath }.getOrElse { file.absolutePath }.lowercase()
-        return SENSITIVE_PATH_TOKENS.any { path.contains(it) }
+        return path == protectedSecretDirectory ||
+            path.startsWith("$protectedSecretDirectory/") ||
+            path.contains("fcc_secret_vault") ||
+            SENSITIVE_PATH_TOKENS.any { path.contains(it) }
     }
 
     private fun resolveWorkingDirectory(override: String?): File? {
@@ -340,8 +346,12 @@ class AgentTerminalBridge(
                 return "Operação bloqueada pela política de segurança local: $reason"
             }
         }
-        if (SENSITIVE_PATH_TOKENS.any { lower.contains(it) }) {
-            return "Acesso bloqueado: arquivos internos de credenciais, chaves e configurações criptografadas não podem ser lidos pelo agente."
+        if (
+            lower.contains(protectedSecretDirectory) ||
+            lower.contains("fcc_secret_vault") ||
+            SENSITIVE_PATH_TOKENS.any { lower.contains(it) }
+        ) {
+            return "Acesso bloqueado: arquivos internos do cofre de credenciais não podem ser lidos ou alterados pelo agente."
         }
         return null
     }
