@@ -105,7 +105,9 @@ internal fun SecretRequestDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    submissionError = !onSubmit(request.id, values.toMap())
+                    val accepted = onSubmit(request.id, values.toMap())
+                    submissionError = !accepted
+                    if (accepted) values.keys.toList().forEach { values[it] = "" }
                 },
                 enabled = requiredFieldsReady,
             ) {
