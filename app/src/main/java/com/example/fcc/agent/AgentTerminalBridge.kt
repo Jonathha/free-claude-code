@@ -170,24 +170,20 @@ class AgentTerminalBridge(
         }
 
         val clampedTimeout = timeoutMs.coerceIn(1_000L, 600_000L)
-        val shizukuStatus = if (useShizuku) shizukuManager.refreshStatus() else null
-
         if (secretVaultFile.exists()) {
-            if (!useShizuku || shizukuStatus !is ShizukuStatus.Ready || shizukuStatus.uid != 2000) {
-                return@withContext ShellExecutionOutput(
-                    exitCode = 126,
-                    stdout = "",
-                    stderr = "Terminal local bloqueado enquanto existem credenciais no cofre. É necessário Shizuku com UID shell (2000).",
-                    cwd = targetDir.absolutePath,
-                    usedShizuku = false,
-                    uid = null,
-                    blockedByPolicy = true,
-                )
-            }
+            return@withContext ShellExecutionOutput(
+                exitCode = 126,
+                stdout = "",
+                stderr = "Terminal bloqueado enquanto existem credenciais no cofre: o processo local não é isolado do UID do app.",
+                cwd = targetDir.absolutePath,
+                usedShizuku = false,
+                uid = null,
+                blockedByPolicy = true,
+            )
         }
 
         if (useShizuku) {
-            val status = shizukuStatus ?: shizukuManager.refreshStatus()
+            val status = shizukuManager.refreshStatus()
             if (status !is ShizukuStatus.Ready) {
                 return@withContext ShellExecutionOutput(
                     exitCode = 126,
