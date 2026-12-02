@@ -83,6 +83,7 @@ import com.example.fcc.agent.PreviewArtifactRecord
 import com.example.fcc.config.PreparedImageAttachment
 import com.example.fcc.model.FccConfig
 import com.example.fcc.model.ProviderCatalog
+import com.example.fcc.secrets.PendingSecretRequest
 import com.example.fcc.ui.ChatUiMessage
 import com.example.fcc.ui.components.AgentBackgroundStatusBar
 import com.example.fcc.ui.components.AgentSummaryBottomSheet
@@ -112,6 +113,9 @@ fun ChatScreen(
     pendingAttachment: PreparedImageAttachment?,
     isPreparingImage: Boolean,
     isStreaming: Boolean,
+    pendingSecretRequest: PendingSecretRequest? = null,
+    onSubmitSecretRequest: (String, Map<String, String>) -> Unit = { _, _ -> },
+    onCancelSecretRequest: (String) -> Unit = {},
     onAttachImageUri: (Uri?) -> Unit,
     onRemovePendingImage: () -> Unit,
     onSendMessage: (String) -> Unit,
@@ -132,6 +136,11 @@ fun ChatScreen(
     val listState = rememberLazyListState()
     var shouldAutoScroll by remember { mutableStateOf(true) }
     var summaryTargetMessageId by remember { mutableStateOf<String?>(null) }
+    var showSecretRequestDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(pendingSecretRequest?.id) {
+        showSecretRequestDialog = false
+    }
 
     // Sync real-time voice transcription updates smoothly into the composer draft
     LaunchedEffect(externalVoiceText) {
@@ -238,6 +247,27 @@ fun ChatScreen(
             )
         }
 
+        if (pendingSecretRequest != null) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = pendingSecretRequest.spec.message.ifBlank { pendingSecretRequest.spec.title },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textSecondary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                OutlinedButton(
+                    onClick = { showSecretRequestDialog = true },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("Adicionar credencial")
+                }
+            }
+        }
+
         ChatScreenComposer(
             draft = draft,
             onDraftChange = { newText ->
@@ -260,6 +290,22 @@ fun ChatScreen(
             onRemoveImage = onRemovePendingImage,
             onSend = submitCurrentMessage,
             onStop = onStopStreaming,
+        )
+    }
+
+    if (showSecretRequestDialog && pendingSecretRequest != null) {
+        SecretRequestDialog(
+            request = pendingSecretRequest,
+            onDismiss = { showSecretRequestDialog = false },
+            onSubmit = { requestId, values ->
+                if (onSubmitSecretRequest(requestId, values)) {
+                    showSecretRequestDialog = false
+                }
+            },
+            onCancel = { requestId ->
+                onCancelSecretRequest(requestId)
+                showSecretRequestDialog = false
+            },
         )
     }
 
