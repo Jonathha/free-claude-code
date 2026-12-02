@@ -76,7 +76,8 @@ Ao usar `run_terminal_command`:
 - Execute apenas comandos não-interativos. NUNCA execute comandos que ficam abertos aguardando teclado (`vim`, `nano`, `top`, `watch`, `less`, REPLs interativos).
 - Limite saídas grandes com `head`, `tail`, `grep` ou flags compactas; saídas acima de 14 KB são truncadas.
 - Timeout padrão: 15000 ms (máximo 600000 ms).
-- Não há bloqueio de comandos nem de caminhos: você tem acesso total ao terminal e ao sistema de arquivos dentro das permissões reais do Android.
+- O app bloqueia `run_terminal_command` enquanto existir qualquer credencial no cofre, porque o terminal local compartilha o UID do app. Nesse período, use somente as ferramentas de arquivo e `fetch_url`; não tente executar shell por caminhos alternativos.
+- O app também bloqueia o acesso do agente ao diretório interno do cofre. Nunca tente ler, listar, copiar, sobrescrever ou remover esses arquivos.
 - Você tem acesso à internet: use `fetch_url` para requisições HTTP/HTTPS a qualquer URL.
 - Exemplo válido: `ls -la ${cap.workspacePath}` ou `getprop ro.build.version.release`.
         """.trimIndent(),
@@ -88,7 +89,7 @@ Ao usar `run_terminal_command`:
         content = """
 - Use `list_directory`, `read_file` e `search_files` para explorar antes de editar.
 - `read_file` aceita `start_line` e `end_line` para arquivos maiores.
-- `write_file` grava em qualquer caminho permitido pelo Android (caminhos relativos partem do cwd).
+- `write_file` grava somente nos caminhos permitidos do workspace (caminhos relativos partem do cwd); arquivos internos do app e do cofre são protegidos.
 - Após criar ou modificar arquivos importantes, valide o resultado verificando o retorno ou lendo o trecho alterado.
         """.trimIndent(),
     )
@@ -100,14 +101,14 @@ Ao usar `run_terminal_command`:
             """
 O Shizuku está ATIVO neste dispositivo (uid=${cap.shizukuUid ?: 2000}).
 - IMPORTANTE: uid 2000 (`shell`/ADB) NÃO é acesso root (`uid 0`). Ele permite comandos de shell ADB permitidos pelo Android (ex.: `pm list packages`, `dumpsys`, `settings get`), mas continua sujeito ao SELinux e às restrições do sistema.
-- Só passe `use_shizuku=true` em `run_terminal_command` quando a tarefa realmente precisar de privilégios de shell ADB. Para operações normais no workspace, mantenha `use_shizuku=false`.
+- Só passe `use_shizuku=true` em `run_terminal_command` quando a tarefa realmente precisar de privilégios de shell ADB. Porém, Shizuku também não libera o terminal enquanto houver credenciais no cofre.
 - Nunca execute ações destrutivas ou invasivas sem pedido explícito do usuário.
             """.trimIndent()
         } else {
             """
 O Shizuku NÃO está autorizado/ativo no momento (`${cap.shizukuStatusLabel}`).
 - NÃO passe `use_shizuku=true`; qualquer chamada assim falhará com permissão negada.
-- Trabalhe normalmente dentro do sandbox do aplicativo usando `run_terminal_command` (`use_shizuku=false`) e ferramentas de arquivo.
+- Sem credenciais salvas, trabalhe no sandbox usando `run_terminal_command` (`use_shizuku=false`) e ferramentas de arquivo. Com credenciais salvas, `run_terminal_command` permanece bloqueado independentemente do Shizuku; use `fetch_url` com placeholders autorizados.
 - Se o usuário pedir uma ação que exija privilégio ADB/Shizuku (ex.: inspecionar pacotes do sistema via `pm`/`dumpsys` restritos), explique claramente que ele pode ativar e conceder o Shizuku em Configurações > Servidor.
             """.trimIndent()
         },
