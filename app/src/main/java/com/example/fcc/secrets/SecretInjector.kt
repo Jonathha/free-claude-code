@@ -6,7 +6,10 @@ data class SecretHttpRequest(
     val url: String,
     val headers: Map<String, String>,
     val body: String?,
-)
+) {
+    override fun toString(): String =
+        "SecretHttpRequest(url=$url, headers=[REDACTED], body=[REDACTED])"
+}
 
 data class SecretInjectionResult(
     val request: SecretHttpRequest? = null,
