@@ -132,7 +132,15 @@ class LocalToolExecutor(
             stepTitle = "Pedido de credencial inválido",
         )
 
-        val fieldsToRequest = spec.fields.filter { spec.replace || !secretBroker.contains(it.name) }
+        val fieldsToRequest = runCatching {
+            spec.fields.filter { spec.replace || !secretBroker.contains(it.name) }
+        }.getOrElse {
+            return ToolExecutionResult(
+                ok = false,
+                output = "Não foi possível acessar o cofre criptografado. Nenhuma credencial foi alterada.",
+                stepTitle = "Cofre indisponível",
+            )
+        }
         if (fieldsToRequest.isEmpty()) {
             val names = spec.fields.joinToString(", ") { it.name }
             return ToolExecutionResult(
