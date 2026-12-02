@@ -20,6 +20,7 @@ internal fun RowScope.ComposerTextField(
     minHeight: Dp = 48.dp,
     onFocusChanged: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    contentAlignment: Alignment = Alignment.CenterStart,
 ) {
     // A rolagem de textos longos fica por conta do próprio campo (maxLines), que mantém o
     // cursor sempre visível enquanto se digita ou dita.
@@ -27,7 +28,7 @@ internal fun RowScope.ComposerTextField(
         modifier = modifier
             .heightIn(min = minHeight, max = 152.dp)
             .padding(vertical = 4.dp, horizontal = 4.dp),
-        contentAlignment = Alignment.CenterStart,
+        contentAlignment = contentAlignment,
     ) {
         if (draft.isEmpty()) {
             ComposerPlaceholder(isVoiceListening = isVoiceListening)
