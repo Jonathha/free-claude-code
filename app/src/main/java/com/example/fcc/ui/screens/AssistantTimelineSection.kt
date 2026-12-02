@@ -80,7 +80,10 @@ internal fun AssistantTimelineSection(
     ) {
         items.forEach { item ->
             when (item) {
-                is AssistantTimelineItem.Text -> ChatMarkdownContent(text = item.text)
+                is AssistantTimelineItem.Text -> ChatMarkdownContent(
+                    text = item.text,
+                    isStreaming = message.isStreaming,
+                )
                 is AssistantTimelineItem.Activity -> {
                     val running = message.isStreaming &&
                         item.steps.any { it.status == AgentStepStatus.RUNNING }

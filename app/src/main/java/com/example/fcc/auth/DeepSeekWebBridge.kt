@@ -125,7 +125,12 @@ class DeepSeekWebBridge(
                 return AttemptResult.NetworkError("Não foi possível carregar chat.deepseek.com em segundo plano.")
             }
 
-            val promptText = buildDeepSeekWebPrompt(sourceAsAnthropic)
+            val terminal = if (stream && clientFormat == ClientWireFormat.ANTHROPIC_MESSAGES) {
+                DeepSeekWebTerminal.forRequest(sourceAsAnthropic, reqId)
+            } else {
+                null
+            }
+            val promptText = buildDeepSeekWebPrompt(sourceAsAnthropic, terminal)
             val thinking = target.modelId.contains("reasoner", ignoreCase = true) ||
                 target.modelId.contains("r1", ignoreCase = true) ||
                 target.modelId.contains("thinking", ignoreCase = true) ||
@@ -186,6 +191,7 @@ class DeepSeekWebBridge(
                                     firstEvent = firstEvent,
                                     clientFormat = clientFormat,
                                     requestedModel = requestedModel,
+                                    terminal = terminal,
                                     emitLine = emitLine,
                                 )
                             } finally {
@@ -209,10 +215,11 @@ class DeepSeekWebBridge(
         firstEvent: DeepSeekStreamEvent,
         clientFormat: ClientWireFormat,
         requestedModel: String,
+        terminal: DeepSeekWebTerminal?,
         emitLine: suspend (String) -> Unit,
     ) {
         if (clientFormat == ClientWireFormat.ANTHROPIC_MESSAGES) {
-            val relay = DeepSeekWebSseRelay(requestedModel, emitLine)
+            val relay = DeepSeekWebSseRelay(requestedModel, terminal, emitLine)
             relay.start()
             if (firstEvent is DeepSeekStreamEvent.Line && !relay.onSseLine(firstEvent.line)) {
                 relay.streamErrorMessage?.let { emitAnthropicErrorEvent(it, emitLine) }

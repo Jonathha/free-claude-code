@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
 import com.example.fcc.agent.PreviewArtifactRecord
 import com.example.fcc.ui.ChatUiMessage
@@ -28,6 +29,7 @@ internal fun ColumnScope.ChatScreenMessageList(
     onOpenSummary: (String) -> Unit,
     onOpenPreview: (PreviewArtifactRecord) -> Unit,
     bottomOverlayHeightPx: () -> Int,
+    onLastMessageHeightChanged: (Int) -> Unit,
 ) {
     LazyColumn(
         state = listState,
@@ -48,7 +50,12 @@ internal fun ColumnScope.ChatScreenMessageList(
             key = { it.id },
             contentType = { it.role },
         ) { msg ->
-            Box(modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth()) {
+            val sizeObserver = if (msg.id == messages.lastOrNull()?.id) {
+                Modifier.onSizeChanged { onLastMessageHeightChanged(it.height) }
+            } else {
+                Modifier
+            }
+            Box(modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth().then(sizeObserver)) {
                 if (msg.role == "user") {
                     UserChatBubble(message = msg)
                 } else {
