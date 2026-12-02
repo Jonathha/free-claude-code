@@ -259,7 +259,7 @@ fun ChatScreen(
                 Text(
                     text = pendingSecretRequest.spec.message.ifBlank { pendingSecretRequest.spec.title },
                     style = MaterialTheme.typography.bodySmall,
-                    color = colors.textSecondary,
+                    color = colors.muted,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
