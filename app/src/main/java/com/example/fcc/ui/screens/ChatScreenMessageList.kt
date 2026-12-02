@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.fcc.agent.PreviewArtifactRecord
 import com.example.fcc.ui.ChatUiMessage
@@ -24,13 +25,19 @@ internal fun ColumnScope.ChatScreenMessageList(
     onOpenConnect: (ConnectInitialTarget) -> Unit,
     onOpenSummary: (String) -> Unit,
     onOpenPreview: (PreviewArtifactRecord) -> Unit,
+    bottomInset: Dp = 0.dp,
 ) {
             LazyColumn(
                 state = listState,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
-                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
+                contentPadding = PaddingValues(
+                    start = 18.dp,
+                    top = 14.dp,
+                    end = 18.dp,
+                    bottom = 14.dp + bottomInset,
+                ),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {

@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -60,6 +61,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -69,8 +71,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
@@ -216,7 +220,11 @@ fun ChatScreen(
         }
     }
 
-    Column(
+    // Altura da área flutuante (campo + avisos) para a lista rolar por baixo dela.
+    var bottomOverlayHeightPx by remember { mutableIntStateOf(0) }
+    val bottomOverlayHeight = with(LocalDensity.current) { bottomOverlayHeightPx.toDp() }
+
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.bg)
@@ -229,28 +237,38 @@ fun ChatScreen(
             }
             .testTag("chat_screen"),
     ) {
-        if (messages.isEmpty()) {
-            ChatScreenEmptyState(
-                config = config,
-                hasAnyAccount = hasAnyAccount,
-                onOpenModelPicker = onOpenModelPicker,
-                onOpenConnect = onOpenConnect,
-                onOpenAdvancedProviders = onOpenAdvancedProviders,
-                onStarterPromptClick = { suggestion ->
-                    shouldAutoScroll = true
-                    onSendMessage(suggestion)
-                },
-            )
-        } else {
-            ChatScreenMessageList(
-                messages = messages,
-                listState = listState,
-                onOpenConnect = onOpenConnect,
-                onOpenSummary = { summaryTargetMessageId = it },
-                onOpenPreview = onOpenPreview,
-            )
+        Column(modifier = Modifier.fillMaxSize()) {
+            if (messages.isEmpty()) {
+                ChatScreenEmptyState(
+                    config = config,
+                    hasAnyAccount = hasAnyAccount,
+                    onOpenModelPicker = onOpenModelPicker,
+                    onOpenConnect = onOpenConnect,
+                    onOpenAdvancedProviders = onOpenAdvancedProviders,
+                    onStarterPromptClick = { suggestion ->
+                        shouldAutoScroll = true
+                        onSendMessage(suggestion)
+                    },
+                )
+                Spacer(modifier = Modifier.height(bottomOverlayHeight))
+            } else {
+                ChatScreenMessageList(
+                    messages = messages,
+                    listState = listState,
+                    onOpenConnect = onOpenConnect,
+                    onOpenSummary = { summaryTargetMessageId = it },
+                    onOpenPreview = onOpenPreview,
+                    bottomInset = bottomOverlayHeight,
+                )
+            }
         }
 
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .onSizeChanged { bottomOverlayHeightPx = it.height },
+        ) {
         if (pendingSecretRequest != null) {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp),
@@ -307,6 +325,7 @@ fun ChatScreen(
             modelLabel = formatModelFriendly(config.model),
             onOpenModelPicker = onOpenModelPicker,
         )
+        }
     }
 
     if (showSecretRequestDialog && pendingSecretRequest != null) {

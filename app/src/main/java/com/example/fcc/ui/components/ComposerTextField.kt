@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -20,6 +21,7 @@ internal fun RowScope.ComposerTextField(
     canSend: Boolean,
     isStreaming: Boolean,
     onSend: () -> Unit,
+    minHeight: Dp = 48.dp,
 ) {
     val textScrollState = rememberScrollState()
     LaunchedEffect(draft.isEmpty()) {
@@ -35,7 +37,7 @@ internal fun RowScope.ComposerTextField(
     Box(
         modifier = Modifier
             .weight(1f)
-            .heightIn(min = 48.dp, max = 152.dp)
+            .heightIn(min = minHeight, max = 152.dp)
             .verticalScroll(textScrollState)
             .padding(vertical = 9.dp, horizontal = 4.dp),
         contentAlignment = Alignment.CenterStart,
