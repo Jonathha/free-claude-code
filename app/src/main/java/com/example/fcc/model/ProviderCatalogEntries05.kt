@@ -1,0 +1,68 @@
+package com.example.fcc.model
+
+internal fun providerCatalogEntries05(): List<ProviderDescriptor> = listOf(
+ProviderDescriptor(
+            providerId = "opencode_go",
+            displayName = "OpenCode Go",
+            websiteUrl = "https://opencode.ai/go",
+            logoFilename = "opencode.svg",
+            credentialEnv = "OPENCODE_API_KEY",
+            credentialUrl = "https://opencode.ai/auth",
+            defaultBaseUrl = "https://opencode.ai/zen/go/v1",
+        ),
+ProviderDescriptor(
+            providerId = "vercel",
+            displayName = "Vercel AI Gateway",
+            websiteUrl = "https://vercel.com/ai-gateway",
+            logoFilename = "vercel.svg",
+            credentialEnv = "AI_GATEWAY_API_KEY",
+            credentialUrl = "https://vercel.com/docs/ai-gateway",
+            defaultBaseUrl = "https://ai-gateway.vercel.sh/v1",
+        ),
+ProviderDescriptor(
+            providerId = "bedrock",
+            displayName = "Amazon Bedrock",
+            websiteUrl = "https://aws.amazon.com/bedrock/",
+            logoFilename = "bedrock-color.svg",
+            credentialEnv = "AWS_BEARER_TOKEN_BEDROCK",
+            credentialUrl = "https://console.aws.amazon.com/bedrock/",
+            defaultBaseUrl = "https://bedrock-mantle.us-east-1.api.aws/v1",
+            baseUrlEditable = true,
+        ),
+ProviderDescriptor(
+            providerId = "huggingface",
+            displayName = "Hugging Face",
+            websiteUrl = "https://huggingface.co/",
+            logoFilename = "huggingface-color.svg",
+            credentialEnv = "HUGGINGFACE_API_KEY",
+            credentialUrl = "https://huggingface.co/settings/tokens",
+            defaultBaseUrl = "https://router.huggingface.co/v1",
+        ),
+ProviderDescriptor(
+            providerId = "cohere",
+            displayName = "Cohere",
+            websiteUrl = "https://cohere.com/",
+            logoFilename = "cohere-color.svg",
+            credentialEnv = "COHERE_API_KEY",
+            credentialUrl = "https://dashboard.cohere.com/api-keys",
+            defaultBaseUrl = "https://api.cohere.ai/compatibility/v1",
+        ),
+ProviderDescriptor(
+            providerId = "wafer",
+            displayName = "Wafer",
+            websiteUrl = "https://www.wafer.ai/",
+            logoFilename = "wafer.png",
+            credentialEnv = "WAFER_API_KEY",
+            credentialUrl = "https://www.wafer.ai/pass",
+            defaultBaseUrl = "https://pass.wafer.ai/v1",
+        ),
+ProviderDescriptor(
+            providerId = "kimi",
+            displayName = "Kimi",
+            websiteUrl = "https://www.kimi.com/",
+            logoFilename = "kimi-color.svg",
+            credentialEnv = "KIMI_API_KEY",
+            credentialUrl = "https://platform.moonshot.cn/console/api-keys",
+            defaultBaseUrl = "https://api.moonshot.ai/v1",
+        )
+)

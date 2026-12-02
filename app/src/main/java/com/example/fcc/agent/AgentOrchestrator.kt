@@ -1,0 +1,47 @@
+package com.example.fcc.agent
+
+import com.example.fcc.model.FccConfig
+import com.example.fcc.proxy.ProxyLogBuffer
+import kotlinx.serialization.json.JsonObject
+import okhttp3.OkHttpClient
+
+data class AgentProgressSnapshot(
+    val text: String,
+    val thinking: String,
+    val phase: AgentPhase,
+    val phaseLabel: String,
+    val steps: List<AgentStepRecord>,
+    val previewArtifacts: List<PreviewArtifactRecord>,
+    val isFinished: Boolean = false,
+    val isError: Boolean = false,
+    val errorMessage: String? = null,
+)
+
+class AgentOrchestrator(
+    terminalBridge: AgentTerminalBridge,
+    toolExecutor: LocalToolExecutor,
+    logBuffer: ProxyLogBuffer,
+    configProvider: () -> FccConfig,
+    endpointUrlProvider: () -> String,
+    httpClient: OkHttpClient,
+    maxAgentTurns: Int = 12,
+    maxEstimatedContextTokens: Int = 26_000,
+) {
+    private val engine = AgentOrchestratorEngine(
+        terminalBridge = terminalBridge,
+        toolExecutor = toolExecutor,
+        logBuffer = logBuffer,
+        configProvider = configProvider,
+        endpointUrlProvider = endpointUrlProvider,
+        httpClient = httpClient,
+        maxAgentTurns = maxAgentTurns,
+        maxEstimatedContextTokens = maxEstimatedContextTokens,
+    )
+
+    fun cancelActiveRun() = engine.cancelActiveRun()
+
+    suspend fun runTurn(
+        initialMessages: List<JsonObject>,
+        onProgress: (AgentProgressSnapshot) -> Unit,
+    ): AgentProgressSnapshot = engine.runTurn(initialMessages, onProgress)
+}

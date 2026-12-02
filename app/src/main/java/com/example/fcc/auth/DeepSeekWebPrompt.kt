@@ -1,0 +1,76 @@
+package com.example.fcc.auth
+
+import com.example.fcc.proxy.WireTranslators.jsonPrimitiveOrNull
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.contentOrNull
+
+internal fun buildDeepSeekWebPrompt(sourceAsAnthropic: JsonObject): String {
+    val systemRaw = extractSystemString(sourceAsAnthropic["system"]).trim()
+    val isBuiltInAgentPrompt = systemRaw.contains("[IDENTIDADE E FLUXO DO AGENTE]")
+    val customSystem = if (systemRaw.isNotBlank() && !isBuiltInAgentPrompt) systemRaw else ""
+
+    val msgs = (sourceAsAnthropic["messages"] as? JsonArray).orEmpty()
+    val turns = msgs.mapNotNull { el ->
+        val obj = el as? JsonObject ?: return@mapNotNull null
+        val role = obj["role"]?.jsonPrimitiveOrNull()?.contentOrNull ?: "user"
+        val text = extractMessageText(obj["content"]).trim()
+        if (text.isBlank()) null else role to text
+    }
+
+    if (turns.isEmpty()) return customSystem.ifBlank { "Olá" }
+
+    if (turns.size == 1 && customSystem.isBlank()) {
+        return turns.first().second
+    }
+
+    return buildString {
+        if (customSystem.isNotBlank()) {
+            append("[Instruções]\n")
+            append(customSystem)
+            append("\n\n")
+        }
+        if (turns.size == 1) {
+            append(turns.first().second)
+        } else {
+            append("[Histórico da conversa]\n")
+            turns.dropLast(1).forEach { (role, text) ->
+                val label = if (role == "assistant") "Assistente" else "Usuário"
+                append(label).append(": ").append(text).append("\n\n")
+            }
+            append("Usuário: ").append(turns.last().second)
+        }
+    }.trim()
+}
+
+private fun extractSystemString(el: kotlinx.serialization.json.JsonElement?): String {
+    if (el == null) return ""
+    el.jsonPrimitiveOrNull()?.contentOrNull?.let { return it }
+    if (el is JsonArray) {
+        return el.mapNotNull { item ->
+            (item as? JsonObject)?.get("text")?.jsonPrimitiveOrNull()?.contentOrNull
+        }.joinToString("\n")
+    }
+    return ""
+}
+
+private fun extractMessageText(el: kotlinx.serialization.json.JsonElement?): String {
+    if (el == null) return ""
+    el.jsonPrimitiveOrNull()?.contentOrNull?.let { return it }
+    if (el is JsonArray) {
+        return el.mapNotNull { part ->
+            val obj = part as? JsonObject ?: return@mapNotNull null
+            when (obj["type"]?.jsonPrimitiveOrNull()?.contentOrNull) {
+                "text" -> obj["text"]?.jsonPrimitiveOrNull()?.contentOrNull
+                "tool_result" -> extractMessageText(obj["content"])
+                "tool_use" -> {
+                    val name = obj["name"]?.jsonPrimitiveOrNull()?.contentOrNull ?: "tool"
+                    val input = obj["input"]?.toString() ?: "{}"
+                    "[tool:$name $input]"
+                }
+                else -> obj["text"]?.jsonPrimitiveOrNull()?.contentOrNull
+            }
+        }.joinToString("\n")
+    }
+    return ""
+}

@@ -1,0 +1,63 @@
+package com.example.fcc.config
+
+import android.content.Context
+import java.io.File
+
+class AssetExtractor(private val context: Context) {
+
+    val fccHomeDir: File = File(context.filesDir, "fcc")
+    val adminStaticDir: File = File(fccHomeDir, "admin_static")
+    val workspaceDir: File = File(context.filesDir, "workspace")
+
+    fun ensureExtracted() {
+        workspaceDir.mkdirs()
+        fccHomeDir.mkdirs()
+        copyAssetTree("fcc", fccHomeDir)
+    }
+
+    fun readAssetText(relativePath: String): String? {
+        val localFile = File(fccHomeDir, relativePath)
+        if (localFile.isFile) {
+            return runCatching { localFile.readText(Charsets.UTF_8) }.getOrNull()
+        }
+        return runCatching {
+            context.assets.open("fcc/$relativePath").bufferedReader(Charsets.UTF_8).use { it.readText() }
+        }.getOrNull()
+    }
+
+    fun readAdminStaticBytes(filename: String): ByteArray? {
+        val clean = filename.trimStart('/')
+        val local = if (clean == "app-icon.svg") {
+            File(fccHomeDir, "app-icon.svg")
+        } else {
+            File(adminStaticDir, clean)
+        }
+        if (local.isFile) {
+            return runCatching { local.readBytes() }.getOrNull()
+        }
+        val assetPath = if (clean == "app-icon.svg") "fcc/app-icon.svg" else "fcc/admin_static/$clean"
+        return runCatching {
+            context.assets.open(assetPath).use { it.readBytes() }
+        }.getOrNull()
+    }
+
+    private fun copyAssetTree(assetPath: String, destDir: File) {
+        val entries = runCatching { context.assets.list(assetPath) }.getOrNull() ?: return
+        if (entries.isEmpty()) {
+            // It's a file
+            if (!destDir.exists() || destDir.length() == 0L) {
+                destDir.parentFile?.mkdirs()
+                runCatching {
+                    context.assets.open(assetPath).use { input ->
+                        destDir.outputStream().use { output -> input.copyTo(output) }
+                    }
+                }
+            }
+            return
+        }
+        destDir.mkdirs()
+        for (entry in entries) {
+            copyAssetTree("$assetPath/$entry", File(destDir, entry))
+        }
+    }
+}
