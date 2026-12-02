@@ -16,7 +16,7 @@ data class SecretSpecParseResult(
 
 object SecretSpecParser {
     private val namePattern = Regex("[A-Z][A-Z0-9_]{0,63}")
-    private val hostPattern = Regex("(?:\\*\\.)?[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?")
+    private val hostLabelPattern = Regex("[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
 
     fun parse(args: JsonObject): SecretSpecParseResult = runCatching {
         val title = clean(args.string("title"), 64).ifBlank { "Credencial necessária" }
@@ -60,7 +60,7 @@ object SecretSpecParser {
         require(rawHosts.size <= 12) { "O limite é de 12 hosts autorizados." }
         val hosts = rawHosts.map { raw ->
             val host = raw.jsonPrimitive.contentOrNull.orEmpty().trim().lowercase()
-            require(hostPattern.matches(host) && !host.contains("..")) {
+            require(isValidHostRule(host)) {
                 "Host autorizado inválido."
             }
             host
@@ -81,6 +81,14 @@ object SecretSpecParser {
         onSuccess = { SecretSpecParseResult(spec = it) },
         onFailure = { SecretSpecParseResult(error = it.message ?: "Pedido de credencial inválido.") },
     )
+
+    private fun isValidHostRule(rule: String): Boolean {
+        val host = rule.removePrefix("*.")
+        if (host.isBlank() || host.length > 253 || host.endsWith(".")) return false
+        return host.split('.').all { label ->
+            label.length in 1..63 && hostLabelPattern.matches(label)
+        }
+    }
 
     private fun JsonObject.string(key: String): String =
         (this[key] as? JsonPrimitive)?.contentOrNull.orEmpty()
