@@ -298,9 +298,9 @@ fun ChatScreen(
             request = pendingSecretRequest,
             onDismiss = { showSecretRequestDialog = false },
             onSubmit = { requestId, values ->
-                if (onSubmitSecretRequest(requestId, values)) {
-                    showSecretRequestDialog = false
-                }
+                val saved = onSubmitSecretRequest(requestId, values)
+                if (saved) showSecretRequestDialog = false
+                saved
             },
             onCancel = { requestId ->
                 onCancelSecretRequest(requestId)
