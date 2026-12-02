@@ -1,0 +1,45 @@
+package com.example.fcc.ui.components
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.example.ui.theme.EditorialBodyStyle
+import com.example.ui.theme.FccSemanticColors
+
+@Composable
+internal fun MarkdownBulletBlock(items: List<String>, colors: FccSemanticColors) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        items.forEach { item ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.Top,
+            ) {
+                Text(
+                    text = "•",
+                    style = EditorialBodyStyle,
+                    color = colors.muted,
+                    modifier = Modifier.padding(start = 4.dp),
+                )
+                SelectionContainer(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = buildInlineMarkdownString(item, colors.panelStrong, colors.textStrong),
+                        style = EditorialBodyStyle,
+                        color = colors.textStrong,
+                    )
+                }
+            }
+        }
+    }
+}
