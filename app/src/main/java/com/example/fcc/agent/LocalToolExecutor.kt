@@ -208,6 +208,25 @@ class LocalToolExecutor(
         val useShizuku = args["use_shizuku"]?.jsonPrimitiveOrNull()?.booleanOrNull ?: false
         val timeoutMs = args["timeout_ms"]?.jsonPrimitiveOrNull()?.longOrNull ?: 15_000L
 
+        val hasSensitiveSecrets = runCatching { secretBroker.hasSensitiveSecrets() }.getOrDefault(true)
+        if (hasSensitiveSecrets) {
+            if (!useShizuku) {
+                return ToolExecutionResult(
+                    ok = false,
+                    output = "Terminal local bloqueado enquanto existem credenciais confidenciais no cofre. Para proteger os valores, use apenas Shizuku com UID shell (2000) ou remova as credenciais antes de usar o terminal local.",
+                    stepTitle = "Terminal local bloqueado",
+                )
+            }
+            val capabilities = terminalBridge.probeCapabilities()
+            if (!capabilities.shizukuReady || capabilities.shizukuUid != 2000) {
+                return ToolExecutionResult(
+                    ok = false,
+                    output = "O terminal só pode ser usado via Shizuku UID 2000 enquanto houver credenciais confidenciais salvas. Nenhum comando foi executado.",
+                    stepTitle = "Isolamento do terminal indisponível",
+                )
+            }
+        }
+
         val res = terminalBridge.executeCommand(
             command = cmd,
             cwdOverride = cwd,
