@@ -348,6 +348,7 @@ class AgentTerminalBridge(
         }
         if (
             lower.contains(protectedSecretDirectory) ||
+            lower.contains(context.noBackupFilesDir.name.lowercase()) ||
             lower.contains("fcc_secret_vault") ||
             SENSITIVE_PATH_TOKENS.any { lower.contains(it) }
         ) {
