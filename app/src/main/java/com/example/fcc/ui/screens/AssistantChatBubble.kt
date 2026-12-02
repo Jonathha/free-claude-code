@@ -121,4 +121,18 @@ internal fun AssistantChatBubble(
     }
 }
 
+internal fun prepareAssistantSpeechText(markdown: String): String {
+    return markdown
+        .replace(Regex("```[\\w-]*(?::[^\\n]*)?\\n[\\s\\S]*?```"), "bloco de código")
+        .replace(Regex("!\\[([^]]*)]\\([^)]*\\)"), "$1")
+        .replace(Regex("\\[([^]]+)]\\([^)]*\\)"), "$1")
+        .replace(Regex("`([^`]+)`"), "$1")
+        .replace(Regex("(?m)^\\s*#{1,6}\\s*"), "")
+        .replace(Regex("(?m)^\\s*[-*+]\\s+"), "")
+        .replace(Regex("(?m)^\\s*\\d+[.)]\\s+"), "")
+        .replace(Regex("[*_~]{1,3}"), "")
+        .replace(Regex("\\s+"), " ")
+        .trim()
+}
+
 

@@ -8,7 +8,6 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -334,7 +333,7 @@ fun PreviewSheetDialog(
                     }
 
                     // Calm centered spinner overlay matching reference screenshot while initializing/loading/processing
-                    AnimatedVisibility(
+                    androidx.compose.animation.AnimatedVisibility(
                         visible = loadState == PreviewLoadState.INITIALIZING ||
                             loadState == PreviewLoadState.LOADING ||
                             loadState == PreviewLoadState.PROCESSING,

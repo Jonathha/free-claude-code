@@ -3,7 +3,7 @@ package com.example.fcc.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import com.example.fcc.FccRuntime
-import com.example.fcc.config.FccConfig
+import com.example.fcc.model.FccConfig
 import com.example.fcc.messaging.BotRuntimeState
 import com.example.fcc.proxy.ProxyLogEntry
 import com.example.fcc.proxy.ProxyServerState

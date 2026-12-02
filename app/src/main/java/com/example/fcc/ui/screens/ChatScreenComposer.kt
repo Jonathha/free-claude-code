@@ -1,7 +1,6 @@
 package com.example.fcc.ui.screens
 
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
 import com.example.fcc.config.PreparedImageAttachment
 import com.example.fcc.ui.components.FluidChatComposer
 
@@ -20,27 +19,18 @@ internal fun ChatScreenComposer(
     onSend: () -> Unit,
     onStop: () -> Unit,
 ) {
-        FluidChatComposer(
-            draft = draft,
-            onDraftChange = { newText ->
-                if (isVoiceListening && newText != externalVoiceText) {
-                    onManualDraftEditDuringVoice(newText)
-                }
-                draft = newText
-            },
-            pendingAttachment = pendingAttachment,
-            isPreparingImage = isPreparingImage,
-            isStreaming = isStreaming,
-            isVoiceListening = isVoiceListening,
-            voiceLevel = voiceLevel,
-            onToggleVoice = { onToggleVoice(draft) },
-            onPickImage = {
-                imagePickerLauncher.launch(
-                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                )
-            },
-            onRemoveImage = onRemovePendingImage,
-            onSend = submitCurrentMessage,
-            onStop = onStopStreaming,
-        )
+    FluidChatComposer(
+        draft = draft,
+        onDraftChange = onDraftChange,
+        pendingAttachment = pendingAttachment,
+        isPreparingImage = isPreparingImage,
+        isStreaming = isStreaming,
+        isVoiceListening = isVoiceListening,
+        voiceLevel = voiceLevel,
+        onToggleVoice = onToggleVoice,
+        onPickImage = onPickImage,
+        onRemoveImage = onRemoveImage,
+        onSend = onSend,
+        onStop = onStop,
+    )
 }
