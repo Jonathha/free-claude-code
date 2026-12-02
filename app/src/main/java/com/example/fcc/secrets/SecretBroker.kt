@@ -13,7 +13,7 @@ data class PendingSecretRequest(
 
 sealed interface SecretRequestOutcome {
     data class Saved(val names: List<String>) : SecretRequestOutcome
-    data object Cancelled : SecretRequestOutcome
+    object Cancelled : SecretRequestOutcome
 }
 
 class SecretBroker(private val store: SecretStore) {
@@ -58,7 +58,6 @@ class SecretBroker(private val store: SecretStore) {
             }
             if (raw.length < field.minLength || raw.length > field.maxLength) return false
             if (!matchesCharset(raw, field.charset)) return false
-            val value = field.prefix + raw
             entries += StoredSecret(
                 name = field.name,
                 value = raw,
