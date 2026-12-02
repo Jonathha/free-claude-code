@@ -53,13 +53,6 @@ class SecretInjector(private val store: SecretStore) {
         onFailure = { SecretInjectionResult(error = it.message ?: "Não foi possível autorizar a credencial.") },
     )
 
-    private fun hostMatches(allowed: String, actual: String): Boolean {
-        val rule = allowed.trim().lowercase()
-        return if (rule.startsWith("*.")) {
-            val suffix = rule.removePrefix("*.")
-            actual != suffix && actual.endsWith(".$suffix")
-        } else {
-            actual == rule
-        }
-    }
+    private fun hostMatches(allowed: String, actual: String): Boolean =
+        actual == allowed.trim().lowercase()
 }
