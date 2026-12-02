@@ -114,7 +114,7 @@ fun ChatScreen(
     isPreparingImage: Boolean,
     isStreaming: Boolean,
     pendingSecretRequest: PendingSecretRequest? = null,
-    onSubmitSecretRequest: (String, Map<String, String>) -> Unit = { _, _ -> },
+    onSubmitSecretRequest: (String, Map<String, String>) -> Boolean = { _, _ -> false },
     onCancelSecretRequest: (String) -> Unit = {},
     onAttachImageUri: (Uri?) -> Unit,
     onRemovePendingImage: () -> Unit,
