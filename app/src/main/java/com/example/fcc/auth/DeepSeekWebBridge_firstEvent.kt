@@ -1,0 +1,47 @@
+package com.example.fcc.auth
+
+import com.example.fcc.model.ModelTarget
+import com.example.fcc.proxy.AttemptResult
+import com.example.fcc.proxy.ClientWireFormat
+import com.example.fcc.proxy.ProxyDispatchResult
+import kotlinx.coroutines.channels.Channel
+
+internal suspend fun DeepSeekWebBridge.handleDeepSeekFirstEvent(
+    reqId: String,
+    channel: Channel<DeepSeekStreamEvent>,
+    firstEvent: DeepSeekStreamEvent?,
+    clientFormat: ClientWireFormat,
+    target: ModelTarget,
+    requestedModel: String,
+    stream: Boolean,
+    terminal: DeepSeekWebTerminal?,
+): AttemptResult = when (firstEvent) {
+    null -> {
+        cleanupRequest(reqId)
+        AttemptResult.NetworkError("Tempo esgotado aguardando início da resposta do DeepSeek Web.")
+    }
+    is DeepSeekStreamEvent.Error -> {
+        cleanupRequest(reqId)
+        val code = if (firstEvent.isAuthError) 401 else 502
+        AttemptResult.HttpError(code, firstEvent.message)
+    }
+    is DeepSeekStreamEvent.Done -> {
+        cleanupRequest(reqId)
+        AttemptResult.HttpError(502, "DeepSeek Web encerrou sem resposta.")
+    }
+    is DeepSeekStreamEvent.Open, is DeepSeekStreamEvent.Line -> {
+        if (!stream) {
+            collectNonStreaming(reqId, channel, firstEvent, clientFormat, target, requestedModel)
+        } else {
+            AttemptResult.Success(
+                ProxyDispatchResult.SseSuccess(target.providerId, target.modelId) { emitLine ->
+                    try {
+                        streamToClient(channel, firstEvent, clientFormat, requestedModel, terminal, emitLine)
+                    } finally {
+                        cleanupRequest(reqId)
+                    }
+                }
+            )
+        }
+    }
+}

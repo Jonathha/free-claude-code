@@ -1,0 +1,48 @@
+package com.example.fcc.auth
+
+internal val DEEPSEEK_HOOK_PART_1 = """(function() {
+  if (!window.__fccDsBgHooked) {
+    window.__fccDsBgHooked = true;
+    var origFetch = window.fetch;
+    if (typeof origFetch === 'function') {
+      window.fetch = function(input, init) {
+        var url = typeof input === 'string' ? input : (input && input.url) || '';
+        var requestReqId = window.__fccActiveReqId || window.__fccLastReqId;
+        return origFetch.apply(this, arguments).then(function(resp) {
+          if (url.indexOf('/api/v0/chat/completion') !== -1 ||
+              url.indexOf('/api/v0/chat/continue') !== -1) {
+            var reqId = requestReqId || window.__fccActiveReqId || window.__fccLastReqId;
+            if (window.__fccActiveReqId === reqId) window.__fccActiveReqId = null;
+            if (!reqId) {
+              window.FccDeepSeekBg && window.FccDeepSeekBg.onDiag('none', 'completion fetch sem reqId ativo (' + resp.status + ')');
+              return resp;
+            }
+            window.FccDeepSeekBg && window.FccDeepSeekBg.onDiag(reqId, 'completion HTTP ' + resp.status);
+            if (!resp.ok) {
+              resp.clone().text().then(function(t) {
+                var prefix = (resp.status === 401) ? '$AUTH_ERR_PREFIX' : '';
+                window.FccDeepSeekBg && window.FccDeepSeekBg.onStreamError(reqId, prefix + 'HTTP ' + resp.status + ': ' + (t || '').slice(0, 200));
+              }).catch(function() {
+                window.FccDeepSeekBg && window.FccDeepSeekBg.onStreamError(reqId, 'HTTP ' + resp.status);
+              });
+              return resp;
+            }
+            window.FccDeepSeekBg && window.FccDeepSeekBg.onStreamOpen(reqId);
+            try {
+              var reader = resp.clone().body.getReader();
+              var dec = new TextDecoder('utf-8');
+              var buf = '';
+              function pump() {
+                return reader.read().then(function(res) {
+                  if (res.done) {
+                    if (buf.trim()) {
+                      window.FccDeepSeekBg && window.FccDeepSeekBg.onStreamLine(reqId, buf);
+                    }
+                    window.FccDeepSeekBg && window.FccDeepSeekBg.onStreamDone(reqId);
+                    return;
+                  }
+                  buf += dec.decode(res.value, { stream: true });
+                  var lines = buf.split(/\r?\n/);
+                  buf = lines.pop() || '';
+                  for (var i = 0; i < lines.length; i++) {
+"""

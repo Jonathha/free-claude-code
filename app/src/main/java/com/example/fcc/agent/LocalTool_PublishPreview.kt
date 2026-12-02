@@ -1,0 +1,44 @@
+package com.example.fcc.agent
+
+import com.example.fcc.agent.PreviewArtifactRecord
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.contentOrNull
+import java.io.File
+import java.util.UUID
+
+internal fun LocalToolExecutor.executePublishPreview(args: JsonObject): ToolExecutionResult {
+        val title = args["title"]?.jsonPrimitiveOrNull()?.contentOrNull?.trim().orEmpty()
+            .ifBlank { "Prévia" }
+        val html = args["html"]?.jsonPrimitiveOrNull()?.contentOrNull.orEmpty()
+        if (html.isBlank()) {
+            return ToolExecutionResult(false, "Erro de validação: 'html' não pode estar vazio.", stepTitle = "Prévia inválida")
+        }
+        val rawName = args["filename"]?.jsonPrimitiveOrNull()?.contentOrNull?.trim().orEmpty()
+            .ifBlank { "preview_${UUID.randomUUID().toString().take(8)}.html" }
+            .replace(Regex("[^a-zA-Z0-9._-]"), "_")
+        val safeName = if (rawName.endsWith(".html", ignoreCase = true)) rawName else "$rawName.html"
+
+        val previewDir = File(assetExtractor.workspaceDir, "previews").apply { mkdirs() }
+        val outFile = File(previewDir, safeName)
+        return runCatching {
+            outFile.writeText(html, Charsets.UTF_8)
+            val artifact = PreviewArtifactRecord(
+                title = title,
+                filePath = outFile.absolutePath,
+                htmlContent = html,
+            )
+            ToolExecutionResult(
+                ok = true,
+                output = "Prévia '$title' publicada com sucesso em ${outFile.absolutePath} (${outFile.length()} bytes). O cartão clicável já está disponível para o usuário.",
+                stepTitle = "Publicou $title",
+                stepDetail = safeName,
+                previewArtifact = artifact,
+            )
+        }.getOrElse { err ->
+            ToolExecutionResult(
+                ok = false,
+                output = "Falha ao salvar prévia: ${err.message}",
+                stepTitle = "Erro ao publicar prévia",
+            )
+        }
+    }

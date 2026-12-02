@@ -1,0 +1,38 @@
+package com.example.fcc.auth
+
+import com.example.fcc.proxy.ClientWireFormat
+import com.example.fcc.proxy.DeepSeekWebSseRelay
+import com.example.fcc.proxy.emitAggregatedStream
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.withTimeoutOrNull
+
+internal suspend fun DeepSeekWebBridge.streamToClient(
+        channel: Channel<DeepSeekStreamEvent>,
+        firstEvent: DeepSeekStreamEvent,
+        clientFormat: ClientWireFormat,
+        requestedModel: String,
+        terminal: DeepSeekWebTerminal?,
+        emitLine: suspend (String) -> Unit,
+    ) {
+        if (clientFormat == ClientWireFormat.ANTHROPIC_MESSAGES) {
+            streamAnthropicToClient(channel, firstEvent, requestedModel, terminal, emitLine)
+            return
+        }
+
+        val sink = DeepSeekWebSseRelay(requestedModel) {}
+        if (firstEvent is DeepSeekStreamEvent.Line) sink.onSseLine(firstEvent.line)
+        while (true) {
+            val ev = withTimeoutOrNull(90_000L) { channel.receiveCatching().getOrNull() } ?: break
+            when (ev) {
+                is DeepSeekStreamEvent.Line -> if (!sink.onSseLine(ev.line)) break
+                is DeepSeekStreamEvent.Done -> break
+                is DeepSeekStreamEvent.Error -> {
+                    logBuffer.warn("DeepSeek-Web", ev.message)
+                    break
+                }
+                is DeepSeekStreamEvent.Open -> Unit
+            }
+        }
+        val textOut = sink.collectedText.toString().ifBlank { sink.streamErrorMessage.orEmpty() }
+        emitAggregatedStream(clientFormat, requestedModel, textOut, emitLine)
+    }

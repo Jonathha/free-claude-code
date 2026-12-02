@@ -1,0 +1,48 @@
+package com.example.fcc.auth
+
+internal val DEEPSEEK_HOOK_PART_4 = """          }
+          if (finalChunk && lineBuffer.trim()) {
+            window.FccDeepSeekBg && window.FccDeepSeekBg.onStreamLine(reqId, lineBuffer);
+            lineBuffer = '';
+          }
+        } catch (e) {
+          fail('Falha lendo SSE via XHR: ' + String(e && e.message || e), false);
+        }
+      }
+
+      if (isCompletion && reqId) {
+        xhr.addEventListener('readystatechange', function() {
+          if (failed || finished) return;
+          if (xhr.readyState === 2 && !opened) {
+            opened = true;
+            if (xhr.status >= 200 && xhr.status < 300) {
+              window.FccDeepSeekBg && window.FccDeepSeekBg.onDiag(reqId, 'completion XHR HTTP ' + xhr.status);
+              window.FccDeepSeekBg && window.FccDeepSeekBg.onStreamOpen(reqId);
+            } else {
+              var body = '';
+              try { body = xhr.responseText || ''; } catch (e) {}
+              fail('DeepSeek Web (XHR HTTP ' + xhr.status + '): ' + body.slice(0, 200), xhr.status === 401);
+              return;
+            }
+          }
+          if (xhr.readyState === 3 || xhr.readyState === 4) {
+            readAvailable(xhr.readyState === 4);
+          }
+          if (xhr.readyState === 4 && !failed && !finished) {
+            finished = true;
+            window.FccDeepSeekBg && window.FccDeepSeekBg.onStreamDone(reqId);
+            if (window.__fccActiveReqId === reqId) window.__fccActiveReqId = null;
+          }
+        });
+        xhr.addEventListener('error', function() {
+          fail('Falha de rede na requisição SSE via XHR.', false);
+        });
+        xhr.addEventListener('abort', function() {
+          fail('Requisição SSE via XHR foi cancelada.', false);
+        });
+        xhr.addEventListener('timeout', function() {
+          fail('Tempo esgotado na requisição SSE via XHR.', false);
+        });
+      } else if (isCompletion) {
+        window.FccDeepSeekBg && window.FccDeepSeekBg.onDiag('none', 'completion XHR sem reqId ativo');
+"""

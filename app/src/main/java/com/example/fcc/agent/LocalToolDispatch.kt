@@ -1,0 +1,31 @@
+package com.example.fcc.agent
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonObject
+
+internal suspend fun LocalToolExecutor.executeTool(toolName: String, args: JsonObject): ToolExecutionResult = withContext(Dispatchers.IO) {
+        val result = when (toolName) {
+            "get_environment_capabilities" -> executeCapabilities()
+            "run_terminal_command" -> executeTerminal(args)
+            "list_directory" -> executeListDirectory(args)
+            "read_file" -> executeReadFile(args)
+            "write_file" -> executeWriteFile(args)
+            "search_files" -> executeSearchFiles(args)
+            "inspect_device_info" -> executeInspectDevice()
+            "fetch_url" -> executeFetchUrl(args)
+            "publish_preview" -> executePublishPreview(args)
+            "request_secret" -> executeRequestSecret(args)
+            else -> ToolExecutionResult(
+                ok = false,
+                output = "Ferramenta desconhecida ou não implementada: $toolName",
+                stepTitle = "Ferramenta indisponível",
+                stepDetail = toolName,
+            )
+        }
+        result.copy(
+            output = secretRedactor.redact(result.output),
+            stepTitle = secretRedactor.redact(result.stepTitle),
+            stepDetail = secretRedactor.redact(result.stepDetail),
+        )
+}
