@@ -61,7 +61,8 @@ class SecretBroker(private val store: SecretStore) {
             val value = field.prefix + raw
             entries += StoredSecret(
                 name = field.name,
-                value = value,
+                value = raw,
+                prefix = field.prefix,
                 secret = field.secret,
                 hosts = current.spec.hosts,
                 allowShell = false,
