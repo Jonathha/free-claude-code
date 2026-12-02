@@ -24,7 +24,7 @@ object LocalToolRegistry {
             put("name", "run_terminal_command")
             put(
                 "description",
-                "Executa um comando shell não-interativo no terminal Android oculto do aplicativo e retorna stdout, stderr, exit_code e cwd. O diretório de trabalho persiste entre chamadas. Use apenas comandos reais e não-interativos (como top/vim, que ficam aguardando teclado)."
+                "Executa um comando shell não-interativo no terminal Android oculto do aplicativo e retorna stdout, stderr, exit_code e cwd. O diretório de trabalho persiste entre chamadas. Fica bloqueado enquanto houver qualquer credencial salva no cofre, pois o terminal atual compartilha o UID do app. Use apenas comandos reais e não-interativos."
             )
             put("input_schema", buildJsonObject {
                 put("type", "object")
