@@ -1,6 +1,11 @@
 package com.example.fcc.agent
 
 import com.example.fcc.config.AssetExtractor
+import com.example.fcc.secrets.SecretBroker
+import com.example.fcc.secrets.SecretInjector
+import com.example.fcc.secrets.SecretRedactor
+import com.example.fcc.secrets.SecretRequestOutcome
+import com.example.fcc.secrets.SecretSpecParser
 import com.example.fcc.proxy.WireTranslators.jsonPrimitiveOrNull
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -23,11 +28,16 @@ import java.util.concurrent.TimeUnit
 class LocalToolExecutor(
     private val assetExtractor: AssetExtractor,
     private val terminalBridge: AgentTerminalBridge,
+    private val secretBroker: SecretBroker,
+    private val secretInjector: SecretInjector,
+    private val secretRedactor: SecretRedactor,
 ) {
     private val http = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)
         .callTimeout(120, TimeUnit.SECONDS)
+        .followRedirects(false)
+        .followSslRedirects(false)
         .build()
 
     fun describePendingStep(toolName: String, args: JsonObject): Triple<String, String, AgentStepIconKind> {
@@ -76,12 +86,17 @@ class LocalToolExecutor(
                 val title = args["title"]?.jsonPrimitiveOrNull()?.contentOrNull.orEmpty().ifBlank { "prévia" }
                 Triple("Publicando $title", "Gerando prévia interativa", AgentStepIconKind.PREVIEW)
             }
+            "request_secret" -> Triple(
+                "Aguardando credenciais do usuário",
+                "Formulário seguro de credenciais",
+                AgentStepIconKind.SHIELD,
+            )
             else -> Triple("Executando $toolName", "", AgentStepIconKind.THINKING)
         }
     }
 
     suspend fun execute(toolName: String, args: JsonObject): ToolExecutionResult = withContext(Dispatchers.IO) {
-        when (toolName) {
+        val result = when (toolName) {
             "get_environment_capabilities" -> executeCapabilities()
             "run_terminal_command" -> executeTerminal(args)
             "list_directory" -> executeListDirectory(args)
@@ -91,11 +106,54 @@ class LocalToolExecutor(
             "inspect_device_info" -> executeInspectDevice()
             "fetch_url" -> executeFetchUrl(args)
             "publish_preview" -> executePublishPreview(args)
+            "request_secret" -> executeRequestSecret(args)
             else -> ToolExecutionResult(
                 ok = false,
                 output = "Ferramenta desconhecida ou não implementada: $toolName",
                 stepTitle = "Ferramenta indisponível",
                 stepDetail = toolName,
+            )
+        }
+        result.copy(
+            output = secretRedactor.redact(result.output),
+            stepTitle = secretRedactor.redact(result.stepTitle),
+            stepDetail = secretRedactor.redact(result.stepDetail),
+        )
+    }
+
+    private suspend fun executeRequestSecret(args: JsonObject): ToolExecutionResult {
+        val parsed = SecretSpecParser.parse(args)
+        val spec = parsed.spec ?: return ToolExecutionResult(
+            ok = false,
+            output = parsed.error ?: "Pedido de credencial inválido.",
+            stepTitle = "Pedido de credencial inválido",
+        )
+
+        val fieldsToRequest = spec.fields.filter { spec.replace || !secretBroker.contains(it.name) }
+        if (fieldsToRequest.isEmpty()) {
+            val names = spec.fields.joinToString(", ") { it.name }
+            return ToolExecutionResult(
+                ok = true,
+                output = "Credenciais já cadastradas: $names. Nenhum valor foi disponibilizado ao modelo.",
+                stepTitle = "Credenciais disponíveis",
+                stepDetail = names,
+            )
+        }
+
+        return when (val outcome = secretBroker.request(spec.copy(fields = fieldsToRequest))) {
+            is SecretRequestOutcome.Saved -> {
+                val names = outcome.names.joinToString(", ")
+                ToolExecutionResult(
+                    ok = true,
+                    output = "Credenciais salvas com segurança: $names. Os valores permanecem no cofre e não foram retornados.",
+                    stepTitle = "Credenciais salvas",
+                    stepDetail = names,
+                )
+            }
+            SecretRequestOutcome.Cancelled -> ToolExecutionResult(
+                ok = false,
+                output = "O usuário cancelou a solicitação de credenciais.",
+                stepTitle = "Solicitação cancelada",
             )
         }
     }
@@ -364,19 +422,36 @@ class LocalToolExecutor(
             return ToolExecutionResult(false, "Erro de validação: argumento 'url' é obrigatório.", stepTitle = "URL ausente")
         }
         val method = (args["method"]?.jsonPrimitiveOrNull()?.contentOrNull ?: "GET").trim().uppercase()
+        if (method !in setOf("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE")) {
+            return ToolExecutionResult(false, "Método HTTP não permitido.", stepTitle = "Método inválido")
+        }
         val bodyText = args["body"]?.jsonPrimitiveOrNull()?.contentOrNull
-        val headers = args["headers"] as? JsonObject
+        val rawHeaders = (args["headers"] as? JsonObject)?.mapNotNull { (name, value) ->
+            value.jsonPrimitiveOrNull()?.contentOrNull?.let { name to it }
+        }?.toMap().orEmpty()
+        val hasSecretPlaceholders = SECRET_PLACEHOLDER_PATTERN.containsMatchIn(
+            rawHeaders.values.joinToString("\n") + "\n" + bodyText.orEmpty()
+        )
+        val resolved = if (hasSecretPlaceholders) {
+            val result = secretInjector.resolveHttp(url, rawHeaders, bodyText)
+            result.request ?: return ToolExecutionResult(
+                ok = false,
+                output = result.error ?: "A credencial não foi autorizada para esta requisição.",
+                stepTitle = "Credencial não autorizada",
+                stepDetail = url.take(60),
+            )
+        } else {
+            com.example.fcc.secrets.SecretHttpRequest(url, rawHeaders, bodyText)
+        }
+
         return runCatching {
-            val builder = Request.Builder().url(url)
-            headers?.forEach { (name, value) ->
-                value.jsonPrimitiveOrNull()?.contentOrNull?.let { builder.header(name, it) }
-            }
-            val contentType = headers?.entries
-                ?.firstOrNull { it.key.equals("content-type", ignoreCase = true) }
-                ?.value?.jsonPrimitiveOrNull()?.contentOrNull
-                ?: "text/plain; charset=utf-8"
+            val builder = Request.Builder().url(resolved.url)
+            resolved.headers.forEach { (name, value) -> builder.header(name, value) }
+            val contentType = resolved.headers.entries
+                .firstOrNull { it.key.equals("content-type", ignoreCase = true) }
+                ?.value ?: "text/plain; charset=utf-8"
             val body = when {
-                bodyText != null -> bodyText.toRequestBody(contentType.toMediaTypeOrNull())
+                resolved.body != null -> resolved.body.toRequestBody(contentType.toMediaTypeOrNull())
                 method == "POST" || method == "PUT" || method == "PATCH" -> "".toRequestBody(null)
                 else -> null
             }
@@ -387,7 +462,7 @@ class LocalToolExecutor(
                     put("status", resp.code)
                     put("final_url", resp.request.url.toString())
                     put("content_type", resp.header("Content-Type").orEmpty())
-                    put("body", text)
+                    put("body", secretRedactor.redact(text))
                 }
                 ToolExecutionResult(
                     ok = resp.isSuccessful,
@@ -399,11 +474,15 @@ class LocalToolExecutor(
         }.getOrElse { err ->
             ToolExecutionResult(
                 ok = false,
-                output = "Falha na requisição: ${err.message ?: err.javaClass.simpleName}",
+                output = secretRedactor.redact("Falha na requisição: ${err.message ?: err.javaClass.simpleName}"),
                 stepTitle = "Erro de rede",
                 stepDetail = url.take(60),
             )
         }
+    }
+
+    private companion object {
+        val SECRET_PLACEHOLDER_PATTERN = Regex("\\{\\{secret:[A-Z][A-Z0-9_]{0,63}}}")
     }
 
     private fun executePublishPreview(args: JsonObject): ToolExecutionResult {
