@@ -44,6 +44,8 @@ data class AgentStepRecord(
     val status: AgentStepStatus = AgentStepStatus.RUNNING,
     val iconKind: AgentStepIconKind = AgentStepIconKind.THINKING,
     val timestampMs: Long = System.currentTimeMillis(),
+    /** Posição (em caracteres) do texto da resposta no momento em que este passo começou; define onde ele aparece entre os trechos de texto. */
+    val textOffset: Int = 0,
 )
 
 @Serializable

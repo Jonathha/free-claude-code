@@ -17,6 +17,8 @@ internal suspend fun AgentOrchestratorEngine.executeSingleToolCall(
         toolName = toolCall.name,
         status = AgentStepStatus.RUNNING,
         iconKind = iconKind,
+        textOffset = state.steps.firstOrNull { it.id == toolCall.stepId }?.textOffset
+            ?: state.visibleText.length,
     )
     runningStep.upsertInto(state.steps)
     state.emit(AgentPhase.EXECUTING_TOOLS, pendingTitle)

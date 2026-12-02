@@ -39,6 +39,7 @@ internal fun StreamAccumulator.handleBlockStart(evt: JsonObject) {
                 toolName = toolName,
                 status = AgentStepStatus.RUNNING,
                 iconKind = iconKind,
+                textOffset = visibleText.length,
             )
             emitProgress(AgentPhase.PLANNING_STEP, title)
         }

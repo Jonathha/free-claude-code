@@ -19,7 +19,6 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import com.example.fcc.agent.PreviewArtifactRecord
 import com.example.fcc.ui.ChatUiMessage
-import com.example.fcc.ui.components.ChatMarkdownContent
 import kotlinx.coroutines.delay
 import java.util.Locale
 
@@ -88,14 +87,7 @@ internal fun AssistantChatBubble(
                 message.agentSteps.isEmpty() &&
                 message.previewArtifacts.isEmpty()
             AssistantWaitingIndicator(waitingFirstToken = waitingFirstToken)
-            if (message.text.isNotEmpty()) {
-                ChatMarkdownContent(text = message.text)
-            }
-            AssistantActivitySection(
-                message = message,
-                waitingFirstToken = waitingFirstToken,
-                onOpenSummary = onOpenSummary,
-            )
+            AssistantTimelineSection(message = message, onOpenSummary = onOpenSummary)
             AssistantPreviewSection(message = message, onOpenPreview = onOpenPreview)
             if (!message.isStreaming && message.text.isNotBlank()) {
                 AssistantResponseActions(
