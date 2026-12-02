@@ -11,6 +11,7 @@ import com.example.fcc.shizuku.ShizukuStatus
 import com.example.fcc.terminal.TerminalSession
 import com.example.fcc.auth.WebAuthState
 import com.example.fcc.secrets.PendingSecretRequest
+import com.example.fcc.secrets.SecretMeta
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -29,11 +30,31 @@ open class FccViewModelBase(application: Application) : AndroidViewModel(applica
     val webAuthState: StateFlow<WebAuthState> = runtime.webAuthManager.authState
     val pendingSecretRequest: StateFlow<PendingSecretRequest?> = runtime.secretBroker.pending
 
-    fun submitSecretRequest(requestId: String, values: Map<String, String>): Boolean =
-        runtime.secretBroker.submit(requestId, values)
+    private val _savedSecretMetas = MutableStateFlow<List<SecretMeta>>(emptyList())
+    val savedSecretMetas: StateFlow<List<SecretMeta>> = _savedSecretMetas.asStateFlow()
+
+    init {
+        refreshSavedSecrets()
+    }
+
+    fun refreshSavedSecrets() {
+        _savedSecretMetas.value = runCatching { runtime.secretStore.metas() }.getOrDefault(emptyList())
+    }
+
+    fun submitSecretRequest(requestId: String, values: Map<String, String>): Boolean {
+        val saved = runtime.secretBroker.submit(requestId, values)
+        if (saved) refreshSavedSecrets()
+        return saved
+    }
 
     fun cancelSecretRequest(requestId: String): Boolean =
         runtime.secretBroker.cancel(requestId)
+
+    fun deleteSavedSecret(name: String): Boolean {
+        val removed = runCatching { runtime.secretStore.remove(name) }.getOrDefault(false)
+        if (removed) refreshSavedSecrets()
+        return removed
+    }
 
     internal val _statusBanner = MutableStateFlow<String?>(null)
     val statusBanner: StateFlow<String?> = _statusBanner.asStateFlow()
