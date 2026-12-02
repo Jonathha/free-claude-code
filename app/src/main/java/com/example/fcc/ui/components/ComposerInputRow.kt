@@ -1,8 +1,13 @@
 package com.example.fcc.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,7 +22,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -37,13 +41,13 @@ internal fun ComposerInputRow(
     onOpenModelPicker: () -> Unit = {},
 ) {
     var focused by remember { mutableStateOf(false) }
-    // Ao tocar no campo, a área de texto se abre suavemente; fora dele, fica compacta.
+    // O campo cresce ao receber foco; o seletor só aparece nesse estado.
     val textMinHeight by animateDpAsState(
         targetValue = if (focused || draft.isNotEmpty() || isVoiceListening) 64.dp else 48.dp,
         animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
         label = "composer_text_min_height",
     )
-    Column(modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.hasFocus }) {
+    Column(modifier = Modifier.fillMaxWidth()) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
             ComposerTextField(
                 draft = draft,
@@ -53,6 +57,7 @@ internal fun ComposerInputRow(
                 isStreaming = isStreaming,
                 onSend = onSend,
                 minHeight = textMinHeight,
+                onFocusChanged = { focused = it },
             )
         }
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -65,7 +70,17 @@ internal fun ComposerInputRow(
                 modifier = Modifier.weight(1f).padding(start = 4.dp, end = 4.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
-                if (modelLabel.isNotBlank()) {
+                AnimatedVisibility(
+                    visible = focused && modelLabel.isNotBlank(),
+                    enter = fadeIn(tween(160)) + expandHorizontally(
+                        animationSpec = tween(200, easing = FastOutSlowInEasing),
+                        expandFrom = Alignment.Start,
+                    ),
+                    exit = fadeOut(tween(100)) + shrinkHorizontally(
+                        animationSpec = tween(160, easing = FastOutSlowInEasing),
+                        shrinkTowards = Alignment.Start,
+                    ),
+                ) {
                     ComposerModelChip(
                         label = modelLabel,
                         enabled = !isStreaming,
