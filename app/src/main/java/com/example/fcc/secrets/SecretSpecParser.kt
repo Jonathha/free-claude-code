@@ -83,7 +83,7 @@ object SecretSpecParser {
     )
 
     private fun isValidHostRule(rule: String): Boolean {
-        val host = rule.removePrefix("*.")
+        val host = rule
         if (host.isBlank() || host.length > 253 || host.endsWith(".")) return false
         return host.split('.').all { label ->
             label.length in 1..63 && hostLabelPattern.matches(label)
