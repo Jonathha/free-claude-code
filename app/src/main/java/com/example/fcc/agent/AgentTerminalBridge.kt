@@ -45,10 +45,9 @@ class AgentTerminalBridge(
         .trimEnd(File.separatorChar)
         .lowercase()
     private val secretVaultFile = File(context.noBackupFilesDir, "fcc_secret_vault.bin")
+    private val secretVaultTemporaryFile = File(context.noBackupFilesDir, "fcc_secret_vault.bin.tmp")
     private val secretVaultArtifactsPresent: Boolean
-        get() = context.noBackupFilesDir.listFiles().orEmpty().any {
-            it.name.startsWith("fcc_secret_vault")
-        }
+        get() = secretVaultFile.exists() || secretVaultTemporaryFile.exists()
 
     @Volatile
     private var cachedBinaries: List<String>? = null
