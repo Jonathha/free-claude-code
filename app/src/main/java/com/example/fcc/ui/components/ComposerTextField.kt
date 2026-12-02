@@ -10,7 +10,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 @Composable
-internal fun RowScope.ComposerTextField(
+internal fun ComposerTextField(
     draft: String,
     onDraftChange: (String) -> Unit,
     isVoiceListening: Boolean,
