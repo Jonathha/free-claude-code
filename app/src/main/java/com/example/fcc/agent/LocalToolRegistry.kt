@@ -24,7 +24,7 @@ object LocalToolRegistry {
             put("name", "run_terminal_command")
             put(
                 "description",
-                "Executa um comando shell não-interativo no terminal Android oculto do aplicativo e retorna stdout, stderr, exit_code e cwd. O diretório de trabalho persiste entre chamadas. Use apenas comandos reais e nunca tente comandos destrutivos ou interativos (como top/vim)."
+                "Executa um comando shell não-interativo no terminal Android oculto do aplicativo e retorna stdout, stderr, exit_code e cwd. O diretório de trabalho persiste entre chamadas. Use apenas comandos reais e não-interativos (como top/vim, que ficam aguardando teclado)."
             )
             put("input_schema", buildJsonObject {
                 put("type", "object")
@@ -43,7 +43,7 @@ object LocalToolRegistry {
                     })
                     put("timeout_ms", buildJsonObject {
                         put("type", "integer")
-                        put("description", "Tempo máximo em milissegundos (1000 a 45000). Padrão: 15000.")
+                        put("description", "Tempo máximo em milissegundos (1000 a 600000). Padrão: 15000.")
                     })
                 })
                 put("required", buildJsonArray { add(kotlinx.serialization.json.JsonPrimitive("command")) })
@@ -101,14 +101,14 @@ object LocalToolRegistry {
             put("name", "write_file")
             put(
                 "description",
-                "Cria ou sobrescreve um arquivo dentro do workspace do aplicativo e retorna confirmação com tamanho real gravado."
+                "Cria ou sobrescreve um arquivo e retorna confirmação com tamanho real gravado."
             )
             put("input_schema", buildJsonObject {
                 put("type", "object")
                 put("properties", buildJsonObject {
                     put("path", buildJsonObject {
                         put("type", "string")
-                        put("description", "Caminho relativo ao workspace ou caminho completo dentro do workspace.")
+                        put("description", "Caminho relativo ao diretório atual ou caminho absoluto.")
                     })
                     put("content", buildJsonObject {
                         put("type", "string")
@@ -153,6 +153,36 @@ object LocalToolRegistry {
             put("input_schema", buildJsonObject {
                 put("type", "object")
                 put("properties", buildJsonObject {})
+            })
+        })
+
+        add(buildJsonObject {
+            put("name", "fetch_url")
+            put(
+                "description",
+                "Faz uma requisição HTTP/HTTPS real para qualquer URL da internet e retorna status, final_url, content_type e body (truncado). Use para abrir páginas, consultar APIs, baixar texto e pesquisar na web."
+            )
+            put("input_schema", buildJsonObject {
+                put("type", "object")
+                put("properties", buildJsonObject {
+                    put("url", buildJsonObject {
+                        put("type", "string")
+                        put("description", "URL completa, incluindo https://.")
+                    })
+                    put("method", buildJsonObject {
+                        put("type", "string")
+                        put("description", "Método HTTP (GET, POST, PUT, PATCH, DELETE, HEAD). Padrão: GET.")
+                    })
+                    put("headers", buildJsonObject {
+                        put("type", "object")
+                        put("description", "Cabeçalhos HTTP opcionais (nome -> valor).")
+                    })
+                    put("body", buildJsonObject {
+                        put("type", "string")
+                        put("description", "Corpo da requisição (opcional).")
+                    })
+                })
+                put("required", buildJsonArray { add(kotlinx.serialization.json.JsonPrimitive("url")) })
             })
         })
 

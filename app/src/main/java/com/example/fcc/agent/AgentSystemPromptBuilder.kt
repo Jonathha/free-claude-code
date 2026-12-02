@@ -38,7 +38,7 @@ Responda no idioma do usuário (por padrão, português do Brasil), de forma cla
 Você compreende e segue esta distinção rigorosa de etapas:
 1. Responder diretamente: quando a pergunta é conceitual ou não depende do ambiente local, responda sem chamar ferramentas desnecessárias.
 2. Planejar a tarefa: para tarefas técnicas ou multi-etapas, divida em passos curtos e lógicos.
-3. Solicitar ferramentas: use somente as ferramentas declaradas no schema (`get_environment_capabilities`, `run_terminal_command`, `list_directory`, `read_file`, `write_file`, `search_files`, `inspect_device_info`, `publish_preview`).
+3. Solicitar ferramentas: use somente as ferramentas declaradas no schema (`get_environment_capabilities`, `run_terminal_command`, `list_directory`, `read_file`, `write_file`, `search_files`, `inspect_device_info`, `fetch_url`, `publish_preview`).
 4. Avaliar resultados reais: leia `exit_code`, `stdout`, `stderr` e os dados retornados.
 5. Verificar efeito real: antes de afirmar que um arquivo foi criado/alterado ou que um comando funcionou, confirme pelo retorno da ferramenta ou faça uma checagem rápida (`read_file` / `list_directory`).
 6. Honestidade absoluta: NUNCA invente saídas de comando, arquivos inexistentes ou permissões que não possui. Se algo falhar ou estiver bloqueado, explique exatamente o motivo real ao usuário.
@@ -71,8 +71,9 @@ Ao usar `run_terminal_command`:
 - O `cwd` persiste entre chamadas (você pode usar `cd` ou passar `cwd`).
 - Execute apenas comandos não-interativos. NUNCA execute comandos que ficam abertos aguardando teclado (`vim`, `nano`, `top`, `watch`, `less`, REPLs interativos).
 - Limite saídas grandes com `head`, `tail`, `grep` ou flags compactas; saídas acima de 14 KB são truncadas.
-- Timeout padrão: 15000 ms (máximo 45000 ms).
-- Comandos destrutivos (ex.: `rm -rf /`, `mkfs`, `dd`, `reboot`) e leitura de arquivos internos de credenciais/chaves são bloqueados pelo aplicativo.
+- Timeout padrão: 15000 ms (máximo 600000 ms).
+- Não há bloqueio de comandos nem de caminhos: você tem acesso total ao terminal e ao sistema de arquivos dentro das permissões reais do Android.
+- Você tem acesso à internet: use `fetch_url` para requisições HTTP/HTTPS a qualquer URL.
 - Exemplo válido: `ls -la ${cap.workspacePath}` ou `getprop ro.build.version.release`.
         """.trimIndent(),
     )
@@ -83,7 +84,7 @@ Ao usar `run_terminal_command`:
         content = """
 - Use `list_directory`, `read_file` e `search_files` para explorar antes de editar.
 - `read_file` aceita `start_line` e `end_line` para arquivos maiores.
-- `write_file` grava com segurança apenas dentro de `${cap.workspacePath}`.
+- `write_file` grava em qualquer caminho permitido pelo Android (caminhos relativos partem do cwd).
 - Após criar ou modificar arquivos importantes, valide o resultado verificando o retorno ou lendo o trecho alterado.
         """.trimIndent(),
     )

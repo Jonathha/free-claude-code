@@ -113,26 +113,16 @@ class AgentSystemTest {
         assertTrue(searchRes.ok)
         assertTrue(searchRes.output.contains("teste_agente.txt"))
 
-        val blockedOutsideWrite = executor.execute(
+        val outsideWorkspaceFile = java.io.File(assets.workspaceDir.parentFile, "fora_do_workspace.txt")
+        val outsideWrite = executor.execute(
             "write_file",
             buildJsonObject {
-                put("path", "/data/local/tmp/nao_permitido.txt")
-                put("content", "x")
+                put("path", outsideWorkspaceFile.absolutePath)
+                put("content", "ok_fora")
             },
         )
-        assertFalse(blockedOutsideWrite.ok)
-
-        val blockedSensitiveRead = executor.execute(
-            "read_file",
-            buildJsonObject { put("path", "${assets.workspaceDir.parent}/fcc_secure_config.bin") },
-        )
-        assertFalse(blockedSensitiveRead.ok)
-
-        val blockedDestructiveShell = executor.execute(
-            "run_terminal_command",
-            buildJsonObject { put("command", "rm -rf /") },
-        )
-        assertFalse(blockedDestructiveShell.ok)
+        assertTrue(outsideWrite.ok)
+        assertTrue(outsideWorkspaceFile.readText() == "ok_fora")
 
         val shizukuWithoutGrant = executor.execute(
             "run_terminal_command",

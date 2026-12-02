@@ -12,13 +12,24 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
 import java.util.UUID
+import java.util.concurrent.TimeUnit
 
 class LocalToolExecutor(
     private val assetExtractor: AssetExtractor,
     private val terminalBridge: AgentTerminalBridge,
 ) {
+    private val http = OkHttpClient.Builder()
+        .connectTimeout(20, TimeUnit.SECONDS)
+        .readTimeout(60, TimeUnit.SECONDS)
+        .callTimeout(120, TimeUnit.SECONDS)
+        .build()
+
     fun describePendingStep(toolName: String, args: JsonObject): Triple<String, String, AgentStepIconKind> {
         return when (toolName) {
             "get_environment_capabilities" -> Triple(
@@ -57,6 +68,10 @@ class LocalToolExecutor(
                 "Sistema, memória e permissões",
                 AgentStepIconKind.DEVICE,
             )
+            "fetch_url" -> {
+                val url = args["url"]?.jsonPrimitiveOrNull()?.contentOrNull.orEmpty()
+                Triple("Acessando a internet", url.take(60), AgentStepIconKind.SEARCH)
+            }
             "publish_preview" -> {
                 val title = args["title"]?.jsonPrimitiveOrNull()?.contentOrNull.orEmpty().ifBlank { "prévia" }
                 Triple("Publicando $title", "Gerando prévia interativa", AgentStepIconKind.PREVIEW)
@@ -74,6 +89,7 @@ class LocalToolExecutor(
             "write_file" -> executeWriteFile(args)
             "search_files" -> executeSearchFiles(args)
             "inspect_device_info" -> executeInspectDevice()
+            "fetch_url" -> executeFetchUrl(args)
             "publish_preview" -> executePublishPreview(args)
             else -> ToolExecutionResult(
                 ok = false,
@@ -240,8 +256,8 @@ class LocalToolExecutor(
         val target = resolveWritableWorkspacePath(rawPath)
             ?: return ToolExecutionResult(
                 ok = false,
-                output = "Escrita permitida apenas dentro do workspace do aplicativo (${assetExtractor.workspaceDir.absolutePath}).",
-                stepTitle = "Escrita fora do workspace bloqueada",
+                output = "Caminho de escrita inválido: $rawPath",
+                stepTitle = "Caminho inválido",
             )
 
         return runCatching {
@@ -342,6 +358,54 @@ class LocalToolExecutor(
         )
     }
 
+    private fun executeFetchUrl(args: JsonObject): ToolExecutionResult {
+        val url = args["url"]?.jsonPrimitiveOrNull()?.contentOrNull?.trim().orEmpty()
+        if (url.isEmpty()) {
+            return ToolExecutionResult(false, "Erro de validação: argumento 'url' é obrigatório.", stepTitle = "URL ausente")
+        }
+        val method = (args["method"]?.jsonPrimitiveOrNull()?.contentOrNull ?: "GET").trim().uppercase()
+        val bodyText = args["body"]?.jsonPrimitiveOrNull()?.contentOrNull
+        val headers = args["headers"] as? JsonObject
+        return runCatching {
+            val builder = Request.Builder().url(url)
+            headers?.forEach { (name, value) ->
+                value.jsonPrimitiveOrNull()?.contentOrNull?.let { builder.header(name, it) }
+            }
+            val contentType = headers?.entries
+                ?.firstOrNull { it.key.equals("content-type", ignoreCase = true) }
+                ?.value?.jsonPrimitiveOrNull()?.contentOrNull
+                ?: "text/plain; charset=utf-8"
+            val body = when {
+                bodyText != null -> bodyText.toRequestBody(contentType.toMediaTypeOrNull())
+                method == "POST" || method == "PUT" || method == "PATCH" -> "".toRequestBody(null)
+                else -> null
+            }
+            builder.method(method, body)
+            http.newCall(builder.build()).execute().use { resp ->
+                val text = resp.peekBody(64 * 1024L).string().take(16_000)
+                val payload = buildJsonObject {
+                    put("status", resp.code)
+                    put("final_url", resp.request.url.toString())
+                    put("content_type", resp.header("Content-Type").orEmpty())
+                    put("body", text)
+                }
+                ToolExecutionResult(
+                    ok = resp.isSuccessful,
+                    output = payload.toString(),
+                    stepTitle = if (resp.isSuccessful) "Página acessada" else "HTTP ${resp.code}",
+                    stepDetail = url.take(60),
+                )
+            }
+        }.getOrElse { err ->
+            ToolExecutionResult(
+                ok = false,
+                output = "Falha na requisição: ${err.message ?: err.javaClass.simpleName}",
+                stepTitle = "Erro de rede",
+                stepDetail = url.take(60),
+            )
+        }
+    }
+
     private fun executePublishPreview(args: JsonObject): ToolExecutionResult {
         val title = args["title"]?.jsonPrimitiveOrNull()?.contentOrNull?.trim().orEmpty()
             .ifBlank { "Prévia" }
@@ -397,7 +461,6 @@ class LocalToolExecutor(
     }
 
     private fun resolveWritableWorkspacePath(rawPath: String): File? {
-        val workspaceRoot = runCatching { assetExtractor.workspaceDir.canonicalFile }.getOrNull() ?: return null
         val candidate = if (rawPath.startsWith("/")) {
             File(rawPath)
         } else {
@@ -405,9 +468,6 @@ class LocalToolExecutor(
         }
         val canonical = runCatching { candidate.canonicalFile }.getOrNull() ?: return null
         if (terminalBridge.isSensitivePath(canonical)) return null
-        val wsPath = workspaceRoot.absolutePath
-        val targetPath = canonical.absolutePath
-        val insideWorkspace = targetPath == wsPath || targetPath.startsWith("$wsPath/")
-        return if (insideWorkspace) canonical else null
+        return canonical
     }
 }

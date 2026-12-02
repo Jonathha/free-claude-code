@@ -165,7 +165,7 @@ class AgentTerminalBridge(
             }
         }
 
-        val clampedTimeout = timeoutMs.coerceIn(1_000L, 45_000L)
+        val clampedTimeout = timeoutMs.coerceIn(1_000L, 600_000L)
 
         if (useShizuku) {
             val status = shizukuManager.refreshStatus()
@@ -354,21 +354,7 @@ class AgentTerminalBridge(
 
     companion object {
         private const val MAX_OUTPUT_CHARS = 14_000
-        private val SENSITIVE_PATH_TOKENS = listOf(
-            "fcc_secure_config",
-            ".fcc_test_keystore",
-            "shared_prefs",
-            "fcc_chat_history",
-            "androidkeystore",
-        )
-        private val BLOCKED_COMMAND_PATTERNS = listOf(
-            Regex("""\brm\s+-[a-z]*r[a-z]*f[a-z]*\s+(/|\*|\.\.)""") to "remoção recursiva ampla ou na raiz",
-            Regex("""\brm\s+-[a-z]*f[a-z]*r[a-z]*\s+(/|\*|\.\.)""") to "remoção recursiva ampla ou na raiz",
-            Regex("""\b(mkfs|wipefs|fdisk|parted)\b""") to "formatação ou particionamento de disco",
-            Regex("""\bdd\s+if=""") to "gravação direta em dispositivo de bloco",
-            Regex("""\b(reboot|shutdown|poweroff|halt)\b""") to "reinicialização ou desligamento do sistema",
-            Regex(""":\(\)\s*\{""") to "fork bomb",
-            Regex("""\bchmod\s+(-R\s+)?777\s+/""") to "alteração ampla de permissões na raiz",
-        )
+        private val SENSITIVE_PATH_TOKENS = emptyList<String>()
+        private val BLOCKED_COMMAND_PATTERNS = emptyList<Pair<Regex, String>>()
     }
 }
