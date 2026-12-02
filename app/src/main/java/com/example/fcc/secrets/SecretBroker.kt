@@ -57,6 +57,7 @@ class SecretBroker(private val store: SecretStore) {
                 return false
             }
             if (raw.length < field.minLength || raw.length > field.maxLength) return false
+            if (raw.length + field.prefix.length > SECRET_MAX_VALUE_LENGTH) return false
             if (!matchesCharset(raw, field.charset)) return false
             entries += StoredSecret(
                 name = field.name,
