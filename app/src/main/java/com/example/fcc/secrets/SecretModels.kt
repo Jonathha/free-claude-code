@@ -62,7 +62,10 @@ data class StoredSecret(
     val allowShell: Boolean,
     val label: String,
     val updatedAtMs: Long,
-)
+) {
+    override fun toString(): String =
+        "StoredSecret(name=$name, value=[REDACTED], prefix=[REDACTED], secret=$secret, hosts=$hosts, allowShell=$allowShell, label=$label, updatedAtMs=$updatedAtMs)"
+}
 
 /** Visão sem valor, segura para mostrar à IA e à interface. */
 data class SecretMeta(
