@@ -27,6 +27,9 @@ class SecretInjector(private val store: SecretStore) {
         }
         val host = uri.host?.lowercase() ?: error("Host da requisição inválido.")
         require(uri.userInfo == null) { "URL com usuário/senha não é permitida." }
+        require(uri.port == -1 || uri.port == 443) {
+            "Credenciais só podem ser enviadas pela porta HTTPS padrão."
+        }
 
         fun inject(input: String): String = placeholder.replace(input) { match ->
             val name = match.groupValues[1]
