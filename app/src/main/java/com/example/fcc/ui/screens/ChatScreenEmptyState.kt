@@ -42,8 +42,6 @@ internal fun ColumnScope.ChatScreenEmptyState(
                     onOpenConnect = onOpenConnect,
                     onOpenAdvancedProviders = onOpenAdvancedProviders,
                 )
-            } else {
-                ChatEmptyStarterPrompts(onStarterPromptClick = onStarterPromptClick)
             }
         }
     }
