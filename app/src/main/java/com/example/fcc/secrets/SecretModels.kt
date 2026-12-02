@@ -46,7 +46,7 @@ data class SecretRequestSpec(
     val fields: List<SecretFieldSpec>,
     /** Hosts (https) onde a credencial pode ser usada via `fetch_url`. Ex.: `api.github.com`, `*.example.com`. */
     val hosts: List<String>,
-    /** Se true, a credencial também é exportada como variável de ambiente em `run_terminal_command`. */
+    /** Reservado; permanece false porque o terminal atual não oferece isolamento para segredos. */
     val allowShell: Boolean,
     val submitLabel: String,
     /** Se true, mostra a tela mesmo que a credencial já exista (para trocar o valor). */
