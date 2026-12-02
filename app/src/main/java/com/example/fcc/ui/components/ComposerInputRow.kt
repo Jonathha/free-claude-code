@@ -70,23 +70,12 @@ internal fun ComposerInputRow(
                 modifier = Modifier.weight(1f).padding(start = 4.dp, end = 4.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
-                AnimatedVisibility(
+                ComposerModelPickerVisibility(
                     visible = focused && modelLabel.isNotBlank(),
-                    enter = fadeIn(tween(160)) + expandHorizontally(
-                        animationSpec = tween(200, easing = FastOutSlowInEasing),
-                        expandFrom = Alignment.Start,
-                    ),
-                    exit = fadeOut(tween(100)) + shrinkHorizontally(
-                        animationSpec = tween(160, easing = FastOutSlowInEasing),
-                        shrinkTowards = Alignment.Start,
-                    ),
-                ) {
-                    ComposerModelChip(
-                        label = modelLabel,
-                        enabled = !isStreaming,
-                        onClick = onOpenModelPicker,
-                    )
-                }
+                    label = modelLabel,
+                    enabled = !isStreaming,
+                    onClick = onOpenModelPicker,
+                )
             }
             ComposerMicButton(
                 isVoiceListening = isVoiceListening,
@@ -97,5 +86,32 @@ internal fun ComposerInputRow(
             Spacer(modifier = Modifier.width(6.dp))
             ComposerSendOrStopButton(isStreaming = isStreaming, canSend = canSend, onSend = onSend, onStop = onStop)
         }
+    }
+}
+
+
+@Composable
+private fun ComposerModelPickerVisibility(
+    visible: Boolean,
+    label: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(tween(160)) + expandHorizontally(
+            animationSpec = tween(200, easing = FastOutSlowInEasing),
+            expandFrom = Alignment.Start,
+        ),
+        exit = fadeOut(tween(100)) + shrinkHorizontally(
+            animationSpec = tween(160, easing = FastOutSlowInEasing),
+            shrinkTowards = Alignment.Start,
+        ),
+    ) {
+        ComposerModelChip(
+            label = label,
+            enabled = enabled,
+            onClick = onClick,
+        )
     }
 }
