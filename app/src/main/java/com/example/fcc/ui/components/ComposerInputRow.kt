@@ -43,7 +43,7 @@ internal fun ComposerInputRow(
     var focused by remember { mutableStateOf(false) }
     // O campo cresce ao receber foco; o seletor só aparece nesse estado.
     val textMinHeight by animateDpAsState(
-        targetValue = if (focused || draft.isNotEmpty() || isVoiceListening) 64.dp else 48.dp,
+        targetValue = if (focused) 64.dp else 32.dp,
         animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
         label = "composer_text_min_height",
     )
