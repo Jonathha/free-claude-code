@@ -25,6 +25,8 @@ class SecretBroker(private val store: SecretStore) {
 
     fun contains(name: String): Boolean = store.get(name) != null
 
+    fun hasSensitiveSecrets(): Boolean = store.metas().any { it.secret }
+
     suspend fun request(spec: SecretRequestSpec): SecretRequestOutcome {
         val requestId = UUID.randomUUID().toString()
         val deferred = CompletableDeferred<SecretRequestOutcome>()
