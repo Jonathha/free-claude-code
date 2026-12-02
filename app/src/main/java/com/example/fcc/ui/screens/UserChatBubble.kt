@@ -21,6 +21,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.fcc.ui.ChatUiMessage
 import com.example.fcc.ui.components.LocalImageThumbnail
+import com.example.ui.theme.FccUserBubbleDark
+import com.example.ui.theme.FccUserBubbleLight
 import com.example.ui.theme.LocalFccColors
 
 @Composable
@@ -53,7 +55,7 @@ internal fun UserChatBubble(message: ChatUiMessage) {
             if (message.text.isNotBlank()) {
                 Surface(
                     shape = RoundedCornerShape(18.dp),
-                    color = colors.panelStrong,
+                    color = if (colors.isDark) FccUserBubbleDark else FccUserBubbleLight,
                     border = BorderStroke(1.dp, colors.line),
                 ) {
                     SelectionContainer {

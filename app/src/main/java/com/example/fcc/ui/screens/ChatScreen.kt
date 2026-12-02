@@ -13,6 +13,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -67,8 +68,10 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
@@ -124,6 +127,7 @@ fun ChatScreen(
     onManualDraftEditDuringVoice: (String) -> Unit = {},
 ) {
     val colors = LocalFccColors.current
+    val focusManager = LocalFocusManager.current
     var draft by rememberSaveable { mutableStateOf("") }
     val listState = rememberLazyListState()
     var shouldAutoScroll by remember { mutableStateOf(true) }
@@ -205,6 +209,11 @@ fun ChatScreen(
             .background(colors.bg)
             .navigationBarsPadding()
             .imePadding()
+            // Toque em área vazia tira o foco do campo (cursor para de piscar, teclado fecha).
+            // Filhos que consomem o toque (campo, botões) continuam funcionando normalmente.
+            .pointerInput(Unit) {
+                detectTapGestures(onTap = { focusManager.clearFocus() })
+            }
             .testTag("chat_screen"),
     ) {
         if (messages.isEmpty()) {

@@ -18,7 +18,7 @@ fun ChatMarkdownContent(
     val blocks = remember(text) { parseChatMarkdown(text) }
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         blocks.forEach { block ->
             MarkdownBlockView(block = block, colors = colors)
