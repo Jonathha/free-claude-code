@@ -553,11 +553,14 @@ class DeepSeekWebBridge(
       window.fetch = function(input, init) {
         var url = typeof input === 'string' ? input : (input && input.url) || '';
         return origFetch.apply(this, arguments).then(function(resp) {
-          var reqId = window.__fccActiveReqId;
-          if (!reqId) return resp;
           if (url.indexOf('/api/v0/chat/completion') !== -1 ||
               url.indexOf('/api/v0/chat/continue') !== -1) {
+            var reqId = window.__fccActiveReqId || window.__fccLastReqId;
             window.__fccActiveReqId = null;
+            if (!reqId) {
+              window.FccDeepSeekBg && window.FccDeepSeekBg.onDiag('none', 'completion fetch sem reqId ativo (' + resp.status + ')');
+              return resp;
+            }
             window.FccDeepSeekBg && window.FccDeepSeekBg.onDiag(reqId, 'completion HTTP ' + resp.status);
             if (!resp.ok) {
               resp.clone().text().then(function(t) {
@@ -601,17 +604,20 @@ class DeepSeekWebBridge(
             }
           } else if (url.indexOf('/api/v0/chat/create_pow_challenge') !== -1 ||
                      url.indexOf('/api/v0/chat_session/create') !== -1) {
+            var reqId2 = window.__fccActiveReqId || window.__fccLastReqId;
             if (!resp.ok) {
               window.__fccActiveReqId = null;
-              var prefix = (resp.status === 401) ? '$AUTH_ERR_PREFIX' : '';
-              window.FccDeepSeekBg && window.FccDeepSeekBg.onStreamError(reqId, prefix + 'Erro DeepSeek Web (HTTP ' + resp.status + ')');
-            } else {
-              window.FccDeepSeekBg && window.FccDeepSeekBg.onDiag(reqId, url.split('?')[0] + ' -> ' + resp.status);
+              var prefix2 = (resp.status === 401) ? '$AUTH_ERR_PREFIX' : '';
+              if (reqId2) {
+                window.FccDeepSeekBg && window.FccDeepSeekBg.onStreamError(reqId2, prefix2 + 'Erro DeepSeek Web (HTTP ' + resp.status + ')');
+              }
+            } else if (reqId2) {
+              window.FccDeepSeekBg && window.FccDeepSeekBg.onDiag(reqId2, url.split('?')[0] + ' -> ' + resp.status);
             }
           }
           return resp;
         }).catch(function(err) {
-          var reqId = window.__fccActiveReqId;
+          var reqId = window.__fccActiveReqId || window.__fccLastReqId;
           if (reqId && (url.indexOf('/api/v0/chat/completion') !== -1 ||
                         url.indexOf('/api/v0/chat/continue') !== -1 ||
                         url.indexOf('/api/v0/chat/create_pow_challenge') !== -1 ||
@@ -795,11 +801,11 @@ class DeepSeekWebBridge(
           }
 
           window.__fccActiveReqId = reqId;
+          window.__fccLastReqId = reqId;
           window.FccDeepSeekBg && window.FccDeepSeekBg.onDiag(reqId, 'prompt preenchido em ' + location.pathname);
           setTimeout(function() {
             if (window.__fccActiveReqId === reqId) {
               window.__fccActiveReqId = null;
-              window.FccDeepSeekBg && window.FccDeepSeekBg.onStreamError(reqId, 'Tempo esgotado aguardando envio no chat.deepseek.com.');
             }
           }, 25000);
 
