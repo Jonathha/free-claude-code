@@ -18,6 +18,8 @@ internal fun ChatScreenComposer(
     onRemoveImage: () -> Unit,
     onSend: () -> Unit,
     onStop: () -> Unit,
+    modelLabel: String = "",
+    onOpenModelPicker: () -> Unit = {},
 ) {
     FluidChatComposer(
         draft = draft,
@@ -32,5 +34,7 @@ internal fun ChatScreenComposer(
         onRemoveImage = onRemoveImage,
         onSend = onSend,
         onStop = onStop,
+        modelLabel = modelLabel,
+        onOpenModelPicker = onOpenModelPicker,
     )
 }

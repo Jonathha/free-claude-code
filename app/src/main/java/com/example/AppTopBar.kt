@@ -19,9 +19,7 @@ internal fun AppTopBar(config: FccConfig, viewModel: FccViewModel, ui: AppUiStat
     val (accountLabel, accountTone) = accountLabelAndTone(config)
     CenterAlignedTopAppBar(
         navigationIcon = { AppTopBarNavigation(ui) },
-        title = {
-            AppTopBarTitle(config = config, onOpenPicker = { ui.showQuickModelPicker = true })
-        },
+        title = {},
         actions = {
             AppTopBarActions(
                 hasMessages = chatMessages.isNotEmpty(),

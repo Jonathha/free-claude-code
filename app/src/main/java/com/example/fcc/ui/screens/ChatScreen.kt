@@ -304,6 +304,8 @@ fun ChatScreen(
             onRemoveImage = onRemovePendingImage,
             onSend = submitCurrentMessage,
             onStop = onStopStreaming,
+            modelLabel = formatModelFriendly(config.model),
+            onOpenModelPicker = onOpenModelPicker,
         )
     }
 

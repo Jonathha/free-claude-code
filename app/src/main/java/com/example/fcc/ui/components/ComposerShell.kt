@@ -24,6 +24,8 @@ internal fun ComposerShell(
     onSend: () -> Unit,
     onStop: () -> Unit,
     modifier: Modifier,
+    modelLabel: String = "",
+    onOpenModelPicker: () -> Unit = {},
 ) {
     val canSend = (draft.isNotBlank() || pendingAttachment != null) && !isPreparingImage
     Box(
@@ -48,6 +50,8 @@ internal fun ComposerShell(
                 onPickImage = onPickImage,
                 onSend = onSend,
                 onStop = onStop,
+                modelLabel = modelLabel,
+                onOpenModelPicker = onOpenModelPicker,
             )
         }
     }

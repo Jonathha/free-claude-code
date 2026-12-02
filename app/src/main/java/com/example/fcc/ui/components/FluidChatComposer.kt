@@ -19,6 +19,8 @@ fun FluidChatComposer(
     onSend: () -> Unit,
     onStop: () -> Unit,
     modifier: Modifier = Modifier,
+    modelLabel: String = "",
+    onOpenModelPicker: () -> Unit = {},
 ) {
     ComposerShell(
         draft = draft,
@@ -34,5 +36,7 @@ fun FluidChatComposer(
         onSend = onSend,
         onStop = onStop,
         modifier = modifier,
+        modelLabel = modelLabel,
+        onOpenModelPicker = onOpenModelPicker,
     )
 }
