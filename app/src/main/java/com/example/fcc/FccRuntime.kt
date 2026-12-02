@@ -14,6 +14,10 @@ import com.example.fcc.proxy.FccProxyServer
 import com.example.fcc.proxy.ProviderHttpClient
 import com.example.fcc.proxy.ProxyLogBuffer
 import com.example.fcc.service.ProxyServerService
+import com.example.fcc.secrets.EncryptedFileSecretStore
+import com.example.fcc.secrets.SecretBroker
+import com.example.fcc.secrets.SecretInjector
+import com.example.fcc.secrets.SecretRedactor
 import com.example.fcc.shizuku.ShizukuManager
 import com.example.fcc.shizuku.ShizukuStatus
 import com.example.fcc.terminal.TerminalEngine
@@ -41,6 +45,10 @@ class FccRuntime private constructor(appContext: Context) {
     val providerClient = ProviderHttpClient(configStore, logBuffer)
     val webAuthManager = WebAccountAuthManager(configStore, providerClient, logBuffer)
     val shizukuManager = ShizukuManager(context, logBuffer).apply { register() }
+    val secretStore = EncryptedFileSecretStore(context)
+    val secretBroker = SecretBroker(secretStore)
+    val secretInjector = SecretInjector(secretStore)
+    val secretRedactor = SecretRedactor(secretStore)
 
     lateinit var proxyServer: FccProxyServer
         private set
@@ -101,6 +109,9 @@ class FccRuntime private constructor(appContext: Context) {
         localToolExecutor = LocalToolExecutor(
             assetExtractor = assetExtractor,
             terminalBridge = agentTerminalBridge,
+            secretBroker = secretBroker,
+            secretInjector = secretInjector,
+            secretRedactor = secretRedactor,
         )
         agentOrchestrator = AgentOrchestrator(
             terminalBridge = agentTerminalBridge,
