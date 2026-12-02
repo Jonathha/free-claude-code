@@ -213,7 +213,7 @@ object LocalToolRegistry {
             put("name", "fetch_url")
             put(
                 "description",
-                "Faz uma requisição HTTP/HTTPS e retorna status, final_url, content_type e body (truncado). Para usar credenciais, coloque {{secret:NOME}} somente em headers ou body: o app injeta o valor apenas em HTTPS para hosts autorizados e redige valores nas respostas. Redirecionamentos não são seguidos."
+                "Faz uma requisição HTTP/HTTPS e retorna status, final_url, content_type e body (truncado). Para usar credenciais, coloque {{secret:NOME}} somente em headers ou body: o app injeta o valor apenas em HTTPS para hosts autorizados e redige valores nas respostas. Quando houver placeholders, redirecionamentos não são seguidos."
             )
             put("input_schema", buildJsonObject {
                 put("type", "object")
