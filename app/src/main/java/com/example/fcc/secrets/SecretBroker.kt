@@ -72,14 +72,13 @@ class SecretBroker(private val store: SecretStore) {
         }
         if (entries.isEmpty()) return false
 
-        return runCatching {
-            store.putAll(entries)
-            synchronized(lock) {
-                if (_pending.value?.id != requestId) return@synchronized false
-                completion?.complete(SecretRequestOutcome.Saved(entries.map { it.name }))
-                true
-            }
-        }.getOrDefault(false)
+        return synchronized(lock) {
+            if (_pending.value?.id != requestId) return@synchronized false
+            runCatching {
+                store.putAll(entries)
+                completion?.complete(SecretRequestOutcome.Saved(entries.map { it.name })) == true
+            }.getOrDefault(false)
+        }
     }
 
     fun cancel(requestId: String): Boolean = synchronized(lock) {
