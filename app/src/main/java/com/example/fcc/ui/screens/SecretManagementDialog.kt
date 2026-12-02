@@ -62,6 +62,10 @@ internal fun SecretManagementDialog(
                                 style = MaterialTheme.typography.labelSmall,
                             )
                             Text(
+                                if (secret.secret) "Confidencial" else "Não confidencial",
+                                style = MaterialTheme.typography.labelSmall,
+                            )
+                            Text(
                                 if (secret.hosts.isEmpty()) "Sem hosts autorizados"
                                 else secret.hosts.joinToString(", "),
                                 maxLines = 2,
