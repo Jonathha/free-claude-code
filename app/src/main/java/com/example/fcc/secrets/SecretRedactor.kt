@@ -15,6 +15,7 @@ class SecretRedactor(private val store: SecretStore) {
                     if (value.length >= 4) {
                         add(SecretText.base64(bytes))
                         add(SecretText.base64(bytes, urlSafe = true, pad = false))
+                        add(SecretText.base64(bytes, urlSafe = true, pad = true))
                     }
                 }
             }
