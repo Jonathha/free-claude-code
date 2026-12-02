@@ -45,6 +45,10 @@ class AgentTerminalBridge(
         .trimEnd(File.separatorChar)
         .lowercase()
     private val secretVaultFile = File(context.noBackupFilesDir, "fcc_secret_vault.bin")
+    private val secretVaultArtifactsPresent: Boolean
+        get() = context.noBackupFilesDir.listFiles().orEmpty().any {
+            it.name.startsWith("fcc_secret_vault")
+        }
 
     @Volatile
     private var cachedBinaries: List<String>? = null
@@ -170,7 +174,7 @@ class AgentTerminalBridge(
         }
 
         val clampedTimeout = timeoutMs.coerceIn(1_000L, 600_000L)
-        if (secretVaultFile.exists()) {
+        if (secretVaultArtifactsPresent) {
             return@withContext ShellExecutionOutput(
                 exitCode = 126,
                 stdout = "",
