@@ -1,5 +1,7 @@
 package com.example.fcc.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -10,6 +12,7 @@ import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -27,11 +30,22 @@ internal fun ComposerMicToggle(
     onToggleVoice: () -> Unit,
 ) {
     val colors = LocalFccColors.current
+    // Parado: só o ícone, sem fundo (visual limpo). Ouvindo: círculo cheio que muda suavemente.
+    val bg by animateColorAsState(
+        targetValue = if (isVoiceListening) colors.orange else Color.Transparent,
+        animationSpec = tween(180),
+        label = "mic_bg",
+    )
+    val iconTint by animateColorAsState(
+        targetValue = if (isVoiceListening) Color.White else colors.textStrong,
+        animationSpec = tween(180),
+        label = "mic_tint",
+    )
     Box(
         modifier = Modifier
             .size(38.dp)
             .clip(CircleShape)
-            .background(if (isVoiceListening) colors.orange else colors.panelStrong)
+            .background(bg)
             .clickable(enabled = !isStreaming, onClick = onToggleVoice)
             .semantics {
                 contentDescription = if (isVoiceListening) "Parar ditado por voz" else "Ditado por voz"
@@ -42,8 +56,8 @@ internal fun ComposerMicToggle(
         Icon(
             imageVector = if (isVoiceListening) Icons.Default.Stop else Icons.Default.Mic,
             contentDescription = null,
-            tint = if (isVoiceListening) Color.White else colors.muted,
-            modifier = Modifier.size(19.dp),
+            tint = iconTint,
+            modifier = Modifier.size(22.dp),
         )
     }
 }
