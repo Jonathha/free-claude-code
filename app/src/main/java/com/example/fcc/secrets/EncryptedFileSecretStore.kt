@@ -19,7 +19,14 @@ import javax.crypto.spec.GCMParameterSpec
  */
 class EncryptedFileSecretStore(context: Context) : SecretStore {
     private val file = File(context.noBackupFilesDir, FILE_NAME)
+    private val temporaryFile = File(context.noBackupFilesDir, "$FILE_NAME.tmp")
     private val lock = Any()
+
+    init {
+        // Um processo encerrado durante a gravação pode deixar apenas o temporário criptografado.
+        // Ele nunca representa uma credencial confirmada e é descartado na próxima inicialização.
+        if (temporaryFile.exists()) temporaryFile.delete()
+    }
 
     override fun get(name: String): StoredSecret? = synchronized(lock) {
         readAll()[name]
@@ -125,7 +132,7 @@ class EncryptedFileSecretStore(context: Context) : SecretStore {
         val encrypted = cipher.doFinal(plain)
         val output = cipher.iv + encrypted
         file.parentFile?.mkdirs()
-        val temporary = File(file.parentFile, "${file.name}.tmp")
+        val temporary = temporaryFile
         try {
             temporary.outputStream().use { stream ->
                 stream.write(output)
