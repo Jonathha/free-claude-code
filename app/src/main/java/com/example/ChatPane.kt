@@ -24,6 +24,7 @@ internal fun ChatPane(
     val isPreparingImage by viewModel.isPreparingImage.collectAsStateWithLifecycle()
     val isChatStreaming by viewModel.isChatStreaming.collectAsStateWithLifecycle()
     val pendingSecretRequest by viewModel.pendingSecretRequest.collectAsStateWithLifecycle()
+    val savedSecrets by viewModel.savedSecretMetas.collectAsStateWithLifecycle()
     val voice = rememberVoiceBinding(ui.scope, ui.snackbarHostState)
     Box(
         modifier = Modifier
@@ -39,6 +40,8 @@ internal fun ChatPane(
             pendingSecretRequest = pendingSecretRequest,
             onSubmitSecretRequest = viewModel::submitSecretRequest,
             onCancelSecretRequest = viewModel::cancelSecretRequest,
+            savedSecrets = savedSecrets,
+            onDeleteSavedSecret = { name -> viewModel.deleteSavedSecret(name); Unit },
             onAttachImageUri = viewModel::attachImageFromUri,
             onRemovePendingImage = viewModel::removePendingImage,
             onSendMessage = { prompt ->
