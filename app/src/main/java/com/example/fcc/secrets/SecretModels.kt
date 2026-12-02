@@ -44,7 +44,7 @@ data class SecretRequestSpec(
     val title: String,
     val message: String,
     val fields: List<SecretFieldSpec>,
-    /** Hosts (https) onde a credencial pode ser usada via `fetch_url`. Ex.: `api.github.com`, `*.example.com`. */
+    /** Hosts HTTPS exatos onde a credencial pode ser usada via `fetch_url`. */
     val hosts: List<String>,
     /** Reservado; permanece false porque o terminal atual não oferece isolamento para segredos. */
     val allowShell: Boolean,
