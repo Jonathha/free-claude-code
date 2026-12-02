@@ -142,9 +142,14 @@ class DeepSeekWebBridge(
                 val wv = ensureWebViewOnMain()
                 wv.evaluateJavascript(DEEPSEEK_BG_HOOK_JS, null)
                 wv.evaluateJavascript(
-                    "window.__fccSendPrompt && window.__fccSendPrompt($reqIdJs, $promptJs, $thinking, $tokenJs);",
-                    null,
-                )
+                    "(function(){if(typeof window.__fccSendPrompt!=='function')return 'missing';window.__fccSendPrompt($reqIdJs, $promptJs, $thinking, $tokenJs);return 'queued';})()",
+                ) { result ->
+                    if (result != "\"queued\"") {
+                        activeStreams[reqId]?.trySend(
+                            DeepSeekStreamEvent.Error("O controlador da interface do DeepSeek não foi inicializado no WebView.")
+                        )
+                    }
+                }
             }
 
             val firstEvent = withTimeoutOrNull(30_000L) { channel.receive() }
@@ -481,15 +486,21 @@ class DeepSeekWebBridge(
                                 authReloadedOnce = true
                                 val tokJs = JsonPrimitive(token).toString()
                                 view.evaluateJavascript(
-                                    "try{localStorage.setItem('userToken',JSON.stringify({value:$tokJs,__version:'0'}));}catch(e){}",
-                                    null,
-                                )
-                                view.loadUrl(WebAccountAuthManager.DEEPSEEK_WEB_URL)
+                                    "(function(){try{localStorage.setItem('userToken',JSON.stringify({value:$tokJs,__version:'0'}));return localStorage.getItem('userToken')!==null?'stored':'missing';}catch(e){return 'error:'+String(e);}})();",
+                                ) { result ->
+                                    if (result == "\"stored\"") {
+                                        view.loadUrl(WebAccountAuthManager.DEEPSEEK_WEB_URL)
+                                    } else {
+                                        logBuffer.warn("DeepSeek-Web", "Não foi possível persistir a sessão no armazenamento do site.")
+                                        pageReadyOk = false
+                                        pageReadyDeferred?.complete(false)
+                                    }
+                                }
                                 return
                             }
-                            logBuffer.warn("DeepSeek-Web", "Redirecionado para login ($cur)")
-                            pageReadyOk = true
-                            pageReadyDeferred?.complete(true)
+                            logBuffer.warn("DeepSeek-Web", "Redirecionado para login ($cur); sessão não autenticada.")
+                            pageReadyOk = false
+                            pageReadyDeferred?.complete(false)
                         } else {
                             pageReadyOk = true
                             pageReadyDeferred?.complete(true)
@@ -552,11 +563,12 @@ class DeepSeekWebBridge(
     if (typeof origFetch === 'function') {
       window.fetch = function(input, init) {
         var url = typeof input === 'string' ? input : (input && input.url) || '';
+        var requestReqId = window.__fccActiveReqId || window.__fccLastReqId;
         return origFetch.apply(this, arguments).then(function(resp) {
           if (url.indexOf('/api/v0/chat/completion') !== -1 ||
               url.indexOf('/api/v0/chat/continue') !== -1) {
-            var reqId = window.__fccActiveReqId || window.__fccLastReqId;
-            window.__fccActiveReqId = null;
+            var reqId = requestReqId || window.__fccActiveReqId || window.__fccLastReqId;
+            if (window.__fccActiveReqId === reqId) window.__fccActiveReqId = null;
             if (!reqId) {
               window.FccDeepSeekBg && window.FccDeepSeekBg.onDiag('none', 'completion fetch sem reqId ativo (' + resp.status + ')');
               return resp;
@@ -617,7 +629,7 @@ class DeepSeekWebBridge(
           }
           return resp;
         }).catch(function(err) {
-          var reqId = window.__fccActiveReqId || window.__fccLastReqId;
+          var reqId = requestReqId || window.__fccActiveReqId || window.__fccLastReqId;
           if (reqId && (url.indexOf('/api/v0/chat/completion') !== -1 ||
                         url.indexOf('/api/v0/chat/continue') !== -1 ||
                         url.indexOf('/api/v0/chat/create_pow_challenge') !== -1 ||
@@ -629,6 +641,104 @@ class DeepSeekWebBridge(
         });
       };
     }
+  }
+
+  if (!window.__fccDsXhrHooked && window.XMLHttpRequest) {
+    window.__fccDsXhrHooked = true;
+    var xhrOpen = XMLHttpRequest.prototype.open;
+    var xhrSend = XMLHttpRequest.prototype.send;
+    XMLHttpRequest.prototype.open = function(method, url) {
+      this.__fccDsMethod = method;
+      this.__fccDsUrl = String(url || '');
+      return xhrOpen.apply(this, arguments);
+    };
+    XMLHttpRequest.prototype.send = function() {
+      var xhr = this;
+      var url = xhr.__fccDsUrl || '';
+      var isCompletion = url.indexOf('/api/v0/chat/completion') !== -1 ||
+                         url.indexOf('/api/v0/chat/continue') !== -1;
+      var reqId = isCompletion ? (window.__fccActiveReqId || window.__fccLastReqId) : null;
+      var lastIndex = 0;
+      var lineBuffer = '';
+      var opened = false;
+      var finished = false;
+      var failed = false;
+
+      function fail(message, isAuth) {
+        if (failed || finished) return;
+        failed = true;
+        window.FccDeepSeekBg && window.FccDeepSeekBg.onStreamError(
+          reqId,
+          (isAuth ? '$AUTH_ERR_PREFIX' : '') + message
+        );
+        if (window.__fccActiveReqId === reqId) window.__fccActiveReqId = null;
+      }
+
+      function readAvailable(finalChunk) {
+        if (failed || !reqId) return;
+        try {
+          if (xhr.responseType && xhr.responseType !== 'text') {
+            fail('DeepSeek retornou XHR com responseType incompatível com SSE: ' + xhr.responseType, false);
+            return;
+          }
+          var fullText = xhr.responseText || '';
+          var newText = fullText.substring(lastIndex);
+          lastIndex = fullText.length;
+          lineBuffer += newText;
+          var lines = lineBuffer.split(/\r?\n/);
+          lineBuffer = lines.pop() || '';
+          for (var i = 0; i < lines.length; i++) {
+            if (lines[i].trim()) {
+              window.FccDeepSeekBg && window.FccDeepSeekBg.onStreamLine(reqId, lines[i]);
+            }
+          }
+          if (finalChunk && lineBuffer.trim()) {
+            window.FccDeepSeekBg && window.FccDeepSeekBg.onStreamLine(reqId, lineBuffer);
+            lineBuffer = '';
+          }
+        } catch (e) {
+          fail('Falha lendo SSE via XHR: ' + String(e && e.message || e), false);
+        }
+      }
+
+      if (isCompletion && reqId) {
+        xhr.addEventListener('readystatechange', function() {
+          if (failed || finished) return;
+          if (xhr.readyState === 2 && !opened) {
+            opened = true;
+            if (xhr.status >= 200 && xhr.status < 300) {
+              window.FccDeepSeekBg && window.FccDeepSeekBg.onDiag(reqId, 'completion XHR HTTP ' + xhr.status);
+              window.FccDeepSeekBg && window.FccDeepSeekBg.onStreamOpen(reqId);
+            } else {
+              var body = '';
+              try { body = xhr.responseText || ''; } catch (e) {}
+              fail('DeepSeek Web (XHR HTTP ' + xhr.status + '): ' + body.slice(0, 200), xhr.status === 401);
+              return;
+            }
+          }
+          if (xhr.readyState === 3 || xhr.readyState === 4) {
+            readAvailable(xhr.readyState === 4);
+          }
+          if (xhr.readyState === 4 && !failed && !finished) {
+            finished = true;
+            window.FccDeepSeekBg && window.FccDeepSeekBg.onStreamDone(reqId);
+            if (window.__fccActiveReqId === reqId) window.__fccActiveReqId = null;
+          }
+        });
+        xhr.addEventListener('error', function() {
+          fail('Falha de rede na requisição SSE via XHR.', false);
+        });
+        xhr.addEventListener('abort', function() {
+          fail('Requisição SSE via XHR foi cancelada.', false);
+        });
+        xhr.addEventListener('timeout', function() {
+          fail('Tempo esgotado na requisição SSE via XHR.', false);
+        });
+      } else if (isCompletion) {
+        window.FccDeepSeekBg && window.FccDeepSeekBg.onDiag('none', 'completion XHR sem reqId ativo');
+      }
+      return xhrSend.apply(xhr, arguments);
+    };
   }
 
   window.__fccSendPrompt = function(reqId, promptText, thinkingEnabled, cfgToken) {
