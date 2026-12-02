@@ -27,7 +27,7 @@ internal fun RowScope.ComposerTextField(
         modifier = Modifier
             .weight(1f)
             .heightIn(min = minHeight, max = 152.dp)
-            .padding(vertical = 9.dp, horizontal = 4.dp),
+            .padding(vertical = 4.dp, horizontal = 4.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
         if (draft.isEmpty()) {
