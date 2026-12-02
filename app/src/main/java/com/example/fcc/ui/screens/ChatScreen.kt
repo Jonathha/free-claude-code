@@ -275,6 +275,7 @@ fun ChatScreen(
         if (savedSecrets.isNotEmpty()) {
             TextButton(
                 onClick = { showSecretManagementDialog = true },
+                enabled = !isStreaming,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text("Gerenciar credenciais (" + savedSecrets.size + ")")
