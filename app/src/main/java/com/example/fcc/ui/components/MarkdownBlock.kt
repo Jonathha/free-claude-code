@@ -1,5 +1,8 @@
 package com.example.fcc.ui.components
 
+import androidx.compose.runtime.Immutable
+
+@Immutable
 sealed interface MarkdownBlock {
     data class Paragraph(val text: String) : MarkdownBlock
     data class Heading(val level: Int, val text: String) : MarkdownBlock

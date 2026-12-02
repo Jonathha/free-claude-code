@@ -1,9 +1,6 @@
 package com.example.fcc.ui.components
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Column
@@ -42,13 +39,7 @@ internal fun ComposerSurface(content: @Composable ColumnScope.() -> Unit) {
         modifier = Modifier
             .widthIn(max = 720.dp)
             .fillMaxWidth()
-            .onFocusChanged { focused = it.hasFocus }
-            .animateContentSize(
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessMediumLow,
-                )
-            ),
+            .onFocusChanged { focused = it.hasFocus },
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp),

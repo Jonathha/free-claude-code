@@ -1,8 +1,6 @@
 package com.example.fcc.ui.screens
 
 import android.net.Uri
-import android.speech.tts.TextToSpeech
-import android.speech.tts.UtteranceProgressListener
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -13,7 +11,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -70,12 +67,10 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
@@ -138,7 +133,11 @@ fun ChatScreen(
     onManualDraftEditDuringVoice: (String) -> Unit = {},
 ) {
     val colors = LocalFccColors.current
-    val focusManager = LocalFocusManager.current
+    val context = LocalContext.current
+    val speechController = remember(context) { ChatSpeechController(context) }
+    DisposableEffect(speechController) {
+        onDispose { speechController.release() }
+    }
     var draft by rememberSaveable { mutableStateOf("") }
     val listState = rememberLazyListState()
     var shouldAutoScroll by remember { mutableStateOf(true) }
@@ -174,14 +173,10 @@ fun ChatScreen(
     // Track manual user scrolling: if user scrolls up away from bottom, stop forcing scroll
     LaunchedEffect(listState) {
         snapshotFlow {
-            Triple(
-                listState.isScrollInProgress,
-                listState.canScrollForward,
-                listState.firstVisibleItemIndex,
-            )
+            listState.isScrollInProgress to listState.canScrollForward
         }
             .distinctUntilChanged()
-            .collect { (scrolling, canScrollForward, _) ->
+            .collect { (scrolling, canScrollForward) ->
                 if (scrolling && canScrollForward) {
                     shouldAutoScroll = false
                 } else if (!canScrollForward) {
@@ -193,7 +188,7 @@ fun ChatScreen(
     // Scroll smoothly when a new message is added
     LaunchedEffect(messages.size) {
         if (messages.isNotEmpty() && shouldAutoScroll) {
-            listState.animateScrollToItem(messages.lastIndex)
+            listState.animateScrollToItem(messages.size)
         }
     }
 
@@ -207,7 +202,7 @@ fun ChatScreen(
         isStreaming,
     ) {
         if (messages.isNotEmpty() && isStreaming && shouldAutoScroll) {
-            listState.scrollToItem(messages.lastIndex, Int.MAX_VALUE / 2)
+            listState.scrollToItem(messages.size, Int.MAX_VALUE / 2)
         }
     }
 
@@ -220,9 +215,8 @@ fun ChatScreen(
         }
     }
 
-    // Altura da área flutuante (campo + avisos) para a lista rolar por baixo dela.
+    // Altura da área flutuante (campo + avisos) para a lista rolar por baixo dela sem recompor a tela.
     var bottomOverlayHeightPx by remember { mutableIntStateOf(0) }
-    val bottomOverlayHeight = with(LocalDensity.current) { bottomOverlayHeightPx.toDp() }
 
     Box(
         modifier = Modifier
@@ -230,11 +224,6 @@ fun ChatScreen(
             .background(colors.bg)
             .navigationBarsPadding()
             .imePadding()
-            // Toque em área vazia tira o foco do campo (cursor para de piscar, teclado fecha).
-            // Filhos que consomem o toque (campo, botões) continuam funcionando normalmente.
-            .pointerInput(Unit) {
-                detectTapGestures(onTap = { focusManager.clearFocus() })
-            }
             .testTag("chat_screen"),
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -250,15 +239,22 @@ fun ChatScreen(
                         onSendMessage(suggestion)
                     },
                 )
-                Spacer(modifier = Modifier.height(bottomOverlayHeight))
+                Spacer(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .layout { _, constraints ->
+                            layout(constraints.maxWidth, bottomOverlayHeightPx.coerceAtLeast(0)) {}
+                        },
+                )
             } else {
                 ChatScreenMessageList(
                     messages = messages,
                     listState = listState,
+                    speechController = speechController,
                     onOpenConnect = onOpenConnect,
                     onOpenSummary = { summaryTargetMessageId = it },
                     onOpenPreview = onOpenPreview,
-                    bottomInset = bottomOverlayHeight,
+                    bottomOverlayHeightPx = { bottomOverlayHeightPx },
                 )
             }
         }

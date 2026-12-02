@@ -1,10 +1,12 @@
 package com.example.fcc.ui
 
+import androidx.compose.runtime.Immutable
 import com.example.fcc.agent.AgentPhase
 import com.example.fcc.agent.AgentStepRecord
 import com.example.fcc.agent.PreviewArtifactRecord
 import java.util.UUID
 
+@Immutable
 data class ChatUiMessage(
     val id: String = UUID.randomUUID().toString(),
     val role: String,

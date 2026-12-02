@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -31,9 +32,12 @@ internal fun MarkdownHeadingBlock(level: Int, text: String, colors: FccSemanticC
             fontWeight = FontWeight.SemiBold,
         )
     }
+    val styled = remember(text, colors.panelStrong, colors.textStrong) {
+        buildInlineMarkdownString(text, colors.panelStrong, colors.textStrong)
+    }
     SelectionContainer {
         Text(
-            text = buildInlineMarkdownString(text, colors.panelStrong, colors.textStrong),
+            text = styled,
             style = headingStyle,
             color = colors.textStrong,
             modifier = Modifier

@@ -18,6 +18,7 @@ internal fun ComposerTextField(
     isStreaming: Boolean,
     onSend: () -> Unit,
     minHeight: Dp = 48.dp,
+    topPadding: Dp = 4.dp,
     onFocusChanged: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     contentAlignment: Alignment = Alignment.CenterStart,
@@ -27,7 +28,7 @@ internal fun ComposerTextField(
     Box(
         modifier = modifier
             .heightIn(min = minHeight, max = 152.dp)
-            .padding(vertical = 4.dp, horizontal = 4.dp),
+            .padding(start = 4.dp, end = 4.dp, top = topPadding, bottom = 4.dp),
         contentAlignment = contentAlignment,
     ) {
         if (draft.isEmpty()) {
