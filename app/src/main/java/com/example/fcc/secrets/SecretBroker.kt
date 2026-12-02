@@ -83,7 +83,7 @@ class SecretBroker(private val store: SecretStore) {
 
     fun cancel(requestId: String): Boolean = synchronized(lock) {
         if (_pending.value?.id != requestId) return@synchronized false
-        completion?.complete(SecretRequestOutcome.Cancelled) ?: return@synchronized false
+        if (completion?.complete(SecretRequestOutcome.Cancelled) != true) return@synchronized false
         true
     }
 
