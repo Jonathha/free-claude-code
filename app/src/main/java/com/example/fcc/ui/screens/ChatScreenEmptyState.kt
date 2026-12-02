@@ -37,6 +37,7 @@ internal fun ColumnScope.ChatScreenEmptyState(
         ) {
             ChatEmptyWelcome()
             ChatEmptyModelChip(config = config, onOpenModelPicker = onOpenModelPicker)
+            ChatEmptyStarterPrompts(onStarterPromptClick = onStarterPromptClick)
             if (!hasAnyAccount) {
                 ChatEmptyAccountCard(
                     onOpenConnect = onOpenConnect,
