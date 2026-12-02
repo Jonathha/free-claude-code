@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextRange
@@ -26,6 +27,7 @@ internal fun ComposerBasicTextField(
     canSend: Boolean,
     isStreaming: Boolean,
     onSend: () -> Unit,
+    onFocusChanged: (Boolean) -> Unit,
 ) {
     val colors = LocalFccColors.current
     // O campo guarda o próprio cursor e a composição do teclado (IME). Assim a digitação não
@@ -54,6 +56,9 @@ internal fun ComposerBasicTextField(
             onSend = { if (canSend && !isStreaming) onSend() }
         ),
         maxLines = 5,
-        modifier = Modifier.fillMaxWidth().testTag("chat_composer_input"),
+        modifier = Modifier
+            .fillMaxWidth()
+            .onFocusChanged { onFocusChanged(it.isFocused) }
+            .testTag("chat_composer_input"),
     )
 }
