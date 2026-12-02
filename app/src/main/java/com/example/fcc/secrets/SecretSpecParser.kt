@@ -17,6 +17,7 @@ data class SecretSpecParseResult(
 object SecretSpecParser {
     private val namePattern = Regex("[A-Z][A-Z0-9_]{0,63}")
     private val hostLabelPattern = Regex("[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
+    private val SENSITIVE_NAME_PATTERN = Regex("(TOKEN|SECRET|PASSWORD|PASS|API_KEY|PRIVATE|COOKIE|CREDENTIAL|AUTH)")
 
     fun parse(args: JsonObject): SecretSpecParseResult = runCatching {
         val title = clean(args.string("title"), 64).ifBlank { "Credencial necessária" }
@@ -43,7 +44,8 @@ object SecretSpecParser {
                 label = label,
                 hint = clean(field.string("hint"), 160),
                 placeholder = clean(field.string("placeholder"), 100),
-                secret = field.bool("secret", true),
+                secret = field.bool("secret", true) ||
+                    SENSITIVE_NAME_PATTERN.containsMatchIn(name),
                 multiline = field.bool("multiline", false),
                 optional = field.bool("optional", false),
                 prefix = clean(field.string("prefix"), 32),
