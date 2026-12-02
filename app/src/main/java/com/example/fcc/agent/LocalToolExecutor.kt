@@ -503,7 +503,7 @@ class LocalToolExecutor(
     }
 
     private companion object {
-        val SECRET_PLACEHOLDER_PATTERN = Regex("\\{\\{secret:[A-Z][A-Z0-9_]{0,63}}}")
+        val SECRET_PLACEHOLDER_PATTERN = Regex("\\{\\{secret:[A-Z][A-Z0-9_]{0,63}\\}\\}")
     }
 
     private fun executePublishPreview(args: JsonObject): ToolExecutionResult {
