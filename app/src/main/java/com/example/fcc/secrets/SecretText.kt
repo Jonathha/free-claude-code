@@ -8,8 +8,9 @@ internal object SecretText {
      * falsificar o texto exibido), normaliza espaços e corta no limite.
      */
     fun clean(raw: String, maxLength: Int, allowNewlines: Boolean = false): String {
-        val sb = StringBuilder(raw.length)
-        for (ch in raw) {
+        val normalized = raw.replace("\r\n", "\n").replace('\r', '\n')
+        val sb = StringBuilder(normalized.length)
+        for (ch in normalized) {
             when {
                 ch == '\n' || ch == '\r' -> if (allowNewlines) sb.append('\n') else sb.append(' ')
                 ch == '\t' -> sb.append(' ')
