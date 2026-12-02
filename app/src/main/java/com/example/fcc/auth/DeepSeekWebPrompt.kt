@@ -5,10 +5,13 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 
-internal fun buildDeepSeekWebPrompt(sourceAsAnthropic: JsonObject): String {
+internal fun buildDeepSeekWebPrompt(
+    sourceAsAnthropic: JsonObject,
+    terminal: DeepSeekWebTerminal? = null,
+): String {
     val systemRaw = extractSystemString(sourceAsAnthropic["system"]).trim()
     val isBuiltInAgentPrompt = systemRaw.contains("[IDENTIDADE E FLUXO DO AGENTE]")
-    val customSystem = if (systemRaw.isNotBlank() && !isBuiltInAgentPrompt) systemRaw else ""
+    val customSystem = if (isBuiltInAgentPrompt) terminal?.instructions.orEmpty() else systemRaw
 
     val msgs = (sourceAsAnthropic["messages"] as? JsonArray).orEmpty()
     val turns = msgs.mapNotNull { el ->
@@ -62,7 +65,10 @@ private fun extractMessageText(el: kotlinx.serialization.json.JsonElement?): Str
             val obj = part as? JsonObject ?: return@mapNotNull null
             when (obj["type"]?.jsonPrimitiveOrNull()?.contentOrNull) {
                 "text" -> obj["text"]?.jsonPrimitiveOrNull()?.contentOrNull
-                "tool_result" -> extractMessageText(obj["content"])
+                "tool_result" -> {
+                    val result = extractMessageText(obj["content"]) ?: return@mapNotNull null
+                    "[Resultado da ferramenta] " + kotlinx.serialization.json.JsonPrimitive(result)
+                }
                 "tool_use" -> {
                     val name = obj["name"]?.jsonPrimitiveOrNull()?.contentOrNull ?: "tool"
                     val input = obj["input"]?.toString() ?: "{}"

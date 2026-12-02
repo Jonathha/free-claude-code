@@ -95,7 +95,6 @@ import com.example.fcc.ui.components.LocalImageThumbnail
 import com.example.fcc.ui.components.PreviewArtifactCard
 import com.example.ui.theme.LocalFccColors
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.distinctUntilChanged
 import java.util.Locale
 
 internal val STARTER_PROMPTS = listOf(
@@ -141,6 +140,8 @@ fun ChatScreen(
     var draft by rememberSaveable { mutableStateOf("") }
     val listState = rememberLazyListState()
     var shouldAutoScroll by remember { mutableStateOf(true) }
+    var lastMessageHeightPx by remember { mutableIntStateOf(0) }
+    var bottomOverlayHeightPx by remember { mutableIntStateOf(0) }
     var summaryTargetMessageId by remember { mutableStateOf<String?>(null) }
     var showSecretRequestDialog by remember { mutableStateOf(false) }
     var showSecretManagementDialog by remember { mutableStateOf(false) }
@@ -170,39 +171,17 @@ fun ChatScreen(
             config.customProviders.any { it.apiKeys.isNotEmpty() }
     }
 
-    // Track manual user scrolling: if user scrolls up away from bottom, stop forcing scroll
     LaunchedEffect(listState) {
-        snapshotFlow {
-            listState.isScrollInProgress to listState.canScrollForward
-        }
-            .distinctUntilChanged()
+        snapshotFlow { listState.isScrollInProgress to listState.canScrollForward }
             .collect { (scrolling, canScrollForward) ->
-                if (scrolling && canScrollForward) {
-                    shouldAutoScroll = false
-                } else if (!canScrollForward) {
-                    shouldAutoScroll = true
-                }
+                if (scrolling && canScrollForward) shouldAutoScroll = false
+                if (!scrolling && !canScrollForward) shouldAutoScroll = true
             }
     }
 
-    // Scroll smoothly when a new message is added
-    LaunchedEffect(messages.size) {
-        if (messages.isNotEmpty() && shouldAutoScroll) {
-            listState.animateScrollToItem(messages.size)
-        }
-    }
-
-    // Keep following streamed tokens, steps, and preview cards smoothly while auto-scroll is active
-    val lastMsg = messages.lastOrNull()
-    LaunchedEffect(
-        lastMsg?.text?.length ?: 0,
-        lastMsg?.thinking?.length ?: 0,
-        lastMsg?.agentSteps?.size ?: 0,
-        lastMsg?.previewArtifacts?.size ?: 0,
-        isStreaming,
-    ) {
-        if (messages.isNotEmpty() && isStreaming && shouldAutoScroll) {
-            listState.scrollToItem(messages.size, Int.MAX_VALUE / 2)
+    LaunchedEffect(messages.size, lastMessageHeightPx, bottomOverlayHeightPx, shouldAutoScroll) {
+        if (messages.isNotEmpty() && shouldAutoScroll && !listState.isScrollInProgress) {
+            listState.requestScrollToItem(messages.size)
         }
     }
 
@@ -214,9 +193,6 @@ fun ChatScreen(
             onSendMessage(currentDraft)
         }
     }
-
-    // Altura da área flutuante (campo + avisos) para a lista rolar por baixo dela sem recompor a tela.
-    var bottomOverlayHeightPx by remember { mutableIntStateOf(0) }
 
     Box(
         modifier = Modifier
@@ -255,6 +231,7 @@ fun ChatScreen(
                     onOpenSummary = { summaryTargetMessageId = it },
                     onOpenPreview = onOpenPreview,
                     bottomOverlayHeightPx = { bottomOverlayHeightPx },
+                    onLastMessageHeightChanged = { lastMessageHeightPx = it },
                 )
             }
         }

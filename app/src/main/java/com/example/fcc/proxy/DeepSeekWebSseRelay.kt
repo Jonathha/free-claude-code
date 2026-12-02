@@ -1,5 +1,6 @@
 package com.example.fcc.proxy
 
+import com.example.fcc.auth.DeepSeekWebTerminal
 import com.example.fcc.proxy.WireTranslators.jsonPrimitiveOrNull
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -14,6 +15,7 @@ import java.util.UUID
 
 internal class DeepSeekWebSseRelay(
     private val requestedModel: String,
+    private val terminal: DeepSeekWebTerminal? = null,
     private val emitLine: suspend (String) -> Unit,
 ) {
     private val msgId = "msg_${UUID.randomUUID().toString().take(14)}"
@@ -24,6 +26,7 @@ internal class DeepSeekWebSseRelay(
     private var started = false
     private var finished = false
     private var estimatedOutTokens = 0
+    private var terminalFrame = terminal?.let { StringBuilder() }
 
     var streamErrorMessage: String? = null
         private set
@@ -47,7 +50,7 @@ internal class DeepSeekWebSseRelay(
         }
         if (payload.isEmpty()) return true
         if (payload == "[DONE]") {
-            finish()
+            finish(allowTerminalCall = true)
             return false
         }
         val root = runCatching { WireTranslators.parseObject(payload) }.getOrNull() ?: return true
@@ -70,7 +73,7 @@ internal class DeepSeekWebSseRelay(
             val fr = (choices.firstOrNull() as? JsonObject)?.get("finish_reason")
                 ?.jsonPrimitiveOrNull()?.contentOrNull
             if (fr != null) {
-                finish()
+                finish(allowTerminalCall = fr == "stop")
                 return false
             }
             return true
@@ -84,17 +87,20 @@ internal class DeepSeekWebSseRelay(
         return !finished
     }
 
-    suspend fun finish() {
+    suspend fun finish(allowTerminalCall: Boolean = false) {
         if (finished) return
         finished = true
         if (!started) start()
-        if (activeKind != null && blockIdx >= 0) {
-            emitBlockStop()
-        }
+        val pendingText = terminalFrame?.toString().orEmpty()
+        terminalFrame = null
+        val terminalArgs = if (allowTerminalCall) terminal?.parse(pendingText.trim()) else null
+        if (terminalArgs == null && pendingText.isNotEmpty()) emitVisibleText(pendingText)
+        if (activeKind != null && blockIdx >= 0) emitBlockStop()
+        if (terminalArgs != null) emitTerminalCall(terminalArgs)
         val deltaJson = buildJsonObject {
             put("type", "message_delta")
             put("delta", buildJsonObject {
-                put("stop_reason", "end_turn")
+                put("stop_reason", if (terminalArgs != null) "tool_use" else "end_turn")
                 put("stop_sequence", kotlinx.serialization.json.JsonNull)
             })
             put("usage", buildJsonObject { put("output_tokens", estimatedOutTokens) })
@@ -135,7 +141,7 @@ internal class DeepSeekWebSseRelay(
         }
         if (p == "status" || (p != null && p.endsWith("/status"))) {
             if (v.jsonPrimitiveOrNull()?.contentOrNull == "FINISHED") {
-                finish()
+                finish(allowTerminalCall = true)
             }
             return
         }
@@ -148,7 +154,7 @@ internal class DeepSeekWebSseRelay(
             (resp["fragments"] as? JsonArray)?.let { frags ->
                 handleFragmentsArray(frags)
                 if (resp["status"]?.jsonPrimitiveOrNull()?.contentOrNull == "FINISHED") {
-                    finish()
+                    finish(allowTerminalCall = true)
                 }
                 return
             }
@@ -163,7 +169,7 @@ internal class DeepSeekWebSseRelay(
                     if (fragmentType == "THINK") emitThinking(fragmentContent) else emitText(fragmentContent)
                 }
                 if (resp["status"]?.jsonPrimitiveOrNull()?.contentOrNull == "FINISHED") {
-                    finish()
+                    finish(allowTerminalCall = true)
                 }
                 return
             }
@@ -172,7 +178,7 @@ internal class DeepSeekWebSseRelay(
             resp["content"]?.jsonPrimitiveOrNull()?.contentOrNull
                 ?.takeIf { it.isNotEmpty() }?.let { emitText(it) }
             if (resp["status"]?.jsonPrimitiveOrNull()?.contentOrNull == "FINISHED") {
-                finish()
+                finish(allowTerminalCall = true)
             }
             return
         }
@@ -254,6 +260,48 @@ internal class DeepSeekWebSseRelay(
     }
 
     private suspend fun emitText(chunk: String) {
+        val pending = terminalFrame
+        if (pending == null || terminal == null) {
+            emitVisibleText(chunk)
+            return
+        }
+        pending.append(chunk)
+        val candidate = pending.toString().trimStart()
+        val opening = terminal.opening
+        if (pending.length <= DeepSeekWebTerminal.MAX_FRAME_LENGTH &&
+            (opening.startsWith(candidate) || candidate.startsWith(opening))
+        ) return
+        terminalFrame = null
+        emitVisibleText(pending.toString())
+    }
+
+    private suspend fun emitTerminalCall(args: JsonObject) {
+        blockIdx++
+        activeKind = "tool_use"
+        val startJson = buildJsonObject {
+            put("type", "content_block_start")
+            put("index", blockIdx)
+            put("content_block", buildJsonObject {
+                put("type", "tool_use")
+                put("id", "toolu_${UUID.randomUUID()}")
+                put("name", DeepSeekWebTerminal.NAME)
+                put("input", buildJsonObject {})
+            })
+        }
+        emitLine("event: content_block_start\ndata: $startJson\n\n")
+        val deltaJson = buildJsonObject {
+            put("type", "content_block_delta")
+            put("index", blockIdx)
+            put("delta", buildJsonObject {
+                put("type", "input_json_delta")
+                put("partial_json", args.toString())
+            })
+        }
+        emitLine("event: content_block_delta\ndata: $deltaJson\n\n")
+        emitBlockStop()
+    }
+
+    private suspend fun emitVisibleText(chunk: String) {
         if (!started) start()
         if (activeKind != "text") {
             if (activeKind != null && blockIdx >= 0) emitBlockStop()
