@@ -34,7 +34,7 @@ class SecretInjector(private val store: SecretStore) {
             require(secret.hosts.any { hostMatches(it, host) }) {
                 "A credencial '$name' não está autorizada para este host."
             }
-            secret.value
+            secret.prefix + secret.value
         }
 
         SecretHttpRequest(
