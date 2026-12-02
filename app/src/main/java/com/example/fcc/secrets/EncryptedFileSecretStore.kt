@@ -85,7 +85,7 @@ class EncryptedFileSecretStore(context: Context) : SecretStore {
         val ciphertext = encrypted.copyOfRange(IV_LENGTH, encrypted.size)
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(TAG_BITS, iv))
-        cipher.updateAAD(AAD)
+        cipher.updateAAD(AAD.toByteArray(Charsets.UTF_8))
         val plain = cipher.doFinal(ciphertext).toString(Charsets.UTF_8)
         val root = JSONObject(plain)
         require(root.optInt("version") == FORMAT_VERSION) { "Versão do cofre não suportada." }
@@ -132,7 +132,7 @@ class EncryptedFileSecretStore(context: Context) : SecretStore {
 
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
-        cipher.updateAAD(AAD)
+        cipher.updateAAD(AAD.toByteArray(Charsets.UTF_8))
         val encrypted = cipher.doFinal(plain)
         val output = cipher.iv + encrypted
         file.parentFile?.mkdirs()
