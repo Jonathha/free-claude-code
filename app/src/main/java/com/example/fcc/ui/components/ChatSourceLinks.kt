@@ -60,7 +60,7 @@ internal fun extractChatSourceLinks(markdown: String): List<ChatSourceLink> {
             val host = runCatching { URI(url).host }
                 .getOrNull()
                 ?.removePrefix("www.")
-                ?.takeIf(String::isNotBlank)
+                ?.takeIf { it.isNotBlank() }
                 ?: url
             ChatSourceLink(title = title, url = url, host = host)
         }
