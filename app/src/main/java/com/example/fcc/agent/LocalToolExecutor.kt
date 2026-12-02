@@ -36,6 +36,9 @@ class LocalToolExecutor(
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)
         .callTimeout(120, TimeUnit.SECONDS)
+        .build()
+
+    private val secretHttp = http.newBuilder()
         .followRedirects(false)
         .followSslRedirects(false)
         .build()
@@ -444,6 +447,7 @@ class LocalToolExecutor(
             com.example.fcc.secrets.SecretHttpRequest(url, rawHeaders, bodyText)
         }
 
+        val httpClient = if (hasSecretPlaceholders) secretHttp else http
         return runCatching {
             val builder = Request.Builder().url(resolved.url)
             resolved.headers.forEach { (name, value) -> builder.header(name, value) }
@@ -456,7 +460,7 @@ class LocalToolExecutor(
                 else -> null
             }
             builder.method(method, body)
-            http.newCall(builder.build()).execute().use { resp ->
+            httpClient.newCall(builder.build()).execute().use { resp ->
                 val text = resp.peekBody(64 * 1024L).string().take(16_000)
                 val payload = buildJsonObject {
                     put("status", resp.code)
