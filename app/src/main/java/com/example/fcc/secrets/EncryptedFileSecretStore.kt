@@ -66,8 +66,12 @@ class EncryptedFileSecretStore(context: Context) : SecretStore {
         readAll().values.asSequence()
             .filter { it.secret && it.value.isNotEmpty() }
             .flatMap { entry ->
-                sequenceOf(entry.name to entry.value) +
-                    if (entry.prefix.isNotEmpty()) sequenceOf(entry.name to (entry.prefix + entry.value)) else emptySequence()
+                sequence {
+                    yield(entry.name to entry.value)
+                    if (entry.prefix.isNotEmpty()) {
+                        yield(entry.name to (entry.prefix + entry.value))
+                    }
+                }
             }
             .sortedByDescending { it.second.length }
             .toList()
