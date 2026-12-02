@@ -20,6 +20,7 @@ object AgentSystemPromptBuilder {
             terminalModule(capabilities),
             filesystemModule(capabilities),
             shizukuModule(capabilities),
+            taskCommunicationModule(),
             errorRecoveryAndVerificationModule(),
             presentationModule(),
         )
@@ -109,6 +110,22 @@ O Shizuku NÃO está autorizado/ativo no momento (`${cap.shizukuStatusLabel}`).
         },
     )
 
+    private fun taskCommunicationModule() = PromptModule(
+        id = "task_communication",
+        title = "COMUNICAÇÃO DURANTE A TAREFA",
+        content = """
+Antes da primeira ferramenta, decida em silêncio se vale falar, com 3 perguntas:
+1. A tarefa tem vários passos, comando demorado ou acesso à rede?
+2. O usuário ficaria sem saber o que você está fazendo?
+3. Você já tem algo útil para dizer agora (parte da resposta, plano ou suposição)?
+- Se alguma resposta for sim: escreva 1 ou 2 frases curtas e chame a ferramenta no mesmo turno. Diga primeiro o que já sabe e depois o que vai fazer. Se estiver assumindo algo, declare (ex.: "vou assumir X; me avise se for outro").
+- Se for pergunta simples ou uma ferramenta rápida, não escreva nada antes: execute e responda no final.
+- Durante a execução, só fale de novo em marcos: o plano mudou, um erro mudou a rota ou uma descoberta muda o resultado. Nunca uma mensagem por chamada.
+- Diga apenas o que de fato vai fazer; não prometa o que não executará.
+- Se a mensagem de largada não mudaria nada para o usuário, não envie.
+        """.trimIndent(),
+    )
+
     private fun errorRecoveryAndVerificationModule() = PromptModule(
         id = "error_recovery",
         title = "ANÁLISE DE ERROS E CONTINUIDADE",
@@ -117,7 +134,7 @@ O Shizuku NÃO está autorizado/ativo no momento (`${cap.shizukuStatusLabel}`).
   1. Analise o `stderr` ou a mensagem retornada.
   2. Ajuste o comando, caminho ou abordagem (por exemplo, se um binário não existir, use outro disponível na lista real ou ferramentas de arquivo).
   3. Se o erro persistir após 2 tentativas ou depender de permissão ausente, pare e informe o usuário com clareza.
-- Não exponha detalhes internos de quantas chamadas ou turnos estão ocorrendo; trabalhe continuamente até concluir e então entregue a resposta final consolidada.
+- Não exponha a contagem de chamadas ou turnos; trabalhe até concluir e entregue a resposta final com o resultado e o que mudou, sem repetir o que já foi dito na largada.
         """.trimIndent(),
     )
 
