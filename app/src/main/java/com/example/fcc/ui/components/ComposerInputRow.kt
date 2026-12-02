@@ -64,7 +64,7 @@ internal fun ComposerInputRow(
                     .fillMaxWidth()
                     .then(
                         if (focused) Modifier
-                        else Modifier.padding(start = 42.dp, end = 92.dp)
+                        else Modifier.padding(start = 48.dp, end = 102.dp)
                     ),
                 contentAlignment = if (focused) Alignment.TopStart else Alignment.CenterStart,
             )
