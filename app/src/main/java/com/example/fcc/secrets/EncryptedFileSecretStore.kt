@@ -45,7 +45,13 @@ class EncryptedFileSecretStore(context: Context) : SecretStore {
     override fun remove(name: String): Boolean = synchronized(lock) {
         val current = readAll()
         if (current.remove(name) == null) return@synchronized false
-        writeAll(current)
+        if (current.isEmpty()) {
+            if (file.exists() && !file.delete()) {
+                throw IllegalStateException("Não foi possível remover o arquivo vazio do cofre.")
+            }
+        } else {
+            writeAll(current)
+        }
         true
     }
 
