@@ -17,7 +17,7 @@ data class SecretInjectionResult(
 )
 
 class SecretInjector(private val store: SecretStore) {
-    private val placeholder = Regex("\\{\\{secret:([A-Z][A-Z0-9_]{0,63})}}")
+    private val placeholder = Regex("\\{\\{secret:([A-Z][A-Z0-9_]{0,63})\\}\\}")
 
     fun resolveHttp(
         url: String,
