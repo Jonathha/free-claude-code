@@ -23,6 +23,8 @@ class SecretBroker(private val store: SecretStore) {
 
     private var completion: CompletableDeferred<SecretRequestOutcome>? = null
 
+    fun contains(name: String): Boolean = store.get(name) != null
+
     suspend fun request(spec: SecretRequestSpec): SecretRequestOutcome {
         val requestId = UUID.randomUUID().toString()
         val deferred = CompletableDeferred<SecretRequestOutcome>()
