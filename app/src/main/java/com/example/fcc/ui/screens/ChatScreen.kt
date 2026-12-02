@@ -84,6 +84,7 @@ import com.example.fcc.config.PreparedImageAttachment
 import com.example.fcc.model.FccConfig
 import com.example.fcc.model.ProviderCatalog
 import com.example.fcc.secrets.PendingSecretRequest
+import com.example.fcc.secrets.SecretMeta
 import com.example.fcc.ui.ChatUiMessage
 import com.example.fcc.ui.components.AgentBackgroundStatusBar
 import com.example.fcc.ui.components.AgentSummaryBottomSheet
@@ -116,6 +117,8 @@ fun ChatScreen(
     pendingSecretRequest: PendingSecretRequest? = null,
     onSubmitSecretRequest: (String, Map<String, String>) -> Boolean = { _, _ -> false },
     onCancelSecretRequest: (String) -> Unit = {},
+    savedSecrets: List<SecretMeta> = emptyList(),
+    onDeleteSavedSecret: (String) -> Unit = {},
     onAttachImageUri: (Uri?) -> Unit,
     onRemovePendingImage: () -> Unit,
     onSendMessage: (String) -> Unit,
@@ -137,6 +140,7 @@ fun ChatScreen(
     var shouldAutoScroll by remember { mutableStateOf(true) }
     var summaryTargetMessageId by remember { mutableStateOf<String?>(null) }
     var showSecretRequestDialog by remember { mutableStateOf(false) }
+    var showSecretManagementDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(pendingSecretRequest?.id) {
         showSecretRequestDialog = false
@@ -268,6 +272,15 @@ fun ChatScreen(
             }
         }
 
+        if (savedSecrets.isNotEmpty()) {
+            TextButton(
+                onClick = { showSecretManagementDialog = true },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("Gerenciar credenciais (" + savedSecrets.size + ")")
+            }
+        }
+
         ChatScreenComposer(
             draft = draft,
             onDraftChange = { newText ->
@@ -306,6 +319,14 @@ fun ChatScreen(
                 onCancelSecretRequest(requestId)
                 showSecretRequestDialog = false
             },
+        )
+    }
+
+    if (showSecretManagementDialog) {
+        SecretManagementDialog(
+            secrets = savedSecrets,
+            onDismiss = { showSecretManagementDialog = false },
+            onDelete = onDeleteSavedSecret,
         )
     }
 
