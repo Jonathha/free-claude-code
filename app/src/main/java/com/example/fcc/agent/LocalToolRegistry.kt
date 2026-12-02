@@ -157,6 +157,56 @@ object LocalToolRegistry {
         })
 
         add(buildJsonObject {
+            put("name", "request_secret")
+            put(
+                "description",
+                "Solicita uma ou mais credenciais sem pedir que o usuário as envie no chat. Use quando precisar de um token, chave, senha, cookie, certificado ou outro dado sensível. A interface mostrará um botão para o usuário abrir um formulário seguro; a ferramenta aguarda o envio. Os valores nunca são retornados ao modelo, somente os nomes dos campos salvos. Declare os hosts HTTPS exatos em que cada credencial poderá ser usada."
+            )
+            put("input_schema", buildJsonObject {
+                put("type", "object")
+                put("properties", buildJsonObject {
+                    put("title", buildJsonObject { put("type", "string") })
+                    put("message", buildJsonObject { put("type", "string") })
+                    put("fields", buildJsonObject {
+                        put("type", "array")
+                        put("items", buildJsonObject {
+                            put("type", "object")
+                            put("properties", buildJsonObject {
+                                put("name", buildJsonObject { put("type", "string") })
+                                put("label", buildJsonObject { put("type", "string") })
+                                put("hint", buildJsonObject { put("type", "string") })
+                                put("placeholder", buildJsonObject { put("type", "string") })
+                                put("secret", buildJsonObject { put("type", "boolean") })
+                                put("multiline", buildJsonObject { put("type", "boolean") })
+                                put("optional", buildJsonObject { put("type", "boolean") })
+                                put("prefix", buildJsonObject { put("type", "string") })
+                                put("min_length", buildJsonObject { put("type", "integer") })
+                                put("max_length", buildJsonObject { put("type", "integer") })
+                                put("charset", buildJsonObject { put("type", "string") })
+                            })
+                            put("required", buildJsonArray {
+                                add(kotlinx.serialization.json.JsonPrimitive("name"))
+                                add(kotlinx.serialization.json.JsonPrimitive("label"))
+                            })
+                        })
+                    })
+                    put("hosts", buildJsonObject {
+                        put("type", "array")
+                        put("items", buildJsonObject { put("type", "string") })
+                    })
+                    put("submit_label", buildJsonObject { put("type", "string") })
+                    put("replace", buildJsonObject { put("type", "boolean") })
+                })
+                put("required", buildJsonArray {
+                    add(kotlinx.serialization.json.JsonPrimitive("title"))
+                    add(kotlinx.serialization.json.JsonPrimitive("message"))
+                    add(kotlinx.serialization.json.JsonPrimitive("fields"))
+                    add(kotlinx.serialization.json.JsonPrimitive("hosts"))
+                })
+            })
+        })
+
+        add(buildJsonObject {
             put("name", "fetch_url")
             put(
                 "description",
