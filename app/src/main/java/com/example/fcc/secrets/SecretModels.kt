@@ -56,6 +56,7 @@ data class SecretRequestSpec(
 data class StoredSecret(
     val name: String,
     val value: String,
+    val prefix: String = "",
     val secret: Boolean,
     val hosts: List<String>,
     val allowShell: Boolean,
