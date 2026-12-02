@@ -210,21 +210,11 @@ class LocalToolExecutor(
 
         val hasStoredSecrets = runCatching { secretBroker.hasStoredSecrets() }.getOrDefault(true)
         if (hasStoredSecrets) {
-            if (!useShizuku) {
-                return ToolExecutionResult(
-                    ok = false,
-                    output = "Terminal local bloqueado enquanto existem credenciais salvas no cofre. Para proteger os valores, use apenas Shizuku com UID shell (2000) ou remova as credenciais antes de usar o terminal local.",
-                    stepTitle = "Terminal local bloqueado",
-                )
-            }
-            val capabilities = terminalBridge.probeCapabilities()
-            if (!capabilities.shizukuReady || capabilities.shizukuUid != 2000) {
-                return ToolExecutionResult(
-                    ok = false,
-                    output = "O terminal só pode ser usado via Shizuku UID 2000 enquanto houver credenciais confidenciais salvas. Nenhum comando foi executado.",
-                    stepTitle = "Isolamento do terminal indisponível",
-                )
-            }
+            return ToolExecutionResult(
+                ok = false,
+                output = "Terminal indisponível enquanto houver credenciais salvas. O terminal atual executa com o mesmo UID do app e não oferece isolamento suficiente. Use fetch_url com placeholders autorizados ou remova as credenciais antes de voltar a usar o terminal.",
+                stepTitle = "Terminal bloqueado por segurança",
+            )
         }
 
         val res = terminalBridge.executeCommand(
