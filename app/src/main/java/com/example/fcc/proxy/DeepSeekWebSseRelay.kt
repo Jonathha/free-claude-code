@@ -152,6 +152,21 @@ internal class DeepSeekWebSseRelay(
                 }
                 return
             }
+            val fragmentType = resp["type"]?.jsonPrimitiveOrNull()?.contentOrNull?.uppercase()
+            val fragmentContent = resp["content"]?.jsonPrimitiveOrNull()?.contentOrNull
+            if (fragmentType != null && fragmentContent != null) {
+                currentFragmentType = fragmentType
+                if (fragmentTypes.lastOrNull() != fragmentType) {
+                    fragmentTypes += fragmentType
+                }
+                if (fragmentContent.isNotEmpty()) {
+                    if (fragmentType == "THINK") emitThinking(fragmentContent) else emitText(fragmentContent)
+                }
+                if (resp["status"]?.jsonPrimitiveOrNull()?.contentOrNull == "FINISHED") {
+                    finish()
+                }
+                return
+            }
             resp["thinking_content"]?.jsonPrimitiveOrNull()?.contentOrNull
                 ?.takeIf { it.isNotEmpty() }?.let { emitThinking(it) }
             resp["content"]?.jsonPrimitiveOrNull()?.contentOrNull
