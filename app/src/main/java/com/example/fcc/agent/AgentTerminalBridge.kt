@@ -44,6 +44,7 @@ class AgentTerminalBridge(
     private val protectedSecretDirectory = context.noBackupFilesDir.absolutePath
         .trimEnd(File.separatorChar)
         .lowercase()
+    private val secretVaultFile = File(context.noBackupFilesDir, "fcc_secret_vault.bin")
 
     @Volatile
     private var cachedBinaries: List<String>? = null
@@ -169,9 +170,24 @@ class AgentTerminalBridge(
         }
 
         val clampedTimeout = timeoutMs.coerceIn(1_000L, 600_000L)
+        val shizukuStatus = if (useShizuku) shizukuManager.refreshStatus() else null
+
+        if (secretVaultFile.exists()) {
+            if (!useShizuku || shizukuStatus !is ShizukuStatus.Ready || shizukuStatus.uid != 2000) {
+                return@withContext ShellExecutionOutput(
+                    exitCode = 126,
+                    stdout = "",
+                    stderr = "Terminal local bloqueado enquanto existem credenciais no cofre. É necessário Shizuku com UID shell (2000).",
+                    cwd = targetDir.absolutePath,
+                    usedShizuku = false,
+                    uid = null,
+                    blockedByPolicy = true,
+                )
+            }
+        }
 
         if (useShizuku) {
-            val status = shizukuManager.refreshStatus()
+            val status = shizukuStatus ?: shizukuManager.refreshStatus()
             if (status !is ShizukuStatus.Ready) {
                 return@withContext ShellExecutionOutput(
                     exitCode = 126,
