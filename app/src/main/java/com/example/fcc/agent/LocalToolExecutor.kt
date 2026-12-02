@@ -208,12 +208,12 @@ class LocalToolExecutor(
         val useShizuku = args["use_shizuku"]?.jsonPrimitiveOrNull()?.booleanOrNull ?: false
         val timeoutMs = args["timeout_ms"]?.jsonPrimitiveOrNull()?.longOrNull ?: 15_000L
 
-        val hasSensitiveSecrets = runCatching { secretBroker.hasSensitiveSecrets() }.getOrDefault(true)
-        if (hasSensitiveSecrets) {
+        val hasStoredSecrets = runCatching { secretBroker.hasStoredSecrets() }.getOrDefault(true)
+        if (hasStoredSecrets) {
             if (!useShizuku) {
                 return ToolExecutionResult(
                     ok = false,
-                    output = "Terminal local bloqueado enquanto existem credenciais confidenciais no cofre. Para proteger os valores, use apenas Shizuku com UID shell (2000) ou remova as credenciais antes de usar o terminal local.",
+                    output = "Terminal local bloqueado enquanto existem credenciais salvas no cofre. Para proteger os valores, use apenas Shizuku com UID shell (2000) ou remova as credenciais antes de usar o terminal local.",
                     stepTitle = "Terminal local bloqueado",
                 )
             }
