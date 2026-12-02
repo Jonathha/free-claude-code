@@ -176,7 +176,10 @@ object LocalToolRegistry {
                                 put("label", buildJsonObject { put("type", "string") })
                                 put("hint", buildJsonObject { put("type", "string") })
                                 put("placeholder", buildJsonObject { put("type", "string") })
-                                put("secret", buildJsonObject { put("type", "boolean") })
+                                put("secret", buildJsonObject {
+                                    put("type", "boolean")
+                                    put("description", "true para tokens, senhas, chaves, cookies e qualquer dado sensível; false somente para dados explicitamente públicos.")
+                                })
                                 put("multiline", buildJsonObject { put("type", "boolean") })
                                 put("optional", buildJsonObject { put("type", "boolean") })
                                 put("prefix", buildJsonObject { put("type", "string") })
@@ -210,7 +213,7 @@ object LocalToolRegistry {
             put("name", "fetch_url")
             put(
                 "description",
-                "Faz uma requisição HTTP/HTTPS real para qualquer URL da internet e retorna status, final_url, content_type e body (truncado). Use para abrir páginas, consultar APIs, baixar texto e pesquisar na web."
+                "Faz uma requisição HTTP/HTTPS e retorna status, final_url, content_type e body (truncado). Para usar credenciais, coloque {{secret:NOME}} somente em headers ou body: o app injeta o valor apenas em HTTPS para hosts autorizados e redige valores nas respostas. Redirecionamentos não são seguidos."
             )
             put("input_schema", buildJsonObject {
                 put("type", "object")
@@ -225,11 +228,11 @@ object LocalToolRegistry {
                     })
                     put("headers", buildJsonObject {
                         put("type", "object")
-                        put("description", "Cabeçalhos HTTP opcionais (nome -> valor).")
+                        put("description", "Cabeçalhos HTTP opcionais (nome -> valor). Use {{secret:NOME}} para inserir uma credencial autorizada.")
                     })
                     put("body", buildJsonObject {
                         put("type", "string")
-                        put("description", "Corpo da requisição (opcional).")
+                        put("description", "Corpo da requisição (opcional). Placeholders {{secret:NOME}} são substituídos apenas para hosts HTTPS autorizados.")
                     })
                 })
                 put("required", buildJsonArray { add(kotlinx.serialization.json.JsonPrimitive("url")) })
