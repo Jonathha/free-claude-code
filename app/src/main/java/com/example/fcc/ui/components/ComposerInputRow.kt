@@ -41,14 +41,16 @@ internal fun ComposerInputRow(
     onOpenModelPicker: () -> Unit = {},
 ) {
     var focused by remember { mutableStateOf(false) }
-    // O campo cresce ao receber foco; o seletor só aparece nesse estado.
     val textMinHeight by animateDpAsState(
         targetValue = if (focused) 64.dp else 32.dp,
         animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
         label = "composer_text_min_height",
     )
+
     Column(modifier = Modifier.fillMaxWidth()) {
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+        // O campo permanece na mesma posição da árvore Compose nos dois estados.
+        // Assim, a transição não recria o BasicTextField nem perde foco/cursor.
+        Box(modifier = Modifier.fillMaxWidth()) {
             ComposerTextField(
                 draft = draft,
                 onDraftChange = onDraftChange,
@@ -58,37 +60,105 @@ internal fun ComposerInputRow(
                 onSend = onSend,
                 minHeight = textMinHeight,
                 onFocusChanged = { focused = it },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(
+                        if (focused) Modifier
+                        else Modifier.padding(start = 42.dp, end = 92.dp)
+                    ),
+                contentAlignment = if (focused) Alignment.TopStart else Alignment.CenterStart,
             )
-        }
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            ComposerPlusButton(
-                isStreaming = isStreaming,
-                isPreparingImage = isPreparingImage,
-                onPickImage = onPickImage,
-            )
-            Box(
-                modifier = Modifier.weight(1f).padding(start = 4.dp, end = 4.dp),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                ComposerModelPickerVisibility(
-                    visible = focused && modelLabel.isNotBlank(),
-                    label = modelLabel,
-                    enabled = !isStreaming,
-                    onClick = onOpenModelPicker,
+
+            if (!focused) {
+                ComposerControlsRow(
+                    isStreaming = isStreaming,
+                    isPreparingImage = isPreparingImage,
+                    isVoiceListening = isVoiceListening,
+                    voiceLevel = voiceLevel,
+                    canSend = canSend,
+                    onToggleVoice = onToggleVoice,
+                    onPickImage = onPickImage,
+                    onSend = onSend,
+                    onStop = onStop,
+                    modelLabel = modelLabel,
+                    showModelPicker = false,
+                    onOpenModelPicker = onOpenModelPicker,
+                    modifier = Modifier.align(Alignment.Center),
                 )
             }
-            ComposerMicButton(
+        }
+
+        if (focused) {
+            ComposerControlsRow(
+                isStreaming = isStreaming,
+                isPreparingImage = isPreparingImage,
                 isVoiceListening = isVoiceListening,
                 voiceLevel = voiceLevel,
-                isStreaming = isStreaming,
+                canSend = canSend,
                 onToggleVoice = onToggleVoice,
+                onPickImage = onPickImage,
+                onSend = onSend,
+                onStop = onStop,
+                modelLabel = modelLabel,
+                showModelPicker = true,
+                onOpenModelPicker = onOpenModelPicker,
+                modifier = Modifier.fillMaxWidth(),
             )
-            Spacer(modifier = Modifier.width(6.dp))
-            ComposerSendOrStopButton(isStreaming = isStreaming, canSend = canSend, onSend = onSend, onStop = onStop)
         }
     }
 }
 
+@Composable
+private fun ComposerControlsRow(
+    isStreaming: Boolean,
+    isPreparingImage: Boolean,
+    isVoiceListening: Boolean,
+    voiceLevel: Float,
+    canSend: Boolean,
+    onToggleVoice: () -> Unit,
+    onPickImage: () -> Unit,
+    onSend: () -> Unit,
+    onStop: () -> Unit,
+    modelLabel: String,
+    showModelPicker: Boolean,
+    onOpenModelPicker: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ComposerPlusButton(
+            isStreaming = isStreaming,
+            isPreparingImage = isPreparingImage,
+            onPickImage = onPickImage,
+        )
+        Box(
+            modifier = Modifier.weight(1f).padding(start = 4.dp, end = 4.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            ComposerModelPickerVisibility(
+                visible = showModelPicker && modelLabel.isNotBlank(),
+                label = modelLabel,
+                enabled = !isStreaming,
+                onClick = onOpenModelPicker,
+            )
+        }
+        ComposerMicButton(
+            isVoiceListening = isVoiceListening,
+            voiceLevel = voiceLevel,
+            isStreaming = isStreaming,
+            onToggleVoice = onToggleVoice,
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+        ComposerSendOrStopButton(
+            isStreaming = isStreaming,
+            canSend = canSend,
+            onSend = onSend,
+            onStop = onStop,
+        )
+    }
+}
 
 @Composable
 private fun ComposerModelPickerVisibility(
