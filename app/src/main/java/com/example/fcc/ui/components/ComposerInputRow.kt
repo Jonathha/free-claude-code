@@ -41,8 +41,9 @@ internal fun ComposerInputRow(
     onOpenModelPicker: () -> Unit = {},
 ) {
     var focused by remember { mutableStateOf(false) }
+    val expanded = focused || draft.isNotEmpty()
     val textMinHeight by animateDpAsState(
-        targetValue = if (focused) 64.dp else 32.dp,
+        targetValue = if (expanded) 64.dp else 32.dp,
         animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
         label = "composer_text_min_height",
     )
@@ -63,13 +64,13 @@ internal fun ComposerInputRow(
                 modifier = Modifier
                     .fillMaxWidth()
                     .then(
-                        if (focused) Modifier
+                        if (expanded) Modifier
                         else Modifier.padding(start = 48.dp, end = 102.dp)
                     ),
-                contentAlignment = if (focused) Alignment.TopStart else Alignment.CenterStart,
+                contentAlignment = if (expanded) Alignment.TopStart else Alignment.CenterStart,
             )
 
-            if (!focused) {
+            if (!expanded) {
                 ComposerControlsRow(
                     isStreaming = isStreaming,
                     isPreparingImage = isPreparingImage,
@@ -88,7 +89,7 @@ internal fun ComposerInputRow(
             }
         }
 
-        if (focused) {
+        if (expanded) {
             ComposerControlsRow(
                 isStreaming = isStreaming,
                 isPreparingImage = isPreparingImage,
@@ -100,7 +101,7 @@ internal fun ComposerInputRow(
                 onSend = onSend,
                 onStop = onStop,
                 modelLabel = modelLabel,
-                showModelPicker = true,
+                showModelPicker = focused,
                 onOpenModelPicker = onOpenModelPicker,
                 modifier = Modifier.fillMaxWidth(),
             )
