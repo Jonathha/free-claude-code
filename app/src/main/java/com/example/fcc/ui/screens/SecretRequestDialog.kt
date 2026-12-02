@@ -7,12 +7,16 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -23,7 +27,7 @@ import com.example.fcc.secrets.PendingSecretRequest
 internal fun SecretRequestDialog(
     request: PendingSecretRequest,
     onDismiss: () -> Unit,
-    onSubmit: (String, Map<String, String>) -> Unit,
+    onSubmit: (String, Map<String, String>) -> Boolean,
     onCancel: (String) -> Unit,
 ) {
     val values = remember(request.id) {
@@ -31,6 +35,7 @@ internal fun SecretRequestDialog(
             request.spec.fields.forEach { put(it.name, "") }
         }
     }
+    var submissionError by remember(request.id) { mutableStateOf(false) }
     val requiredFieldsReady = request.spec.fields.all { field ->
         field.optional || !values[field.name].isNullOrEmpty()
     }
@@ -48,19 +53,35 @@ internal fun SecretRequestDialog(
                 if (request.spec.message.isNotBlank()) {
                     Text(request.spec.message)
                 }
+                Text(
+                    text = if (request.spec.hosts.isEmpty()) {
+                        "Nenhum host foi autorizado para usar estas credenciais."
+                    } else {
+                        "Uso autorizado somente em: " + request.spec.hosts.joinToString(", ")
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 request.spec.fields.forEach { field ->
                     OutlinedTextField(
                         value = values[field.name].orEmpty(),
                         onValueChange = { value ->
-                            if (value.length <= field.maxLength) values[field.name] = value
+                            if (value.length <= field.maxLength) {
+                                values[field.name] = value
+                                submissionError = false
+                            }
                         },
                         modifier = Modifier.fillMaxWidth(),
                         label = { Text(field.label) },
-                        placeholder = field.placeholder.takeIf { it.isNotBlank() }?.let { hint ->
-                            { Text(hint) }
+                        placeholder = {
+                            if (field.placeholder.isNotBlank()) Text(field.placeholder)
                         },
-                        supportingText = field.hint.takeIf { it.isNotBlank() }?.let { hint ->
-                            { Text(hint) }
+                        supportingText = {
+                            val details = listOfNotNull(
+                                field.hint.takeIf { it.isNotBlank() },
+                                field.prefix.takeIf { it.isNotBlank() }?.let { "Prefixo aplicado: $it" },
+                            ).joinToString(" • ")
+                            if (details.isNotBlank()) Text(details)
                         },
                         singleLine = !field.multiline,
                         minLines = if (field.multiline) 3 else 1,
@@ -72,11 +93,20 @@ internal fun SecretRequestDialog(
                         },
                     )
                 }
+                if (submissionError) {
+                    Text(
+                        text = "Confira os valores informados e tente novamente.",
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
             }
         },
         confirmButton = {
             Button(
-                onClick = { onSubmit(request.id, values.toMap()) },
+                onClick = {
+                    submissionError = !onSubmit(request.id, values.toMap())
+                },
                 enabled = requiredFieldsReady,
             ) {
                 Text(request.spec.submitLabel)
