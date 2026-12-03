@@ -3,6 +3,8 @@ package com.example.fcc.agent
 import com.example.fcc.proxy.WireTranslators.jsonPrimitiveOrNull
 
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.longOrNull

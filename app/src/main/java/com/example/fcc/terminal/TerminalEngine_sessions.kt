@@ -1,5 +1,7 @@
 package com.example.fcc.terminal
 
+import kotlinx.coroutines.launch
+
 internal fun TerminalEngine.newSessionImpl() {
         val nextNum = _sessions.value.size + 1
         val created = createInitialSession(nextNum)

@@ -1,5 +1,7 @@
 package com.example.fcc.terminal
 
+import com.example.fcc.model.ProviderCatalog
+
 
 internal fun TerminalEngine.handleFccDoctorCmd(sessionId: String) {
         val cfg = configStore.current()

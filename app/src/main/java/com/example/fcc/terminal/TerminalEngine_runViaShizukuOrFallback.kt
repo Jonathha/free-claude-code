@@ -1,5 +1,8 @@
 package com.example.fcc.terminal
 
+import com.example.fcc.shizuku.ShizukuStatus
+import java.io.File
+
 
 internal suspend fun TerminalEngine.runViaShizukuOrFallback(sessionId: String, shellCmd: String) {
         val session = _sessions.value.firstOrNull { it.id == sessionId } ?: return

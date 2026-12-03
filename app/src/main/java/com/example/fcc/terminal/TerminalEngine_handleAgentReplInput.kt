@@ -1,5 +1,7 @@
 package com.example.fcc.terminal
 
+import kotlinx.coroutines.launch
+
 import com.example.fcc.model.ReasoningPreference
 internal fun TerminalEngine.handleAgentReplInput(sessionId: String, input: String) {
         val session = _sessions.value.firstOrNull { it.id == sessionId } ?: return

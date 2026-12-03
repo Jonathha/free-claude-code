@@ -1,5 +1,7 @@
 package com.example.fcc.terminal
 
+import com.example.fcc.proxy.ProxyServerState
+
 
 internal fun TerminalEngine.handleFccServerCmd(sessionId: String, args: List<String>) {
         val sub = args.firstOrNull()?.lowercase() ?: "status"

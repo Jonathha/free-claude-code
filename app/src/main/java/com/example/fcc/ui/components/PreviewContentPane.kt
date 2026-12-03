@@ -19,7 +19,7 @@ internal fun PreviewContentPane(
 ) {
     Box(modifier.fillMaxWidth().background(LocalFccColors.current.panel)) {
         if (html.isBlank()) PreviewFailedView("Conteúdo da prévia indisponível.", onReload)
-        else PreviewWebView(html, artifactId, reloadNonce, currentLoadState, onLoadState, onError, onWebView)
+        else PreviewWebView(html, artifactId, reloadNonce, currentLoadState, onLoadState, onError, onWebView, Modifier.fillMaxSize())
         AnimatedVisibility(
             visible = loadState in setOf(PreviewLoadState.INITIALIZING, PreviewLoadState.LOADING, PreviewLoadState.PROCESSING),
             enter = fadeIn(tween(120)), exit = fadeOut(tween(220)),
