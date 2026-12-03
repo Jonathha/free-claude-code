@@ -1,5 +1,6 @@
 package com.example.fcc.ui.components
 
+import android.view.WindowManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
@@ -9,8 +10,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -30,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -86,13 +86,14 @@ fun ChatSidebarDrawerContent(
             onDismissRequest = closeSearch,
             properties = DialogProperties(
                 usePlatformDefaultWidth = false,
-                decorFitsSystemWindows = false,
+                decorFitsSystemWindows = true,
             ),
         ) {
             val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
             SideEffect {
                 dialogWindow?.setWindowAnimations(0)
                 dialogWindow?.setDimAmount(0f)
+                dialogWindow?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
             }
             AnimatedVisibility(
                 visibleState = searchVisibility,
@@ -104,7 +105,7 @@ fun ChatSidebarDrawerContent(
                     modifier = Modifier.fillMaxSize().testTag("conversation_search_screen"),
                     color = colors.panel,
                 ) {
-                    Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
+                    Column(Modifier.fillMaxSize()) {
                         Text(
                             text = if (searchQuery.isBlank()) "Conversas recentes" else "Resultados",
                             style = MaterialTheme.typography.titleSmall,
@@ -130,6 +131,9 @@ fun ChatSidebarDrawerContent(
                             searchOpen = true, searchQuery = searchQuery,
                             onSearchChange = { searchQuery = it }, onToggleSearch = closeSearch,
                             onNewChat = onNewChat, onOpenSettings = onOpenSettings,
+                            modifier = Modifier.align(Alignment.CenterHorizontally)
+                                .widthIn(max = 344.dp)
+                                .padding(start = 10.dp, end = 10.dp, bottom = 16.dp),
                         )
                     }
                 }
