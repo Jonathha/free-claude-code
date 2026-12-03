@@ -3,6 +3,9 @@ package com.example.fcc.ui
 import android.app.Application
 import androidx.lifecycle.viewModelScope
 import com.example.fcc.config.PreparedImageAttachment
+import com.example.fcc.ui.components.cachedChatMarkdown
+import com.example.fcc.ui.screens.AssistantTimelineItem
+import com.example.fcc.ui.screens.buildAssistantTimeline
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -40,6 +43,15 @@ open class FccViewModelChatTurn(application: Application) : FccViewModelChatApiM
 
                 val finalSnap = runtime.agentOrchestrator.runTurn(initialApiMessages) { snap ->
                     updateAssistantMessage(convId, assistantId) { prev -> prev.withSnapshot(snap) }
+                }
+
+                if (!finalSnap.isError) {
+                    // Parseia o markdown final fora da main antes de encerrar o streaming (evita travada no último frame).
+                    withContext(Dispatchers.Default) {
+                        buildAssistantTimeline(finalSnap.text, finalSnap.steps).forEach { item ->
+                            if (item is AssistantTimelineItem.Text) cachedChatMarkdown(item.text)
+                        }
+                    }
                 }
 
                 updateAssistantMessage(convId, assistantId) { prev ->

@@ -59,7 +59,7 @@ internal fun rememberSourceSplit(raw: String): SourceSplit {
 @Composable
 internal fun rememberInlineMarkdown(raw: String, codeBg: Color, codeFg: Color): AnnotatedString {
     val streaming = LocalMarkdownStreaming.current
-    return remember(raw, codeBg, codeFg, streaming) {
+    return remember(raw, codeBg, codeFg) {
         if (streaming) buildInlineMarkdownString(raw, codeBg, codeFg) else cachedInline(raw, codeBg, codeFg)
     }
 }
