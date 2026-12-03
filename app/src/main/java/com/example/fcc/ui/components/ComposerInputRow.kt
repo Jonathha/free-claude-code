@@ -91,7 +91,7 @@ internal fun ComposerInputRow(
                 canSend = canSend,
                 isStreaming = isStreaming,
                 onSend = onSend,
-                minHeight = 38.dp,
+                minHeight = 36.dp,
                 topPadding = 8.dp,
                 onFocusChanged = { focused = it },
                 contentAlignment = Alignment.TopStart,

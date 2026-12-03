@@ -202,6 +202,7 @@ fun ChatScreen(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
+                .background(colors.bg)
                 .onSizeChanged { bottomOverlayHeightPx = it.height },
         ) {
         if (pendingSecretRequest != null) {

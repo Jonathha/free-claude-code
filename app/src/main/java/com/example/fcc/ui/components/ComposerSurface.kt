@@ -31,8 +31,7 @@ internal fun ComposerSurface(content: @Composable ColumnScope.() -> Unit) {
     )
     Surface(
         shape = RoundedCornerShape(28.dp),
-        // Levemente translúcido: as mensagens rolam por baixo e continuam visíveis ao fundo.
-        color = colors.input.copy(alpha = 0.88f),
+        color = colors.input,
         tonalElevation = 0.dp,
         shadowElevation = 0.dp,
         border = BorderStroke(1.dp, borderColor),
@@ -42,7 +41,7 @@ internal fun ComposerSurface(content: @Composable ColumnScope.() -> Unit) {
             .onFocusChanged { focused = it.hasFocus },
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp),
             content = content,
         )
     }
