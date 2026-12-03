@@ -67,7 +67,7 @@ class AgentTerminalBridge(
         cwdRef.set(assetExtractor.workspaceDir.absolutePath)
     }
 
-    suspend fun verifyArm64BinaryExecution(): AgentBinaryExecutionProofResult =
+    internal suspend fun verifyArm64BinaryExecution(): AgentBinaryExecutionProofResult =
         binaryExecutionProof.execute()
 
     fun cancelActiveExecution() {
