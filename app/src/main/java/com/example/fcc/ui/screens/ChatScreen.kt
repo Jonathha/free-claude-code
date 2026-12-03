@@ -184,8 +184,12 @@ fun ChatScreen(
     }
 
     // Follow the streaming answer as it grows: instant, since it runs on every height change.
-    LaunchedEffect(lastMessageHeightPx, bottomOverlayHeightPx, shouldAutoScroll) {
-        if (messages.isNotEmpty() && shouldAutoScroll && !listState.isScrollInProgress) {
+    // Stays out of the way of the glide to a new turn and does nothing when already at the end,
+    // so tokens don't reposition the list (flicker) or interrupt the animation.
+    LaunchedEffect(lastMessageHeightPx, bottomOverlayHeightPx, shouldAutoScroll, autoScrollAnimating) {
+        if (messages.isNotEmpty() && shouldAutoScroll && !autoScrollAnimating &&
+            !listState.isScrollInProgress && listState.canScrollForward
+        ) {
             listState.requestScrollToItem(messages.size)
         }
     }
