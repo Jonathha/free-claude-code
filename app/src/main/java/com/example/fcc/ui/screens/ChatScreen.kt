@@ -160,10 +160,6 @@ fun ChatScreen(
             config.customProviders.any { it.apiKeys.isNotEmpty() }
     }
 
-    LaunchedEffect(messages.firstOrNull()?.id) {
-        if (messages.isNotEmpty()) listState.scrollToItem(0)
-    }
-
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -180,10 +176,7 @@ fun ChatScreen(
                     onOpenModelPicker = onOpenModelPicker,
                     onOpenConnect = onOpenConnect,
                     onOpenAdvancedProviders = onOpenAdvancedProviders,
-                    onStarterPromptClick = { suggestion ->
-                        listState.requestScrollToItem(0)
-                        onSendMessage(suggestion)
-                    },
+                    onStarterPromptClick = { suggestion -> onSendMessage(suggestion) },
                 )
                 Spacer(
                     modifier = Modifier
@@ -257,10 +250,7 @@ fun ChatScreen(
                 )
             },
             onRemoveImage = onRemovePendingImage,
-            onSend = { prompt ->
-                listState.requestScrollToItem(0)
-                onSendMessage(prompt)
-            },
+            onSend = { prompt -> onSendMessage(prompt) },
             onStop = onStopStreaming,
             modelLabel = formatModelFriendly(config.model),
             onOpenModelPicker = onOpenModelPicker,

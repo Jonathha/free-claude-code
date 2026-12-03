@@ -28,9 +28,9 @@ val FccLightMuted = Color(0xFF64646C)
 val FccLightLine = Color(0x140F172A)
 val FccLightLineStrong = Color(0x280F172A)
 
-// Balão da mensagem do usuário: azul suave, discreto
-val FccUserBubbleDark = Color(0xFF2A4365)
-val FccUserBubbleLight = Color(0xFFDCE9FB)
+// Balão da mensagem do usuário: cinza suave, discreto
+val FccUserBubbleDark = Color(0xFF262629)
+val FccUserBubbleLight = Color(0xFFEDEDEA)
 
 // Brand & Semantic Accents (shared)
 val FccAccent = Color(0xFF10B981)

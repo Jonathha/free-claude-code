@@ -35,7 +35,7 @@ internal fun UserChatBubble(message: ChatUiMessage) {
         Column(
             horizontalAlignment = Alignment.End,
             verticalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.widthIn(max = 310.dp),
+            modifier = Modifier.widthIn(max = 560.dp),
         ) {
             if (!message.imagePath.isNullOrBlank()) {
                 Surface(
@@ -54,16 +54,15 @@ internal fun UserChatBubble(message: ChatUiMessage) {
             }
             if (message.text.isNotBlank()) {
                 Surface(
-                    shape = RoundedCornerShape(18.dp),
+                    shape = RoundedCornerShape(20.dp),
                     color = if (colors.isDark) FccUserBubbleDark else FccUserBubbleLight,
-                    border = BorderStroke(1.dp, colors.line),
                 ) {
                     SelectionContainer {
                         Text(
                             text = message.text,
-                            style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 22.sp),
+                            style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 24.sp),
                             color = colors.textStrong,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 11.dp),
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
                         )
                     }
                 }
