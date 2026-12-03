@@ -30,13 +30,20 @@ internal val DEEPSEEK_HOOK_PART_7 = """          if (txt.indexOf('deepthink') !=
         return null;
       }
 
-      var clickedNewChat = clickNewChatIfInSession();
+      var clickedNewChat = continueChatId ? false : clickNewChatIfInSession();
       var attempts = 0;
       var poll = setInterval(function() {
         attempts++;
         if (location.pathname && (location.pathname.indexOf('sign_in') !== -1 || location.pathname.indexOf('/login') !== -1)) {
           clearInterval(poll);
           window.FccDeepSeekBg && window.FccDeepSeekBg.onStreamError(reqId, '${AUTH_ERR_PREFIX}Sessão DeepSeek Web expirada. Conecte novamente.');
+          return;
+        }
+        if (continueChatId && (!location.pathname || location.pathname.indexOf(continueChatId) === -1)) {
+          if (attempts >= 8) {
+            clearInterval(poll);
+            window.FccDeepSeekBg && window.FccDeepSeekBg.onStreamError(reqId, 'O chat do DeepSeek mudou antes do envio (' + location.pathname + '). Tente novamente.');
+          }
           return;
         }
         if (clickedNewChat && attempts <= 6 && location.pathname && location.pathname.indexOf('/a/chat/s/') !== -1) {

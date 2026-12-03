@@ -22,6 +22,8 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
             return AttemptResult.HttpError(401, "Conta DeepSeek Web não conectada.")
         }
         requestMutex.lock()
+        pendingTurn = null
+        turnCompleted = false
         val reqId = UUID.randomUUID().toString().take(12)
         val channel = Channel<DeepSeekStreamEvent>(Channel.UNLIMITED)
         activeStreams[reqId] = channel
@@ -37,7 +39,27 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
             } else {
                 null
             }
-            val promptText = buildDeepSeekWebPrompt(sourceAsAnthropic, terminal)
+            val turns = deepSeekWebTurns(sourceAsAnthropic)
+            val hashes = DeepSeekWebFingerprint.chain(deepSeekWebSystemKey(sourceAsAnthropic), turns)
+            val accountKey = DeepSeekWebFingerprint.sha256Hex(cfg.deepseekWebToken)
+            val taken = chatSessions.take(hashes, turns, target.modelId, accountKey)
+            val follow = if (taken != null && openDeepSeekChat(taken.chatId)) taken else null
+            if (taken != null && follow == null) {
+                logBuffer.info("DeepSeek-Web", "[$reqId] não foi possível reabrir o chat anterior; usando chat novo com histórico.")
+                if (!ensureLoadedReady()) {
+                    cleanupRequest(reqId)
+                    return AttemptResult.NetworkError("Não foi possível carregar chat.deepseek.com em segundo plano.")
+                }
+            }
+            val promptText = if (follow != null) {
+                logBuffer.info("DeepSeek-Web", "[$reqId] continuando chat existente (${follow.newTurns.size} mensagem(ns) nova(s)).")
+                buildDeepSeekWebFollowUp(follow.newTurns, terminal)
+            } else {
+                buildDeepSeekWebPrompt(sourceAsAnthropic, terminal)
+            }
+            if (turns.isNotEmpty()) {
+                pendingTurn = DeepSeekWebPendingTurn(hashes.last(), target.modelId, accountKey)
+            }
             val thinking = target.modelId.contains("reasoner", ignoreCase = true) ||
                 target.modelId.contains("r1", ignoreCase = true) ||
                 target.modelId.contains("thinking", ignoreCase = true) ||
@@ -47,7 +69,7 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
                     ReasoningPreference.MAX,
                 )
 
-            sendDeepSeekPrompt(reqId, promptText, thinking, cfg.deepseekWebToken)
+            sendDeepSeekPrompt(reqId, promptText, thinking, cfg.deepseekWebToken, follow?.chatId)
 
             val firstEvent = withTimeoutOrNull(30_000L) { channel.receive() }
             return handleDeepSeekFirstEvent(

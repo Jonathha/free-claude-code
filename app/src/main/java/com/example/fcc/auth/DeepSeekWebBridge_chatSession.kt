@@ -1,0 +1,67 @@
+package com.example.fcc.auth
+
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+
+/**
+ * Deixa o WebView em /a/chat/s/<chatId>. Devolve false se não for possível confirmar
+ * que a página está nesse chat (quem chama volta pro comportamento de chat novo).
+ */
+internal suspend fun DeepSeekWebBridge.openDeepSeekChat(chatId: String): Boolean {
+    val pending = withContext(Dispatchers.Main) {
+        val wv = ensureWebViewOnMain()
+        attachToHostIfAvailable(wv)
+        if (deepSeekChatIdFromUrl(wv.url) == chatId && pageReadyOk) {
+            null
+        } else {
+            authReloadedOnce = false
+            pageReadyOk = false
+            CompletableDeferred<Boolean>().also {
+                pageReadyDeferred = it
+                wv.loadUrl(deepSeekChatUrl(WebAccountAuthManager.DEEPSEEK_WEB_URL, chatId))
+            }
+        }
+    }
+    if (pending != null) {
+        val ok = withTimeoutOrNull(20_000L) { pending.await() } == true
+        if (!ok) {
+            pageReadyOk = false
+            if (pageReadyDeferred === pending && !pending.isCompleted) {
+                pending.complete(false)
+                pageReadyDeferred = null
+            }
+            return false
+        }
+    }
+    return withContext(Dispatchers.Main) { deepSeekChatIdFromUrl(bgWebView?.url) == chatId }
+}
+
+/**
+ * Fecha o turno: se o DeepSeek terminou a resposta normalmente, grava em qual chat a conversa
+ * ficou (lido da URL do WebView). Sempre libera a requisição no final.
+ */
+internal suspend fun DeepSeekWebBridge.finishDeepSeekTurn(reqId: String) {
+    val pending = pendingTurn
+    val completed = turnCompleted
+    pendingTurn = null
+    turnCompleted = false
+    try {
+        if (pending != null && completed) {
+            runCatching {
+                val url = withContext(NonCancellable + Dispatchers.Main) { bgWebView?.url }
+                val chatId = deepSeekChatIdFromUrl(url)
+                if (chatId != null) {
+                    chatSessions.put(
+                        pending.key,
+                        DeepSeekWebChatSessions.Entry(chatId, pending.modelId, pending.accountKey),
+                    )
+                }
+            }
+        }
+    } finally {
+        cleanupRequest(reqId)
+    }
+}

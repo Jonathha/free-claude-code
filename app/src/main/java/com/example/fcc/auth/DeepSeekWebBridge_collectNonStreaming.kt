@@ -17,6 +17,7 @@ internal suspend fun DeepSeekWebBridge.collectNonStreaming(
     ): AttemptResult {
         return try {
             val sink = DeepSeekWebSseRelay(requestedModel) {}
+            sink.onFinishedNormally = { turnCompleted = true }
             if (firstEvent is DeepSeekStreamEvent.Line && !sink.onSseLine(firstEvent.line)) {
                 sink.streamErrorMessage?.let { return AttemptResult.HttpError(502, it) }
             }
@@ -39,6 +40,6 @@ internal suspend fun DeepSeekWebBridge.collectNonStreaming(
             }
             buildDeepSeekNonStreamingSuccess(sink, clientFormat, target, requestedModel)
         } finally {
-            cleanupRequest(reqId)
+            finishDeepSeekTurn(reqId)
         }
     }

@@ -20,6 +20,7 @@ internal suspend fun DeepSeekWebBridge.streamToClient(
         }
 
         val sink = DeepSeekWebSseRelay(requestedModel) {}
+        sink.onFinishedNormally = { turnCompleted = true }
         if (firstEvent is DeepSeekStreamEvent.Line) sink.onSseLine(firstEvent.line)
         while (true) {
             val ev = withTimeoutOrNull(90_000L) { channel.receiveCatching().getOrNull() } ?: break

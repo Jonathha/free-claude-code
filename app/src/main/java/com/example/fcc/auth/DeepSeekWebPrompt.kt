@@ -22,13 +22,7 @@ internal fun buildDeepSeekWebPrompt(
         systemRaw
     }
 
-    val msgs = (sourceAsAnthropic["messages"] as? JsonArray).orEmpty()
-    val turns = msgs.mapNotNull { el ->
-        val obj = el as? JsonObject ?: return@mapNotNull null
-        val role = obj["role"]?.jsonPrimitiveOrNull()?.contentOrNull ?: "user"
-        val text = extractMessageText(obj["content"]).trim()
-        if (text.isBlank()) null else role to text
-    }
+    val turns = deepSeekWebTurns(sourceAsAnthropic)
 
     if (turns.isEmpty()) return customSystem.ifBlank { "Olá" }
 
@@ -53,6 +47,47 @@ internal fun buildDeepSeekWebPrompt(
             append("Usuário: ").append(turns.last().second)
         }
     }.trim()
+}
+
+internal fun deepSeekWebTurns(sourceAsAnthropic: JsonObject): List<DeepSeekTurn> {
+    val msgs = (sourceAsAnthropic["messages"] as? JsonArray).orEmpty()
+    return msgs.mapNotNull { el ->
+        val obj = el as? JsonObject ?: return@mapNotNull null
+        val role = obj["role"]?.jsonPrimitiveOrNull()?.contentOrNull ?: "user"
+        val text = extractMessageText(obj["content"]).trim()
+        if (text.isBlank()) null else role to text
+    }
+}
+
+private const val DEEPSEEK_BUILT_IN_AGENT_KEY = "[agente-embutido]"
+
+/**
+ * Parte do system que identifica a conversa. O prompt do agente embutido muda por data/cwd,
+ * mas só vale na primeira mensagem do chat, então entra como chave fixa.
+ */
+internal fun deepSeekWebSystemKey(sourceAsAnthropic: JsonObject): String {
+    val systemRaw = extractSystemString(sourceAsAnthropic["system"]).trim()
+    return if (systemRaw.contains("[IDENTIDADE E FLUXO DO AGENTE]")) DEEPSEEK_BUILT_IN_AGENT_KEY else systemRaw
+}
+
+/** Mensagem para um chat do DeepSeek que já tem o histórico: só os turnos novos. */
+internal fun buildDeepSeekWebFollowUp(
+    newTurns: List<DeepSeekTurn>,
+    terminal: DeepSeekWebTerminal? = null,
+): String {
+    val body = if (newTurns.size == 1) {
+        newTurns.first().second
+    } else {
+        buildString {
+            newTurns.dropLast(1).forEach { (role, text) ->
+                val label = if (role == "assistant") "Assistente" else "Usuário"
+                append(label).append(": ").append(text).append("\n\n")
+            }
+            append("Usuário: ").append(newTurns.last().second)
+        }
+    }
+    val notice = terminal?.followUpNotice ?: return body.trim()
+    return "[Instruções]\n$notice\n\n$body".trim()
 }
 
 private fun extractSystemString(el: kotlinx.serialization.json.JsonElement?): String {

@@ -5,7 +5,7 @@ internal val DEEPSEEK_HOOK_PART_5 = """      }
     };
   }
 
-  window.__fccSendPrompt = function(reqId, promptText, thinkingEnabled, cfgToken) {
+  window.__fccSendPrompt = function(reqId, promptText, thinkingEnabled, cfgToken, continueChatId) {
     try {
       var rawToken = '';
       try {

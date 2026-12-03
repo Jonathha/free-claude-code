@@ -12,6 +12,7 @@ internal suspend fun DeepSeekWebBridge.streamAnthropicToClient(
     emitLine: suspend (String) -> Unit,
 ) {
     val relay = DeepSeekWebSseRelay(requestedModel, terminal, emitLine)
+    relay.onFinishedNormally = { turnCompleted = true }
     relay.start()
     if (firstEvent is DeepSeekStreamEvent.Line && !relay.onSseLine(firstEvent.line)) {
         relay.streamErrorMessage?.let { emitAnthropicErrorEvent(it, emitLine) }

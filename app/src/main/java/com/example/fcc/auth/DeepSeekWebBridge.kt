@@ -38,6 +38,14 @@ class DeepSeekWebBridge(
     @Volatile
     internal var authReloadedOnce = false
 
+    internal val chatSessions = DeepSeekWebChatSessions()
+
+    @Volatile
+    internal var pendingTurn: DeepSeekWebPendingTurn? = null
+
+    @Volatile
+    internal var turnCompleted: Boolean = false
+
     fun attachHostContainer(host: ViewGroup) = attachHostContainerImpl(host)
 
     fun detachHostContainer(host: ViewGroup) = detachHostContainerImpl(host)

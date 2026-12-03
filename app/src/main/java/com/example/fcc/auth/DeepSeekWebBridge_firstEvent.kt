@@ -38,7 +38,7 @@ internal suspend fun DeepSeekWebBridge.handleDeepSeekFirstEvent(
                     try {
                         streamToClient(channel, firstEvent, clientFormat, requestedModel, terminal, emitLine)
                     } finally {
-                        cleanupRequest(reqId)
+                        finishDeepSeekTurn(reqId)
                     }
                 }
             )

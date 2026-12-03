@@ -34,6 +34,9 @@ internal class DeepSeekWebSseRelay(
     val collectedText = StringBuilder()
     val collectedThinking = StringBuilder()
 
+    /** Chamado uma vez quando o DeepSeek sinaliza o fim normal da resposta (FINISHED, [DONE] ou stop). */
+    var onFinishedNormally: (() -> Unit)? = null
+
     suspend fun start() {
         if (started) return
         started = true
@@ -90,6 +93,7 @@ internal class DeepSeekWebSseRelay(
     suspend fun finish(allowTerminalCall: Boolean = false) {
         if (finished) return
         finished = true
+        if (allowTerminalCall && streamErrorMessage == null) onFinishedNormally?.invoke()
         if (!started) start()
         val pendingText = terminalFrame?.toString().orEmpty()
         terminalFrame = null
