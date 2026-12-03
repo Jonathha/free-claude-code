@@ -61,6 +61,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -194,6 +195,20 @@ fun ChatScreen(
         }
     }
 
+    // Called during composition of each streamed update (before that frame's layout), so the list
+    // is pinned to the end in the same frame the text grows. Doing it from onSizeChanged lands one
+    // frame late: the new line is drawn below the fold first and then jumps up (flicker per token).
+    val currentMessageCount by rememberUpdatedState(messages.size)
+    val followStreamingContent: () -> Unit = remember(listState) {
+        {
+            if (currentMessageCount > 0 && shouldAutoScroll && !autoScrollAnimating &&
+                !listState.isScrollInProgress
+            ) {
+                listState.requestScrollToItem(currentMessageCount)
+            }
+        }
+    }
+
     // A new turn (sent message / answer placeholder) glides into view; opening or switching a
     // conversation still jumps straight to the end.
     LaunchedEffect(messages.size) {
@@ -260,6 +275,7 @@ fun ChatScreen(
                     onOpenPreview = onOpenPreview,
                     bottomOverlayHeightPx = { bottomOverlayHeightPx },
                     onLastMessageHeightChanged = { lastMessageHeightPx = it },
+                    onStreamingContentChanged = followStreamingContent,
                 )
             }
         }

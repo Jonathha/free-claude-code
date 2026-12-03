@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -21,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import com.example.fcc.agent.PreviewArtifactRecord
 import com.example.fcc.ui.ChatUiMessage
 import com.example.fcc.ui.components.ConnectInitialTarget
+import com.example.fcc.ui.components.LocalStreamingContentChanged
 import com.example.fcc.ui.components.prewarmChatMarkdown
 import com.example.ui.theme.LocalFccColors
 import kotlinx.coroutines.Dispatchers
@@ -36,6 +38,7 @@ internal fun ColumnScope.ChatScreenMessageList(
     onOpenPreview: (PreviewArtifactRecord) -> Unit,
     bottomOverlayHeightPx: () -> Int,
     onLastMessageHeightChanged: (Int) -> Unit,
+    onStreamingContentChanged: () -> Unit,
 ) {
     // Parse finished answers off the main thread so scrolling them back into view is only cache lookups.
     // Keyed on what changes when answers finish or the conversation switches, not on every streamed token.
@@ -60,6 +63,7 @@ internal fun ColumnScope.ChatScreenMessageList(
             }
         }
     }
+    CompositionLocalProvider(LocalStreamingContentChanged provides onStreamingContentChanged) {
     LazyColumn(
         state = listState,
         modifier = Modifier
@@ -116,5 +120,6 @@ internal fun ColumnScope.ChatScreenMessageList(
                     },
             )
         }
+    }
     }
 }

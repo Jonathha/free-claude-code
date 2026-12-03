@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -26,7 +27,11 @@ fun ChatMarkdownContent(
         val parsed by produceState(emptyList<MarkdownBlock>(), text) {
             value = withContext(Dispatchers.Default) { parseChatMarkdown(text) }
         }
-        parsed
+        val onContentChanged = LocalStreamingContentChanged.current
+        val current = parsed
+        // Runs after the new blocks are composed and before they are laid out, same frame.
+        SideEffect { if (current.isNotEmpty()) onContentChanged?.invoke() }
+        current
     } else {
         // Usually a cache hit: finished answers are pre-parsed off the main thread by the message list.
         remember(text) { cachedChatMarkdown(text) }
