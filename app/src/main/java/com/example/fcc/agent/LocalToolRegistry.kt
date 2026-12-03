@@ -51,6 +51,18 @@ object LocalToolRegistry {
         })
 
         add(buildJsonObject {
+            put("name", "verify_arm64_binary_execution")
+            put(
+                "description",
+                "Prova de execução ARM64: copia o toybox fornecido pelo Android para os arquivos privados do app, compara o SHA-256 da origem e da cópia e executa somente `toybox echo FCC_ARM64_EXEC_OK`. Respeita o mesmo bloqueio do terminal enquanto houver credenciais salvas. Não recebe comandos nem caminhos do modelo."
+            )
+            put("input_schema", buildJsonObject {
+                put("type", "object")
+                put("properties", buildJsonObject {})
+            })
+        })
+
+        add(buildJsonObject {
             put("name", "list_directory")
             put(
                 "description",

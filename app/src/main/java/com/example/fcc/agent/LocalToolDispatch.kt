@@ -8,6 +8,7 @@ internal suspend fun LocalToolExecutor.executeTool(toolName: String, args: JsonO
         val result = when (toolName) {
             "get_environment_capabilities" -> executeCapabilities()
             "run_terminal_command" -> executeTerminal(args)
+            "verify_arm64_binary_execution" -> executeArm64BinaryExecutionProof()
             "list_directory" -> executeListDirectory(args)
             "read_file" -> executeReadFile(args)
             "write_file" -> executeWriteFile(args)

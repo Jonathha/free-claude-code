@@ -23,6 +23,11 @@ internal fun describePendingStepImpl(toolName: String, args: JsonObject): Triple
             AgentStepIconKind.TERMINAL,
         )
     }
+    "verify_arm64_binary_execution" -> Triple(
+        "Verificando execução ARM64",
+        "Toybox do Android • SHA-256 • arquivos privados do app",
+        AgentStepIconKind.TERMINAL,
+    )
     "list_directory" -> {
         val path = args["path"]?.jsonPrimitiveOrNull()?.contentOrNull ?: "."
         Triple("Listando arquivos", path, AgentStepIconKind.FILE)

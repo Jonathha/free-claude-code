@@ -48,6 +48,7 @@ class AgentTerminalBridge(
     private val secretVaultTemporaryFile = File(context.noBackupFilesDir, "fcc_secret_vault.bin.tmp")
     private val secretVaultArtifactsPresent: Boolean
         get() = secretVaultFile.exists() || secretVaultTemporaryFile.exists()
+    private val binaryExecutionProof = AgentBinaryExecutionProof(context) { secretVaultArtifactsPresent }
 
     @Volatile
     private var cachedBinaries: List<String>? = null
@@ -65,6 +66,9 @@ class AgentTerminalBridge(
         assetExtractor.workspaceDir.mkdirs()
         cwdRef.set(assetExtractor.workspaceDir.absolutePath)
     }
+
+    suspend fun verifyArm64BinaryExecution(): AgentBinaryExecutionProofResult =
+        binaryExecutionProof.execute()
 
     fun cancelActiveExecution() {
         activeProcess.getAndSet(null)?.let { proc ->
