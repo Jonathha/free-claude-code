@@ -195,9 +195,8 @@ fun ChatScreen(
         }
     }
 
-    // Called during composition of each streamed update (before that frame's layout), so the list
-    // is pinned to the end in the same frame the text grows. Doing it from onSizeChanged lands one
-    // frame late: the new line is drawn below the fold first and then jumps up (flicker per token).
+    // Called after the current markdown parse is composed and before layout, so scrolling follows
+    // the rendered text instead of a previous parse result.
     val currentMessageCount by rememberUpdatedState(messages.size)
     val followStreamingContent: () -> Unit = remember(listState) {
         {

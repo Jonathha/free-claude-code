@@ -51,10 +51,7 @@ private fun cachedInline(raw: String, codeBg: Color, codeFg: Color): AnnotatedSt
 /** True while the surrounding markdown is still streaming; set by [ChatMarkdownContent]. */
 internal val LocalMarkdownStreaming = compositionLocalOf { false }
 
-/**
- * Called by [ChatMarkdownContent] after each streamed update is composed, before that frame's layout,
- * so the chat list can follow the growing answer in the same frame instead of one frame late.
- */
+/** Called by [ChatMarkdownContent] after current streamed markdown is composed and before layout. */
 val LocalStreamingContentChanged = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 @Composable
