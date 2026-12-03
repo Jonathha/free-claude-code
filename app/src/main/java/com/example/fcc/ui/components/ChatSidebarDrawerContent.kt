@@ -12,7 +12,11 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -53,6 +57,8 @@ fun ChatSidebarDrawerContent(
     onOpenSettings: () -> Unit,
 ) {
     val colors = LocalFccColors.current
+    val activityTopInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val activityBottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val dateFmt = remember { SimpleDateFormat("dd/MM HH:mm", Locale.getDefault()) }
     val searchVisibility = remember { MutableTransitionState(false) }
     var searchQuery by remember { mutableStateOf("") }
@@ -110,7 +116,13 @@ fun ChatSidebarDrawerContent(
                     modifier = Modifier.fillMaxSize().testTag("conversation_search_screen"),
                     color = colors.panel,
                 ) {
-                    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
+                    val imeInset = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
+                    Column(
+                        Modifier.fillMaxSize().padding(
+                            top = activityTopInset,
+                            bottom = maxOf(activityBottomInset, imeInset),
+                        ),
+                    ) {
                         Text(
                             text = if (searchQuery.isBlank()) "Conversas recentes" else "Resultados",
                             style = MaterialTheme.typography.titleSmall,
