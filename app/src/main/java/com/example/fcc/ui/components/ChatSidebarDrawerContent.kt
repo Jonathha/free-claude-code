@@ -1,6 +1,5 @@
 package com.example.fcc.ui.components
 
-import android.os.Build
 import android.view.WindowManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
@@ -102,9 +101,7 @@ fun ChatSidebarDrawerContent(
             SideEffect {
                 dialogWindow?.setWindowAnimations(0)
                 dialogWindow?.setDimAmount(0f)
-                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
-                    dialogWindow?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-                }
+                dialogWindow?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
             }
             AnimatedVisibility(
                 visibleState = searchVisibility,
