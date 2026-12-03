@@ -61,10 +61,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -140,11 +138,7 @@ fun ChatScreen(
     }
     var draft by rememberSaveable { mutableStateOf("") }
     val listState = rememberLazyListState()
-    var shouldAutoScroll by remember { mutableStateOf(true) }
-    var lastMessageHeightPx by remember { mutableIntStateOf(0) }
     var bottomOverlayHeightPx by remember { mutableIntStateOf(0) }
-    var autoScrollAnimating by remember { mutableStateOf(false) }
-    var lastMessageCount by remember { mutableIntStateOf(messages.size) }
     var summaryTargetMessageId by remember { mutableStateOf<String?>(null) }
     var showSecretRequestDialog by remember { mutableStateOf(false) }
     var showSecretManagementDialog by remember { mutableStateOf(false) }
@@ -174,64 +168,15 @@ fun ChatScreen(
             config.customProviders.any { it.apiKeys.isNotEmpty() }
     }
 
-    LaunchedEffect(listState) {
-        snapshotFlow { listState.isScrollInProgress to listState.canScrollForward }
-            .collect { (scrolling, canScrollForward) ->
-                // Our own smooth scroll to a new message is not the user scrolling away.
-                if (autoScrollAnimating) return@collect
-                if (scrolling && canScrollForward) shouldAutoScroll = false
-                if (!scrolling && !canScrollForward) shouldAutoScroll = true
-            }
-    }
-
-    // Follow the streaming answer as it grows: instant, since it runs on every height change.
-    // Stays out of the way of the glide to a new turn and does nothing when already at the end,
-    // so tokens don't reposition the list (flicker) or interrupt the animation.
-    LaunchedEffect(lastMessageHeightPx, bottomOverlayHeightPx, shouldAutoScroll, autoScrollAnimating) {
-        if (messages.isNotEmpty() && shouldAutoScroll && !autoScrollAnimating &&
-            !listState.isScrollInProgress && listState.canScrollForward
-        ) {
-            listState.requestScrollToItem(messages.size)
-        }
-    }
-
-    // Called after the current markdown parse is composed and before layout, so scrolling follows
-    // the rendered text instead of a previous parse result.
-    val currentMessageCount by rememberUpdatedState(messages.size)
-    val followStreamingContent: () -> Unit = remember(listState) {
-        {
-            if (currentMessageCount > 0 && shouldAutoScroll && !autoScrollAnimating &&
-                !listState.isScrollInProgress
-            ) {
-                listState.requestScrollToItem(currentMessageCount)
-            }
-        }
-    }
-
-    // A new turn (sent message / answer placeholder) glides into view; opening or switching a
-    // conversation still jumps straight to the end.
-    LaunchedEffect(messages.size) {
-        val previous = lastMessageCount
-        lastMessageCount = messages.size
-        if (messages.isEmpty() || !shouldAutoScroll) return@LaunchedEffect
-        val isNewTurn = previous > 0 && messages.size - previous in 1..2
-        if (isNewTurn) {
-            autoScrollAnimating = true
-            try {
-                listState.animateScrollToItem(messages.size)
-            } finally {
-                autoScrollAnimating = false
-            }
-        } else if (!listState.isScrollInProgress) {
-            listState.requestScrollToItem(messages.size)
-        }
+    LaunchedEffect(messages.firstOrNull()?.id) {
+        if (messages.isNotEmpty()) listState.scrollToItem(0)
     }
 
     val submitCurrentMessage = {
         val currentDraft = draft
         if ((currentDraft.isNotBlank() || pendingAttachment != null) && !isStreaming && !isPreparingImage) {
             draft = ""
-            shouldAutoScroll = true
+            listState.requestScrollToItem(0)
             onSendMessage(currentDraft)
         }
     }
@@ -253,7 +198,7 @@ fun ChatScreen(
                     onOpenConnect = onOpenConnect,
                     onOpenAdvancedProviders = onOpenAdvancedProviders,
                     onStarterPromptClick = { suggestion ->
-                        shouldAutoScroll = true
+                        listState.requestScrollToItem(0)
                         onSendMessage(suggestion)
                     },
                 )
@@ -273,8 +218,6 @@ fun ChatScreen(
                     onOpenSummary = { summaryTargetMessageId = it },
                     onOpenPreview = onOpenPreview,
                     bottomOverlayHeightPx = { bottomOverlayHeightPx },
-                    onLastMessageHeightChanged = { lastMessageHeightPx = it },
-                    onStreamingContentChanged = followStreamingContent,
                 )
             }
         }

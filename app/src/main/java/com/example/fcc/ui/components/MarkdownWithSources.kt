@@ -10,7 +10,7 @@ import androidx.compose.ui.unit.dp
 internal fun MarkdownWithSources(raw: String, content: @Composable (String) -> Unit) {
     val split = rememberSourceSplit(raw)
     if (split.sources.isEmpty()) {
-        content(raw)
+        content(split.text)
         return
     }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

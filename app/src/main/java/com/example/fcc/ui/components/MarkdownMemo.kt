@@ -3,7 +3,6 @@ package com.example.fcc.ui.components
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 
@@ -51,13 +50,10 @@ private fun cachedInline(raw: String, codeBg: Color, codeFg: Color): AnnotatedSt
 /** True while the surrounding markdown is still streaming; set by [ChatMarkdownContent]. */
 internal val LocalMarkdownStreaming = compositionLocalOf { false }
 
-/** Called by [ChatMarkdownContent] after current streamed markdown is composed and before layout. */
-val LocalStreamingContentChanged = staticCompositionLocalOf<(() -> Unit)?> { null }
-
 @Composable
 internal fun rememberSourceSplit(raw: String): SourceSplit {
     val streaming = LocalMarkdownStreaming.current
-    return remember(raw, streaming) { if (streaming) computeSourceSplit(raw) else cachedSourceSplit(raw) }
+    return remember(raw, streaming) { if (streaming) computeSourceSplit(streamingSourceText(raw)) else cachedSourceSplit(raw) }
 }
 
 @Composable

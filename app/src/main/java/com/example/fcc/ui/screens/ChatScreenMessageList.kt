@@ -12,17 +12,14 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
 import com.example.fcc.agent.PreviewArtifactRecord
 import com.example.fcc.ui.ChatUiMessage
 import com.example.fcc.ui.components.ConnectInitialTarget
-import com.example.fcc.ui.components.LocalStreamingContentChanged
 import com.example.fcc.ui.components.prewarmChatMarkdown
 import com.example.ui.theme.LocalFccColors
 import kotlinx.coroutines.Dispatchers
@@ -37,8 +34,6 @@ internal fun ColumnScope.ChatScreenMessageList(
     onOpenSummary: (String) -> Unit,
     onOpenPreview: (PreviewArtifactRecord) -> Unit,
     bottomOverlayHeightPx: () -> Int,
-    onLastMessageHeightChanged: (Int) -> Unit,
-    onStreamingContentChanged: () -> Unit,
 ) {
     // Parse finished answers off the main thread so scrolling them back into view is only cache lookups.
     // Keyed on what changes when answers finish or the conversation switches, not on every streamed token.
@@ -63,9 +58,9 @@ internal fun ColumnScope.ChatScreenMessageList(
             }
         }
     }
-    CompositionLocalProvider(LocalStreamingContentChanged provides onStreamingContentChanged) {
     LazyColumn(
         state = listState,
+        reverseLayout = true,
         modifier = Modifier
             .weight(1f)
             .fillMaxWidth(),
@@ -75,26 +70,30 @@ internal fun ColumnScope.ChatScreenMessageList(
             end = 18.dp,
             bottom = 14.dp,
         ),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.Top),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        item(key = "bottom_overlay_spacer", contentType = "bottom_spacer") {
+            Spacer(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .layout { _, constraints ->
+                        val h = bottomOverlayHeightPx().coerceAtLeast(0)
+                        layout(constraints.maxWidth, h) {}
+                    },
+            )
+        }
         items(
-            items = messages,
+            items = messages.asReversed(),
             key = { it.id },
             contentType = { it.role },
         ) { msg ->
-            val sizeObserver = if (msg.id == messages.lastOrNull()?.id) {
-                Modifier.onSizeChanged { onLastMessageHeightChanged(it.height) }
-            } else {
-                Modifier
-            }
             Box(
                 modifier = Modifier
                     // Newly added messages fade in; existing ones never move or animate on scroll.
                     .animateItem(fadeInSpec = tween(220), placementSpec = null, fadeOutSpec = null)
                     .widthIn(max = 720.dp)
                     .fillMaxWidth()
-                    .then(sizeObserver),
             ) {
                 if (msg.role == "user") {
                     UserChatBubble(message = msg)
@@ -110,16 +109,6 @@ internal fun ColumnScope.ChatScreenMessageList(
                 }
             }
         }
-        item(key = "bottom_overlay_spacer", contentType = "bottom_spacer") {
-            Spacer(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .layout { _, constraints ->
-                        val h = bottomOverlayHeightPx().coerceAtLeast(0)
-                        layout(constraints.maxWidth, h) {}
-                    },
-            )
-        }
-    }
+
     }
 }
