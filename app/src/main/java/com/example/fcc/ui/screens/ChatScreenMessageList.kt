@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
@@ -58,6 +59,7 @@ internal fun ColumnScope.ChatScreenMessageList(
             }
         }
     }
+    val recentPrompts = remember(listState, messages.firstOrNull()?.id) { RecentPromptItems() }
     LazyColumn(
         state = listState,
         reverseLayout = true,
@@ -96,6 +98,7 @@ internal fun ColumnScope.ChatScreenMessageList(
                     .fillMaxWidth()
             ) {
                 if (msg.role == "user") {
+                    recentPrompts.RetainItem(msg.id)
                     UserChatBubble(message = msg)
                 } else {
                     AssistantChatBubble(
