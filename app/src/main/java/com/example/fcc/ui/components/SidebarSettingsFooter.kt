@@ -12,7 +12,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
@@ -26,7 +25,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import com.example.ui.theme.LocalFccColors
+import com.example.R
 
 @Composable
 internal fun SidebarSettingsFooter(
@@ -83,16 +84,16 @@ internal fun SidebarSettingsFooter(
             Surface(
                 onClick = onNewChat,
                 shape = CircleShape,
-                color = colors.accent,
+                color = colors.textStrong,
                 shadowElevation = 3.dp,
                 modifier = Modifier.size(48.dp).testTag("sidebar_new_chat_button"),
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        Icons.Outlined.Edit,
+                        painter = painterResource(R.drawable.ic_sidebar_notebook_pencil),
                         contentDescription = "Nova conversa",
                         tint = colors.bg,
-                        modifier = Modifier.size(21.dp),
+                        modifier = Modifier.size(24.dp),
                     )
                 }
             }

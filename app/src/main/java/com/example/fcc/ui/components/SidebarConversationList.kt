@@ -24,6 +24,7 @@ internal fun ColumnScope.SidebarConversationList(
     dateFmt: SimpleDateFormat,
     onSelectConversation: (String) -> Unit,
     onDeleteConversation: (String) -> Unit,
+    emptyText: String = "Suas conversas salvas aparecerão aqui.",
 ) {
     val colors = LocalFccColors.current
     if (conversations.isEmpty()) {
@@ -32,7 +33,7 @@ internal fun ColumnScope.SidebarConversationList(
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                text = "Suas conversas salvas aparecerão aqui.",
+                text = emptyText,
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.muted,
             )
