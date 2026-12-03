@@ -10,7 +10,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
@@ -19,6 +21,10 @@ import androidx.compose.ui.unit.dp
 import com.example.fcc.agent.PreviewArtifactRecord
 import com.example.fcc.ui.ChatUiMessage
 import com.example.fcc.ui.components.ConnectInitialTarget
+import com.example.fcc.ui.components.prewarmChatMarkdown
+import com.example.ui.theme.LocalFccColors
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 internal fun ColumnScope.ChatScreenMessageList(
@@ -31,6 +37,29 @@ internal fun ColumnScope.ChatScreenMessageList(
     bottomOverlayHeightPx: () -> Int,
     onLastMessageHeightChanged: (Int) -> Unit,
 ) {
+    // Parse finished answers off the main thread so scrolling them back into view is only cache lookups.
+    // Keyed on what changes when answers finish or the conversation switches, not on every streamed token.
+    val colors = LocalFccColors.current
+    LaunchedEffect(
+        messages.size,
+        messages.firstOrNull()?.id,
+        messages.lastOrNull()?.isStreaming,
+        colors.panelStrong,
+        colors.textStrong,
+    ) {
+        val snapshot = messages
+        withContext(Dispatchers.Default) {
+            // Newest first: those are the ones on screen right after opening a conversation.
+            for (msg in snapshot.asReversed()) {
+                if (msg.role == "user" || msg.isStreaming || msg.isError) continue
+                buildAssistantTimeline(msg.text, msg.agentSteps).forEach { item ->
+                    if (item is AssistantTimelineItem.Text) {
+                        prewarmChatMarkdown(item.text, colors.panelStrong, colors.textStrong)
+                    }
+                }
+            }
+        }
+    }
     LazyColumn(
         state = listState,
         modifier = Modifier
@@ -55,7 +84,14 @@ internal fun ColumnScope.ChatScreenMessageList(
             } else {
                 Modifier
             }
-            Box(modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth().then(sizeObserver)) {
+            Box(
+                modifier = Modifier
+                    // Newly added messages fade in; existing ones never move or animate on scroll.
+                    .animateItem(fadeInSpec = tween(220), placementSpec = null, fadeOutSpec = null)
+                    .widthIn(max = 720.dp)
+                    .fillMaxWidth()
+                    .then(sizeObserver),
+            ) {
                 if (msg.role == "user") {
                     UserChatBubble(message = msg)
                 } else {

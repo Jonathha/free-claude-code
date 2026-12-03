@@ -11,10 +11,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontStyle
@@ -24,9 +22,7 @@ import com.example.ui.theme.FccSemanticColors
 
 @Composable
 internal fun MarkdownQuoteBlock(text: String, colors: FccSemanticColors) {
-    val styled = remember(text, colors.panelStrong, colors.textStrong) {
-        buildInlineMarkdownString(text, colors.panelStrong, colors.textStrong)
-    }
+    val styled = rememberInlineMarkdown(text, colors.panelStrong, colors.textStrong)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -41,12 +37,11 @@ internal fun MarkdownQuoteBlock(text: String, colors: FccSemanticColors) {
                 .background(colors.lineStrong),
         )
         Spacer(modifier = Modifier.width(12.dp))
-        SelectionContainer(modifier = Modifier.weight(1f)) {
-            Text(
-                text = styled,
-                style = EditorialBodyStyle.copy(fontStyle = FontStyle.Italic),
-                color = colors.textStrong.copy(alpha = 0.88f),
-            )
-        }
+        Text(
+            text = styled,
+            style = EditorialBodyStyle.copy(fontStyle = FontStyle.Italic),
+            color = colors.textStrong.copy(alpha = 0.88f),
+            modifier = Modifier.weight(1f),
+        )
     }
 }

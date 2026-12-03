@@ -142,6 +142,8 @@ fun ChatScreen(
     var shouldAutoScroll by remember { mutableStateOf(true) }
     var lastMessageHeightPx by remember { mutableIntStateOf(0) }
     var bottomOverlayHeightPx by remember { mutableIntStateOf(0) }
+    var autoScrollAnimating by remember { mutableStateOf(false) }
+    var lastMessageCount by remember { mutableIntStateOf(messages.size) }
     var summaryTargetMessageId by remember { mutableStateOf<String?>(null) }
     var showSecretRequestDialog by remember { mutableStateOf(false) }
     var showSecretManagementDialog by remember { mutableStateOf(false) }
@@ -174,13 +176,35 @@ fun ChatScreen(
     LaunchedEffect(listState) {
         snapshotFlow { listState.isScrollInProgress to listState.canScrollForward }
             .collect { (scrolling, canScrollForward) ->
+                // Our own smooth scroll to a new message is not the user scrolling away.
+                if (autoScrollAnimating) return@collect
                 if (scrolling && canScrollForward) shouldAutoScroll = false
                 if (!scrolling && !canScrollForward) shouldAutoScroll = true
             }
     }
 
-    LaunchedEffect(messages.size, lastMessageHeightPx, bottomOverlayHeightPx, shouldAutoScroll) {
+    // Follow the streaming answer as it grows: instant, since it runs on every height change.
+    LaunchedEffect(lastMessageHeightPx, bottomOverlayHeightPx, shouldAutoScroll) {
         if (messages.isNotEmpty() && shouldAutoScroll && !listState.isScrollInProgress) {
+            listState.requestScrollToItem(messages.size)
+        }
+    }
+
+    // A new turn (sent message / answer placeholder) glides into view; opening or switching a
+    // conversation still jumps straight to the end.
+    LaunchedEffect(messages.size) {
+        val previous = lastMessageCount
+        lastMessageCount = messages.size
+        if (messages.isEmpty() || !shouldAutoScroll) return@LaunchedEffect
+        val isNewTurn = previous > 0 && messages.size - previous in 1..2
+        if (isNewTurn) {
+            autoScrollAnimating = true
+            try {
+                listState.animateScrollToItem(messages.size)
+            } finally {
+                autoScrollAnimating = false
+            }
+        } else if (!listState.isScrollInProgress) {
             listState.requestScrollToItem(messages.size)
         }
     }

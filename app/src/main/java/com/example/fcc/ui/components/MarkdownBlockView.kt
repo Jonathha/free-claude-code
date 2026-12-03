@@ -1,5 +1,6 @@
 package com.example.fcc.ui.components
 
+import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.runtime.Composable
 import com.example.ui.theme.FccSemanticColors
 
@@ -18,6 +19,7 @@ internal fun MarkdownBlockView(block: MarkdownBlock, colors: FccSemanticColors) 
             MarkdownQuoteBlock(it, colors)
         }
         is MarkdownBlock.Divider -> MarkdownDividerBlock(colors)
-        is MarkdownBlock.CodeBlock -> NamedCodeBlockCard(block = block)
+        // Code cards were never inside a SelectionContainer; keep them out of the answer-wide one.
+        is MarkdownBlock.CodeBlock -> DisableSelection { NamedCodeBlockCard(block = block) }
     }
 }
