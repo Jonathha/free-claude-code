@@ -88,7 +88,7 @@ fun ChatSidebarDrawerContent(
             onDismissRequest = closeSearch,
             properties = DialogProperties(
                 usePlatformDefaultWidth = false,
-                decorFitsSystemWindows = true,
+                decorFitsSystemWindows = false,
             ),
         ) {
             val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
@@ -107,7 +107,7 @@ fun ChatSidebarDrawerContent(
                     modifier = Modifier.fillMaxSize().testTag("conversation_search_screen"),
                     color = colors.panel,
                 ) {
-                    Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
+                    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
                         Text(
                             text = if (searchQuery.isBlank()) "Conversas recentes" else "Resultados",
                             style = MaterialTheme.typography.titleSmall,
