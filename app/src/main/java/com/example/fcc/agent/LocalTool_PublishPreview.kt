@@ -1,5 +1,7 @@
 package com.example.fcc.agent
 
+import com.example.fcc.proxy.WireTranslators.jsonPrimitiveOrNull
+
 import com.example.fcc.agent.PreviewArtifactRecord
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
