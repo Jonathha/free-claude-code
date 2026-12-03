@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -174,8 +173,8 @@ private class SidebarSheetShape(
         val closedPx = with(density) { closedWidth.toPx() }
         val fullPx = with(density) { fullWidth.toPx() }
         val widened = if (fullPx > closedPx) ((size.width - closedPx) / (fullPx - closedPx)).coerceIn(0f, 1f) else 0f
-        val radius = CornerSize(with(density) { SidebarCorner.toPx() } * (1f - widened))
-        return RoundedCornerShape(topEnd = radius, bottomEnd = radius)
+        val radiusPx = with(density) { SidebarCorner.toPx() } * (1f - widened)
+        return RoundedCornerShape(topEnd = radiusPx, bottomEnd = radiusPx)
             .createOutline(size, layoutDirection, density)
     }
 }
