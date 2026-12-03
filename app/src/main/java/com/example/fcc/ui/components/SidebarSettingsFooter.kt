@@ -1,5 +1,6 @@
 package com.example.fcc.ui.components
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -45,60 +46,50 @@ internal fun SidebarSettingsFooter(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        if (searchOpen) {
-            SidebarSearchInput(searchQuery, onSearchChange, Modifier.weight(1f))
-            Surface(
-                onClick = onToggleSearch,
-                shape = CircleShape,
-                color = colors.panelStrong,
-                border = BorderStroke(1.dp, colors.lineStrong),
-                modifier = Modifier.size(48.dp),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.Close, "Fechar pesquisa", tint = colors.textStrong)
-                }
+        IconButton(onClick = onOpenSettings, modifier = Modifier.size(44.dp)) {
+            SidebarSettingsIcon()
+        }
+        Surface(
+            onClick = onToggleSearch,
+            enabled = !searchOpen,
+            shape = CircleShape,
+            color = colors.panelStrong,
+            border = BorderStroke(1.dp, colors.lineStrong),
+            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+        ) {
+            Crossfade(targetState = searchOpen, label = "sidebar_search_capsule") { open ->
+                if (open) SidebarSearchInputContent(searchQuery, onSearchChange) else SidebarSearchPillContent()
             }
-        } else {
-            IconButton(onClick = onOpenSettings, modifier = Modifier.size(44.dp)) {
-                SidebarSettingsIcon()
-            }
-            Surface(
-                onClick = onToggleSearch,
-                shape = CircleShape,
-                color = colors.panelStrong,
-                border = BorderStroke(1.dp, colors.lineStrong),
-                modifier = Modifier.weight(1f),
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+        }
+        Crossfade(targetState = searchOpen, label = "sidebar_end_button") { open ->
+            if (open) {
+                Surface(
+                    onClick = onToggleSearch,
+                    shape = CircleShape,
+                    color = colors.panelStrong,
+                    border = BorderStroke(1.dp, colors.lineStrong),
+                    modifier = Modifier.size(48.dp),
                 ) {
-                    Icon(Icons.Outlined.Search, null, tint = colors.muted, modifier = Modifier.size(20.dp))
-                    Text(
-                        "Pesquisar sessões e projetos",
-                        color = colors.muted,
-                        fontSize = 10.sp,
-                        lineHeight = 12.sp,
-                        maxLines = 2,
-                        overflow = TextOverflow.Clip,
-                    )
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.Close, "Fechar pesquisa", tint = colors.textStrong)
+                    }
                 }
-            }
-            Surface(
-                onClick = onNewChat,
-                shape = CircleShape,
-                color = colors.textStrong,
-                shadowElevation = 3.dp,
-                modifier = Modifier.size(48.dp).testTag("sidebar_new_chat_button"),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_sidebar_notebook_pencil),
-                        contentDescription = "Nova conversa",
-                        tint = colors.bg,
-                        modifier = Modifier.size(24.dp),
-                    )
+            } else {
+                Surface(
+                    onClick = onNewChat,
+                    shape = CircleShape,
+                    color = colors.textStrong,
+                    shadowElevation = 3.dp,
+                    modifier = Modifier.size(48.dp).testTag("sidebar_new_chat_button"),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_sidebar_notebook_pencil),
+                            contentDescription = "Nova conversa",
+                            tint = colors.bg,
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
                 }
             }
         }
@@ -106,30 +97,43 @@ internal fun SidebarSettingsFooter(
 }
 
 @Composable
-private fun SidebarSearchInput(value: String, onValueChange: (String) -> Unit, modifier: Modifier) {
+private fun SidebarSearchPillContent() {
     val colors = LocalFccColors.current
-    Surface(
-        shape = CircleShape,
-        color = colors.panelStrong,
-        border = BorderStroke(1.dp, colors.lineStrong),
-        modifier = modifier.heightIn(min = 48.dp),
+    Row(
+        modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Icon(Icons.Outlined.Search, null, tint = colors.muted, modifier = Modifier.size(20.dp))
-            Box(modifier = Modifier.weight(1f)) {
-                if (value.isEmpty()) Text("Pesquisar conversas", color = colors.muted, maxLines = 1)
-                BasicTextField(
-                    value = value,
-                    onValueChange = onValueChange,
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    textStyle = androidx.compose.material3.MaterialTheme.typography.bodyMedium.copy(color = colors.textStrong),
-                )
-            }
+        Icon(Icons.Outlined.Search, null, tint = colors.muted, modifier = Modifier.size(20.dp))
+        Text(
+            "Pesquisar sessões e projetos",
+            color = colors.muted,
+            fontSize = 10.sp,
+            lineHeight = 12.sp,
+            maxLines = 2,
+            overflow = TextOverflow.Clip,
+        )
+    }
+}
+
+@Composable
+private fun SidebarSearchInputContent(value: String, onValueChange: (String) -> Unit) {
+    val colors = LocalFccColors.current
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(Icons.Outlined.Search, null, tint = colors.muted, modifier = Modifier.size(20.dp))
+        Box(modifier = Modifier.weight(1f)) {
+            if (value.isEmpty()) Text("Pesquisar conversas", color = colors.muted, maxLines = 1)
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                textStyle = androidx.compose.material3.MaterialTheme.typography.bodyMedium.copy(color = colors.textStrong),
+            )
         }
     }
 }
