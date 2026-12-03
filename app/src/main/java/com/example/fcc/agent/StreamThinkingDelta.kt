@@ -9,9 +9,5 @@ internal fun StreamAccumulator.applyThinkingDelta(delta: JsonObject) {
     if (chunk.isEmpty()) return
     turnThinking.append(chunk)
     thinkingText.append(chunk)
-    val now = System.currentTimeMillis()
-    if (now - lastFlushMs >= 45L) {
-        lastFlushMs = now
-        emitProgress(AgentPhase.PLANNING_STEP, AgentPhase.PLANNING_STEP.defaultLabel)
-    }
+    publishDelta(AgentPhase.PLANNING_STEP, turnThinking.length)
 }

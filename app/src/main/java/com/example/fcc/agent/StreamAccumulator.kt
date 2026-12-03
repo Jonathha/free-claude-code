@@ -15,7 +15,22 @@ internal class StreamAccumulator(
     val turnThinking = StringBuilder()
     val toolCalls = mutableListOf<ParsedToolCall>()
     val activeBlocks = mutableMapOf<Int, StreamActiveBlock>()
-    var lastFlushMs = 0L
+    private var lastPublishedAt = 0L
+    private var lastPublishedLength = 0
+    private var lastPhase: AgentPhase? = null
+
+    fun publishDelta(phase: AgentPhase, length: Int) {
+        val now = System.nanoTime()
+        val elapsed = now - lastPublishedAt
+        if (phase == lastPhase && elapsed < 120_000_000L &&
+            (length - lastPublishedLength < 48 || elapsed < 48_000_000L)
+        ) return
+        lastPhase = phase
+        lastPublishedAt = now
+        lastPublishedLength = length
+        emitProgress(phase, phase.defaultLabel)
+    }
+
     var separatedParagraphForTurn = false
     var stopReason = "end_turn"
     var errorMessage: String? = null

@@ -16,9 +16,5 @@ internal fun StreamAccumulator.applyTextDelta(delta: JsonObject) {
     separatedParagraphForTurn = true
     turnText.append(chunk)
     visibleText.append(chunk)
-    val now = System.currentTimeMillis()
-    if (now - lastFlushMs >= 24L || visibleText.length <= 28) {
-        lastFlushMs = now
-        emitProgress(AgentPhase.STREAMING_FINAL, AgentPhase.STREAMING_FINAL.defaultLabel)
-    }
+    publishDelta(AgentPhase.STREAMING_FINAL, turnText.length)
 }

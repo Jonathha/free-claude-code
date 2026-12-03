@@ -136,7 +136,6 @@ fun ChatScreen(
     DisposableEffect(speechController) {
         onDispose { speechController.release() }
     }
-    var draft by rememberSaveable { mutableStateOf("") }
     val listState = rememberLazyListState()
     var bottomOverlayHeightPx by remember { mutableIntStateOf(0) }
     var summaryTargetMessageId by remember { mutableStateOf<String?>(null) }
@@ -145,13 +144,6 @@ fun ChatScreen(
 
     LaunchedEffect(pendingSecretRequest?.id) {
         showSecretRequestDialog = false
-    }
-
-    // Sync real-time voice transcription updates smoothly into the composer draft
-    LaunchedEffect(externalVoiceText) {
-        if (externalVoiceText != null && externalVoiceText != draft) {
-            draft = externalVoiceText
-        }
     }
 
     val imagePickerLauncher = rememberLauncherForActivityResult(
@@ -170,15 +162,6 @@ fun ChatScreen(
 
     LaunchedEffect(messages.firstOrNull()?.id) {
         if (messages.isNotEmpty()) listState.scrollToItem(0)
-    }
-
-    val submitCurrentMessage = {
-        val currentDraft = draft
-        if ((currentDraft.isNotBlank() || pendingAttachment != null) && !isStreaming && !isPreparingImage) {
-            draft = ""
-            listState.requestScrollToItem(0)
-            onSendMessage(currentDraft)
-        }
     }
 
     Box(
@@ -260,26 +243,24 @@ fun ChatScreen(
         }
 
         ChatScreenComposer(
-            draft = draft,
-            onDraftChange = { newText ->
-                if (isVoiceListening && newText != externalVoiceText) {
-                    onManualDraftEditDuringVoice(newText)
-                }
-                draft = newText
-            },
+            externalVoiceText = externalVoiceText,
+            onManualDraftEditDuringVoice = onManualDraftEditDuringVoice,
             pendingAttachment = pendingAttachment,
             isPreparingImage = isPreparingImage,
             isStreaming = isStreaming,
             isVoiceListening = isVoiceListening,
             voiceLevel = voiceLevel,
-            onToggleVoice = { onToggleVoice(draft) },
+            onToggleVoice = onToggleVoice,
             onPickImage = {
                 imagePickerLauncher.launch(
                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                 )
             },
             onRemoveImage = onRemovePendingImage,
-            onSend = submitCurrentMessage,
+            onSend = { prompt ->
+                listState.requestScrollToItem(0)
+                onSendMessage(prompt)
+            },
             onStop = onStopStreaming,
             modelLabel = formatModelFriendly(config.model),
             onOpenModelPicker = onOpenModelPicker,

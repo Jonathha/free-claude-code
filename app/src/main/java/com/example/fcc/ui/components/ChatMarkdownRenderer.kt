@@ -9,6 +9,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.collect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.ui.theme.LocalFccColors
@@ -23,9 +26,18 @@ fun ChatMarkdownContent(
 ) {
     val colors = LocalFccColors.current
     val blocks = if (isStreaming) {
-        val initial = remember { cachedChatMarkdown(text) }
-        val parsed by produceState(initial, text) {
-            value = withContext(Dispatchers.Default) { parseChatMarkdown(text) }
+        val firstText = remember { text }
+        val parser = remember { StreamingMarkdownParser() }
+        val initial = remember { parser.parse(firstText) }
+        val latest by rememberUpdatedState(text)
+        val parsed by produceState(initial, parser) {
+            var rendered = firstText
+            snapshotFlow { latest }.collect { next ->
+                if (next != rendered) {
+                    value = withContext(Dispatchers.Default) { parser.parse(next) }
+                    rendered = next
+                }
+            }
         }
         parsed
     } else {

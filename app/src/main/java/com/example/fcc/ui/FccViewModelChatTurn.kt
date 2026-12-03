@@ -30,7 +30,8 @@ open class FccViewModelChatTurn(application: Application) : FccViewModelChatApiM
 
                 val initialApiMessages = withContext(Dispatchers.IO) {
                     buildList {
-                        historyBefore.forEach { msg ->
+                        for (msg in historyBefore) {
+                            if (msg.isError || (msg.role == "assistant" && msg.text.isBlank() && msg.previewArtifacts.isEmpty())) continue
                             add(buildApiMessageJson(msg, preloadedBase64 = null))
                         }
                         add(buildApiMessageJson(userMsg, preloadedBase64 = attachment?.base64Data))

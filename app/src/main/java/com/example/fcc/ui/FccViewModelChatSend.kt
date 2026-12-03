@@ -37,9 +37,7 @@ open class FccViewModelChatSend(application: Application) : FccViewModelChatTurn
             activePhaseLabel = AgentPhase.RECEIVING_REQUEST.defaultLabel,
         )
 
-        val historyBefore = _chatMessages.value.filterNot {
-            it.isError || (it.role == "assistant" && it.text.isBlank() && it.previewArtifacts.isEmpty())
-        }
+        val historyBefore = _chatMessages.value
         val nextMessages = _chatMessages.value + userMsg + placeholderAssistant
         _chatMessages.value = nextMessages
         _isChatStreaming.value = true
