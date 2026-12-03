@@ -1,20 +1,27 @@
 package com.example.fcc.ui.components
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -24,9 +31,9 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -40,17 +47,20 @@ internal fun DeepSeekAccountCard(
     onDisconnectDeepSeek: () -> Unit,
 ) {
     val colors = LocalFccColors.current
+    val borderColor by animateColorAsState(
+        targetValue = if (deepSeekConnected) colors.info.copy(alpha = 0.6f) else colors.lineStrong,
+        animationSpec = tween(ConnectCardMotionMillis, easing = FastOutSlowInEasing),
+        label = "deepseek_card_border",
+    )
+    // Surface(onClick) clips the ripple to the rounded card instead of a square behind it.
     Surface(
+        onClick = onChooseDeepSeek,
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onChooseDeepSeek)
             .testTag("connect_deepseek_card"),
         shape = RoundedCornerShape(16.dp),
         color = colors.panel,
-        border = BorderStroke(
-            1.dp,
-            if (deepSeekConnected) colors.info.copy(alpha = 0.6f) else colors.lineStrong,
-        ),
+        border = BorderStroke(1.dp, borderColor),
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
@@ -58,35 +68,38 @@ internal fun DeepSeekAccountCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Box(
-                    modifier = Modifier.size(44.dp).clip(CircleShape).background(colors.infoBg),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.AutoAwesome,
-                        contentDescription = null,
-                        tint = colors.info,
-                    )
-                }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "DeepSeek (Web)",
                         style = MaterialTheme.typography.titleMedium,
                         color = colors.textStrong,
                     )
-                    Text(
-                        text = if (deepSeekConnected) {
-                            "Conectado${label.takeIf { it.isNotBlank() }?.let { " • $it" }.orEmpty()}"
-                        } else {
-                            "Entre no DeepSeek Web pelo proxy em 2º plano"
+                    AnimatedContent(
+                        targetState = deepSeekConnected,
+                        transitionSpec = {
+                            fadeIn(tween(ConnectCardMotionMillis)) togetherWith fadeOut(tween(ConnectCardMotionMillis / 2)) using
+                                SizeTransform { _, _ -> tween(ConnectCardMotionMillis, easing = FastOutSlowInEasing) }
                         },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (deepSeekConnected) colors.info else colors.muted,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                        label = "deepseek_card_status",
+                    ) { connected ->
+                        Text(
+                            text = if (connected) {
+                                "Conectado${label.takeIf { it.isNotBlank() }?.let { " • $it" }.orEmpty()}"
+                            } else {
+                                "Entre no DeepSeek Web pelo proxy em 2º plano"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (connected) colors.info else colors.muted,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
-                if (deepSeekConnected) {
+                AnimatedVisibility(
+                    visible = deepSeekConnected,
+                    enter = fadeIn(tween(ConnectCardMotionMillis)) + scaleIn(tween(ConnectCardMotionMillis), initialScale = 0.6f),
+                    exit = fadeOut(tween(ConnectCardMotionMillis / 2)) + scaleOut(tween(ConnectCardMotionMillis / 2), targetScale = 0.6f),
+                ) {
                     Icon(
                         imageVector = Icons.Default.CheckCircle,
                         contentDescription = "Conectado",
@@ -94,7 +107,7 @@ internal fun DeepSeekAccountCard(
                     )
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row {
                 Button(
                     onClick = onChooseDeepSeek,
                     colors = ButtonDefaults.buttonColors(containerColor = colors.info),
@@ -105,10 +118,17 @@ internal fun DeepSeekAccountCard(
                 ) {
                     Text(if (deepSeekConnected) "Reconectar DeepSeek" else "Entrar no DeepSeek")
                 }
-                if (deepSeekConnected) {
+                // The main button's weight absorbs the width change, so it glides instead of snapping.
+                AnimatedVisibility(
+                    visible = deepSeekConnected,
+                    enter = fadeIn(tween(ConnectCardMotionMillis)) +
+                        expandHorizontally(tween(ConnectCardMotionMillis, easing = FastOutSlowInEasing)),
+                    exit = fadeOut(tween(ConnectCardMotionMillis / 2)) +
+                        shrinkHorizontally(tween(ConnectCardMotionMillis, easing = FastOutSlowInEasing)),
+                ) {
                     OutlinedButton(
                         onClick = onDisconnectDeepSeek,
-                        modifier = Modifier.heightIn(min = 48.dp),
+                        modifier = Modifier.padding(start = 8.dp).heightIn(min = 48.dp),
                     ) {
                         Text("Sair")
                     }
