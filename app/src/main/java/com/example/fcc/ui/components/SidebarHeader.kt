@@ -14,7 +14,7 @@ import androidx.compose.ui.unit.dp
 import com.example.ui.theme.LocalFccColors
 
 @Composable
-internal fun SidebarHeader(onNewChat: () -> Unit) {
+internal fun SidebarHeader() {
     val colors = LocalFccColors.current
     Row(
         modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 10.dp, top = 12.dp, bottom = 10.dp),
@@ -26,7 +26,6 @@ internal fun SidebarHeader(onNewChat: () -> Unit) {
             style = MaterialTheme.typography.titleMedium,
             color = colors.textStrong,
         )
-        SidebarNewChatButton(onNewChat = onNewChat)
     }
     HorizontalDivider(color = colors.line)
 }
