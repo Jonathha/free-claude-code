@@ -1,6 +1,7 @@
 package com.example.fcc.ui.components
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -57,11 +58,19 @@ internal fun SidebarSettingsFooter(
             border = BorderStroke(1.dp, colors.lineStrong),
             modifier = Modifier.weight(1f).heightIn(min = 48.dp),
         ) {
-            Crossfade(targetState = searchOpen, label = "sidebar_search_capsule") { open ->
+            Crossfade(
+                targetState = searchOpen,
+                animationSpec = tween(SidebarSearchMorphMillis),
+                label = "sidebar_search_capsule",
+            ) { open ->
                 if (open) SidebarSearchInputContent(searchQuery, onSearchChange) else SidebarSearchPillContent()
             }
         }
-        Crossfade(targetState = searchOpen, label = "sidebar_end_button") { open ->
+        Crossfade(
+            targetState = searchOpen,
+            animationSpec = tween(SidebarSearchMorphMillis),
+            label = "sidebar_end_button",
+        ) { open ->
             if (open) {
                 Surface(
                     onClick = onToggleSearch,
