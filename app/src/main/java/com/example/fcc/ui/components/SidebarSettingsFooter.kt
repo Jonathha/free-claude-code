@@ -6,13 +6,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -45,15 +45,17 @@ internal fun SidebarSettingsFooter(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (searchOpen) {
-            IconButton(onClick = onToggleSearch, modifier = Modifier.size(44.dp)) {
-                Icon(Icons.Default.Menu, "Conversas", tint = colors.textStrong)
-            }
             SidebarSearchInput(searchQuery, onSearchChange, Modifier.weight(1f))
-            IconButton(
+            Surface(
                 onClick = onToggleSearch,
-                modifier = Modifier.size(44.dp),
+                shape = CircleShape,
+                color = colors.panelStrong,
+                border = BorderStroke(1.dp, colors.lineStrong),
+                modifier = Modifier.size(48.dp),
             ) {
-                Icon(Icons.Default.Close, "Fechar pesquisa", tint = colors.textStrong)
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.Close, "Fechar pesquisa", tint = colors.textStrong)
+                }
             }
         } else {
             IconButton(onClick = onOpenSettings, modifier = Modifier.size(44.dp)) {
@@ -108,7 +110,7 @@ private fun SidebarSearchInput(value: String, onValueChange: (String) -> Unit, m
         shape = CircleShape,
         color = colors.panelStrong,
         border = BorderStroke(1.dp, colors.lineStrong),
-        modifier = modifier,
+        modifier = modifier.heightIn(min = 48.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
@@ -122,6 +124,7 @@ private fun SidebarSearchInput(value: String, onValueChange: (String) -> Unit, m
                     value = value,
                     onValueChange = onValueChange,
                     singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
                     textStyle = androidx.compose.material3.MaterialTheme.typography.bodyMedium.copy(color = colors.textStrong),
                 )
             }

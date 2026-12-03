@@ -1,14 +1,24 @@
 package com.example.fcc.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.Surface
 import androidx.compose.ui.window.Dialog
@@ -38,7 +48,7 @@ fun ChatSidebarDrawerContent(
 ) {
     val colors = LocalFccColors.current
     val dateFmt = remember { SimpleDateFormat("dd/MM HH:mm", Locale.getDefault()) }
-    var searchOpen by remember { mutableStateOf(false) }
+    val searchVisibility = remember { MutableTransitionState(false) }
     var searchQuery by remember { mutableStateOf("") }
     val filteredConversations = remember(conversations, searchQuery) {
         conversations.filter { it.title.contains(searchQuery, ignoreCase = true) }
@@ -56,51 +66,64 @@ fun ChatSidebarDrawerContent(
             HorizontalDivider(color = colors.line)
             SidebarSettingsFooter(
                 searchOpen = false, searchQuery = "", onSearchChange = {},
-                onToggleSearch = { searchOpen = true },
+                onToggleSearch = {
+                    searchQuery = ""
+                    searchVisibility.targetState = true
+                },
                 onNewChat = onNewChat, onOpenSettings = onOpenSettings,
             )
         }
     }
 
-    if (searchOpen) {
+    if (searchVisibility.currentState || searchVisibility.targetState) {
         val closeSearch = {
-            searchOpen = false
-            searchQuery = ""
+            searchVisibility.targetState = false
         }
         Dialog(
             onDismissRequest = closeSearch,
-            properties = DialogProperties(usePlatformDefaultWidth = false),
+            properties = DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false,
+            ),
         ) {
-            Surface(
-                modifier = Modifier.fillMaxWidth().fillMaxHeight().testTag("conversation_search_screen"),
-                color = colors.panel,
+            AnimatedVisibility(
+                visibleState = searchVisibility,
+                modifier = Modifier.fillMaxSize(),
+                enter = fadeIn(tween(180)) + slideInVertically(tween(220)) { it / 28 },
+                exit = fadeOut(tween(150)) + slideOutVertically(tween(150)) { it / 28 },
             ) {
-                Column {
-                    Text(
-                        text = if (searchQuery.isBlank()) "Recentes" else "Resultados",
-                        color = colors.muted,
-                        modifier = Modifier.padding(horizontal = 22.dp, vertical = 18.dp),
-                    )
-                    SidebarConversationList(
-                        conversations = filteredConversations,
-                        activeConversationId = activeConversationId,
-                        dateFmt = dateFmt,
-                        onSelectConversation = {
-                            closeSearch()
-                            onSelectConversation(it)
-                        },
-                        onDeleteConversation = onDeleteConversation,
-                        emptyText = if (searchQuery.isBlank()) {
-                            "Suas conversas salvas aparecerão aqui."
-                        } else {
-                            "Nenhuma conversa encontrada."
-                        },
-                    )
-                    SidebarSettingsFooter(
-                        searchOpen = true, searchQuery = searchQuery,
-                        onSearchChange = { searchQuery = it }, onToggleSearch = closeSearch,
-                        onNewChat = onNewChat, onOpenSettings = onOpenSettings,
-                    )
+                Surface(
+                    modifier = Modifier.fillMaxSize().testTag("conversation_search_screen"),
+                    color = colors.panel,
+                ) {
+                    Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
+                        Text(
+                            text = if (searchQuery.isBlank()) "Conversas recentes" else "Resultados",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = colors.textStrong,
+                            modifier = Modifier.padding(start = 22.dp, top = 20.dp, bottom = 4.dp),
+                        )
+                        SidebarConversationList(
+                            conversations = filteredConversations,
+                            activeConversationId = activeConversationId,
+                            dateFmt = dateFmt,
+                            onSelectConversation = {
+                                closeSearch()
+                                onSelectConversation(it)
+                            },
+                            onDeleteConversation = onDeleteConversation,
+                            emptyText = if (searchQuery.isBlank()) {
+                                "Suas conversas salvas aparecerão aqui."
+                            } else {
+                                "Nenhuma conversa encontrada."
+                            },
+                        )
+                        SidebarSettingsFooter(
+                            searchOpen = true, searchQuery = searchQuery,
+                            onSearchChange = { searchQuery = it }, onToggleSearch = closeSearch,
+                            onNewChat = onNewChat, onOpenSettings = onOpenSettings,
+                        )
+                    }
                 }
             }
         }
