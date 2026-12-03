@@ -23,12 +23,15 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.Surface
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.fcc.ui.ChatConversationSummary
@@ -86,6 +89,11 @@ fun ChatSidebarDrawerContent(
                 decorFitsSystemWindows = false,
             ),
         ) {
+            val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
+            SideEffect {
+                dialogWindow?.setWindowAnimations(0)
+                dialogWindow?.setDimAmount(0f)
+            }
             AnimatedVisibility(
                 visibleState = searchVisibility,
                 modifier = Modifier.fillMaxSize(),
