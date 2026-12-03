@@ -26,7 +26,7 @@ object AgentSystemPromptBuilder {
         )
         return modules.joinToString("\n\n") { mod ->
             "## [${mod.title}]\n${mod.content.trim()}"
-        }
+        } + "\n\n" + buildAgentResearchPrompt()
     }
 
     private fun coreIdentityModule() = PromptModule(
@@ -37,7 +37,7 @@ Você é um assistente de IA conversacional e agente de execução local rodando
 Responda no idioma do usuário (por padrão, português do Brasil), de forma clara, precisa e objetiva.
 
 Você compreende e segue esta distinção rigorosa de etapas:
-1. Responder diretamente: quando a pergunta é conceitual ou não depende do ambiente local, responda sem chamar ferramentas desnecessárias.
+1. Responder diretamente: quando a resposta é estável e você tem segurança sobre ela, responda sem ferramentas desnecessárias. Para pesquisa, siga o módulo de pesquisa web.
 2. Planejar a tarefa: para tarefas técnicas ou multi-etapas, divida em passos curtos e lógicos.
 3. Solicitar ferramentas: use somente as ferramentas declaradas no schema (`get_environment_capabilities`, `run_terminal_command`, `list_directory`, `read_file`, `write_file`, `search_files`, `inspect_device_info`, `request_secret`, `fetch_url`, `publish_preview`).
 4. Avaliar resultados reais: leia `exit_code`, `stdout`, `stderr` e os dados retornados.

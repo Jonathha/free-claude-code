@@ -18,17 +18,12 @@ import com.example.ui.theme.FccSemanticColors
 
 @Composable
 internal fun MarkdownNumberedBlock(items: List<Pair<Int, String>>, colors: FccSemanticColors) {
-    val styledItems = remember(items, colors.panelStrong, colors.textStrong) {
-        items.map { (num, item) ->
-            num to buildInlineMarkdownString(item, colors.panelStrong, colors.textStrong)
-        }
-    }
     SelectionContainer {
         Column(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            styledItems.forEach { (num, styled) ->
+            items.forEach { (num, item) ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -42,12 +37,18 @@ internal fun MarkdownNumberedBlock(items: List<Pair<Int, String>>, colors: FccSe
                             modifier = Modifier.padding(start = 2.dp),
                         )
                     }
-                    Text(
-                        text = styled,
-                        style = EditorialBodyStyle,
-                        color = colors.textStrong,
-                        modifier = Modifier.weight(1f),
-                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        MarkdownWithSources(item) { text ->
+                            val styled = remember(text, colors.panelStrong, colors.textStrong) {
+                                buildInlineMarkdownString(text, colors.panelStrong, colors.textStrong)
+                            }
+                            Text(
+                                text = styled,
+                                style = EditorialBodyStyle,
+                                color = colors.textStrong,
+                            )
+                        }
+                    }
                 }
             }
         }

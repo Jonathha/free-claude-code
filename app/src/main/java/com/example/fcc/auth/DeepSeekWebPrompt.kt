@@ -1,5 +1,6 @@
 package com.example.fcc.auth
 
+import com.example.fcc.agent.AGENT_RESEARCH_HEADER
 import com.example.fcc.proxy.WireTranslators.jsonPrimitiveOrNull
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -11,7 +12,15 @@ internal fun buildDeepSeekWebPrompt(
 ): String {
     val systemRaw = extractSystemString(sourceAsAnthropic["system"]).trim()
     val isBuiltInAgentPrompt = systemRaw.contains("[IDENTIDADE E FLUXO DO AGENTE]")
-    val customSystem = if (isBuiltInAgentPrompt) terminal?.instructions.orEmpty() else systemRaw
+    val customSystem = if (isBuiltInAgentPrompt) {
+        val research = systemRaw.substringAfter(AGENT_RESEARCH_HEADER, "").trim()
+        listOfNotNull(
+            terminal?.instructions,
+            research.takeIf { it.isNotEmpty() }?.let { "$AGENT_RESEARCH_HEADER\n$it" },
+        ).joinToString("\n\n")
+    } else {
+        systemRaw
+    }
 
     val msgs = (sourceAsAnthropic["messages"] as? JsonArray).orEmpty()
     val turns = msgs.mapNotNull { el ->

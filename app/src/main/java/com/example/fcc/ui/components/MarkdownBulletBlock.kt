@@ -18,15 +18,12 @@ import com.example.ui.theme.FccSemanticColors
 
 @Composable
 internal fun MarkdownBulletBlock(items: List<String>, colors: FccSemanticColors) {
-    val styledItems = remember(items, colors.panelStrong, colors.textStrong) {
-        items.map { buildInlineMarkdownString(it, colors.panelStrong, colors.textStrong) }
-    }
     SelectionContainer {
         Column(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            styledItems.forEach { styled ->
+            items.forEach { item ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -40,12 +37,18 @@ internal fun MarkdownBulletBlock(items: List<String>, colors: FccSemanticColors)
                             modifier = Modifier.padding(start = 4.dp),
                         )
                     }
-                    Text(
-                        text = styled,
-                        style = EditorialBodyStyle,
-                        color = colors.textStrong,
-                        modifier = Modifier.weight(1f),
-                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        MarkdownWithSources(item) { text ->
+                            val styled = remember(text, colors.panelStrong, colors.textStrong) {
+                                buildInlineMarkdownString(text, colors.panelStrong, colors.textStrong)
+                            }
+                            Text(
+                                text = styled,
+                                style = EditorialBodyStyle,
+                                color = colors.textStrong,
+                            )
+                        }
+                    }
                 }
             }
         }

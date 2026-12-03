@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -47,28 +48,29 @@ internal data class ChatSourceLink(
     val host: String,
 )
 
-private val MARKDOWN_SOURCE_LINK = Regex("""\[([^\]]+)]\((https?://[^)\s]+)\)""")
+private val MARKDOWN_SOURCE_LINK = Regex("""(`+)[^\n]*?\1(?!`)|\[([^\]\n]+)]\((https?://[^)\s]+)\)""")
+private const val SOURCE_LABEL = "Fonte:"
 
-internal fun extractChatSourceLinks(markdown: String): List<ChatSourceLink> {
-    val seen = linkedSetOf<String>()
-    return MARKDOWN_SOURCE_LINK.findAll(markdown).mapNotNull { match ->
-        val title = match.groupValues[1].trim()
-        val url = match.groupValues[2].trim().trimEnd('.', ',', ';')
-        if (title.isBlank() || url.isBlank() || !seen.add(url)) {
-            null
-        } else {
-            val host = runCatching { URI(url).host }
-                .getOrNull()
-                ?.removePrefix("www.")
-                ?.takeIf { it.isNotBlank() }
-                ?: url
-            ChatSourceLink(title = title, url = url, host = host)
-        }
-    }.toList()
+private fun MatchResult.sourceLink(): ChatSourceLink? {
+    val title = groupValues[2].trim().removePrefix(SOURCE_LABEL).trim()
+    val url = groupValues[3]
+    val host = runCatching { URI(url).host }.getOrNull()?.removePrefix("www.")
+    if (title.isBlank() || host.isNullOrBlank()) return null
+    return ChatSourceLink(title = title, url = url, host = host)
 }
 
+internal fun extractChatSourceLinks(markdown: String): List<ChatSourceLink> =
+    MARKDOWN_SOURCE_LINK.findAll(markdown).mapNotNull { it.sourceLink() }.distinctBy { it.url }.toList()
+
 internal fun removeSourceMarkdownLinks(markdown: String): String =
-    MARKDOWN_SOURCE_LINK.replace(markdown) { it.groupValues[1] }
+    MARKDOWN_SOURCE_LINK.replace(markdown) {
+        val label = it.groupValues[2].trim()
+        when {
+            it.sourceLink() == null -> it.value
+            label.startsWith(SOURCE_LABEL) -> ""
+            else -> it.groupValues[2]
+        }
+    }
 
 @Composable
 internal fun ChatSourceChips(
@@ -76,13 +78,13 @@ internal fun ChatSourceChips(
 ) {
     if (sources.isEmpty()) return
     val colors = LocalFccColors.current
-    var selectedSource by remember(sources) { mutableStateOf<ChatSourceLink?>(null) }
+    var selectedSource by remember { mutableStateOf<ChatSourceLink?>(null) }
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         sources.forEachIndexed { index, source ->
@@ -91,21 +93,16 @@ internal fun ChatSourceChips(
                 shape = CircleShape,
                 color = colors.panel,
                 border = BorderStroke(1.dp, colors.lineStrong),
-                modifier = Modifier.testTag("chat_source_chip_$index"),
+                modifier = Modifier.widthIn(max = 160.dp).testTag("chat_source_chip_$index"),
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Language,
-                        contentDescription = null,
-                        tint = colors.muted,
-                        modifier = Modifier.size(14.dp),
-                    )
+                    ChatSourceIcon(host = source.host)
                     Text(
-                        text = source.title,
+                        text = source.host,
                         color = colors.textStrong,
                         fontSize = 12.sp,
                         maxLines = 1,

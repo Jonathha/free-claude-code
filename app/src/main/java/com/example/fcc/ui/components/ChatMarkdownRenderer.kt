@@ -20,13 +20,13 @@ fun ChatMarkdownContent(
     isStreaming: Boolean = false,
 ) {
     val colors = LocalFccColors.current
-    val (blocks, sources) = if (isStreaming) {
-        val parsed by produceState(emptyChatMarkdown, text) {
-            value = withContext(Dispatchers.Default) { prepareChatMarkdown(text) }
+    val blocks = if (isStreaming) {
+        val parsed by produceState(emptyList<MarkdownBlock>(), text) {
+            value = withContext(Dispatchers.Default) { parseChatMarkdown(text) }
         }
         parsed
     } else {
-        remember(text) { prepareChatMarkdown(text) }
+        remember(text) { parseChatMarkdown(text) }
     }
 
     Column(
@@ -36,11 +36,5 @@ fun ChatMarkdownContent(
         blocks.forEach { block ->
             MarkdownBlockView(block = block, colors = colors)
         }
-        ChatSourceChips(sources = sources)
     }
 }
-
-private fun prepareChatMarkdown(text: String) =
-    parseChatMarkdown(removeSourceMarkdownLinks(text)) to extractChatSourceLinks(text)
-
-private val emptyChatMarkdown = prepareChatMarkdown("")
