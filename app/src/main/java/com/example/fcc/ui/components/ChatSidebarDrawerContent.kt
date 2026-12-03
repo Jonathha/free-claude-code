@@ -10,6 +10,8 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -105,7 +107,7 @@ fun ChatSidebarDrawerContent(
                     modifier = Modifier.fillMaxSize().testTag("conversation_search_screen"),
                     color = colors.panel,
                 ) {
-                    Column(Modifier.fillMaxSize()) {
+                    Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
                         Text(
                             text = if (searchQuery.isBlank()) "Conversas recentes" else "Resultados",
                             style = MaterialTheme.typography.titleSmall,
@@ -132,8 +134,8 @@ fun ChatSidebarDrawerContent(
                             onSearchChange = { searchQuery = it }, onToggleSearch = closeSearch,
                             onNewChat = onNewChat, onOpenSettings = onOpenSettings,
                             modifier = Modifier.align(Alignment.CenterHorizontally)
-                                .widthIn(max = 344.dp)
-                                .padding(start = 10.dp, end = 10.dp, bottom = 16.dp),
+                                .widthIn(max = 320.dp)
+                                .padding(start = 10.dp, end = 10.dp, bottom = 20.dp),
                         )
                     }
                 }
