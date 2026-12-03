@@ -23,6 +23,7 @@ internal class AppUiState(
     var keyboardController: SoftwareKeyboardController? = null
     var showQuickModelPicker by mutableStateOf(false)
     var showDeepSeekLiveInspector by mutableStateOf(false)
+    var showConversationSearch by mutableStateOf(false)
     var connectTarget by mutableStateOf<ConnectInitialTarget?>(null)
     var previewArtifact by mutableStateOf<PreviewArtifactRecord?>(null)
     var showSettings by showSettingsState

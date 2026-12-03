@@ -63,10 +63,11 @@ internal fun SidebarSettingsFooter(
                 SidebarSettingsIcon()
             }
             Surface(
+                onClick = onToggleSearch,
                 shape = CircleShape,
                 color = colors.panelStrong,
                 border = BorderStroke(1.dp, colors.lineStrong),
-                modifier = Modifier.weight(1f).clickable(onClick = onToggleSearch),
+                modifier = Modifier.weight(1f),
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),

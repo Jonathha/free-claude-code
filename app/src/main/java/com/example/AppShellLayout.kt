@@ -44,6 +44,7 @@ internal fun AppShellLayout(viewModel: FccViewModel, config: FccConfig, ui: AppU
             )
         }
     }
+    ConversationSearchOverlay(viewModel = viewModel, ui = ui)
     SettingsOverlay(viewModel = viewModel, config = config, ui = ui)
     AppDialogs(viewModel = viewModel, config = config, ui = ui)
 }

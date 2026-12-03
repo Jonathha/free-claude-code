@@ -28,6 +28,7 @@ internal fun AppSidebar(config: FccConfig, viewModel: FccViewModel, ui: AppUiSta
             ui.closeDrawer()
         },
         onDeleteConversation = viewModel::deleteConversation,
+        onOpenSearch = { ui.showConversationSearch = true },
         onOpenSettings = {
             ui.scope.launch {
                 ui.drawerState.close()
