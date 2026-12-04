@@ -1,6 +1,7 @@
 package com.example.fcc.proxy
 
 import com.example.fcc.auth.DeepSeekWebTerminal
+import com.example.fcc.auth.DeepSeekWebSearch
 import com.example.fcc.proxy.WireTranslators.jsonPrimitiveOrNull
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -19,6 +20,7 @@ internal class DeepSeekWebSseRelay(
     private val emitLine: suspend (String) -> Unit,
 ) {
     private val msgId = "msg_${UUID.randomUUID().toString().take(14)}"
+    private val webSearch = DeepSeekWebSearch()
     private var blockIdx = -1
     private var activeKind: String? = null
     private var currentFragmentType = "RESPONSE"
@@ -99,6 +101,10 @@ internal class DeepSeekWebSseRelay(
         terminalFrame = null
         val terminalArgs = if (allowTerminalCall) terminal?.parse(pendingText.trim()) else null
         if (terminalArgs == null && pendingText.isNotEmpty()) emitVisibleText(pendingText)
+        if (allowTerminalCall && terminalArgs == null) {
+            val sources = webSearch.summary(collectedText.toString())
+            if (sources.isNotEmpty()) emitVisibleText(sources)
+        }
         if (activeKind != null && blockIdx >= 0) emitBlockStop()
         if (terminalArgs != null) emitTerminalCall(terminalArgs)
         val deltaJson = buildJsonObject {
@@ -132,6 +138,7 @@ internal class DeepSeekWebSseRelay(
 
     private suspend fun applyPatch(p: String?, v: JsonElement?, rootKeys: Set<String> = emptySet()) {
         if (v == null) return
+        webSearch.capture(p, v)
         if ((p == "response" || p == null) && v is JsonArray) {
             for (el in v) {
                 val obj = el as? JsonObject ?: continue
