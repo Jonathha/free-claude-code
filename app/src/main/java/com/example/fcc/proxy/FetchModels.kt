@@ -17,7 +17,7 @@ internal suspend fun ProviderHttpClient.fetchModelsImpl(
         if (apiKey.isBlank() && desc?.isLocal != true) error("Missing API key")
 
         if (desc?.apiFormat == ProviderApiFormat.DEEPSEEK_WEB) {
-            return@runCatching listOf("deepseek-chat", "deepseek-reasoner")
+            return@runCatching listOf("deepseek-chat")
         }
 
         if (desc?.apiFormat == ProviderApiFormat.OPENAI_CODEX) {
