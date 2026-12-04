@@ -36,7 +36,7 @@ internal suspend fun DeepSeekWebBridge.collectNonStreaming(
                     }
                     is DeepSeekStreamEvent.Done -> break
                     is DeepSeekStreamEvent.Error -> {
-                        val code = if (ev.isAuthError) 401 else 502
+                        val code = deepSeekErrorHttpStatus(ev)
                         return AttemptResult.HttpError(code, ev.message)
                     }
                     is DeepSeekStreamEvent.Open -> Unit
