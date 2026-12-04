@@ -9,7 +9,7 @@ internal val DEEPSEEK_HOOK_PART_6 = """
           var r = el.getBoundingClientRect();
           if (r.width > 0 && r.height > 0) return el;
         }
-        return list.length > 0 && !list[0].disabled ? list[0] : null;
+        return null;
       }
 
       function findComposerBox(ta) {
@@ -23,10 +23,22 @@ internal val DEEPSEEK_HOOK_PART_6 = """
       }
 
       function isDisabledBtn(b) {
-        return !!(b.disabled || b.getAttribute('aria-disabled') === 'true' || b.getAttribute('data-disabled') === 'true');
+        return !!(b.disabled || b.getAttribute('aria-disabled') === 'true' ||
+          b.getAttribute('data-disabled') === 'true' || b.classList.contains('ds-button--disabled') ||
+          getComputedStyle(b).pointerEvents === 'none');
       }
 
       function findSendButton(ta) {
+        var composer = findComposerBox(ta);
+        var primaryButtons = composer.querySelectorAll('[role="button"].ds-button--primary.ds-button--filled.ds-button--circle');
+        for (var p = 0; p < primaryButtons.length; p++) {
+          var primary = primaryButtons[p];
+          var bounds = primary.getBoundingClientRect();
+          if (bounds.width > 0 && bounds.height > 0 &&
+              primary.querySelector('svg') && !isDisabledBtn(primary)) {
+            return primary;
+          }
+        }
         var all = document.querySelectorAll('button, [role="button"]');
         for (var k = all.length - 1; k >= 0; k--) {
           var b = all[k];
