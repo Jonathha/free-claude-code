@@ -38,6 +38,43 @@ class DeepSeekWebSseRelayTest {
     }
 
     @Test
+    fun suppressesSearchProgressUntilActualResponseFragmentArrives() = runTest {
+        val emitted = mutableListOf<String>()
+        val relay = DeepSeekWebSseRelay("deepseek_web/deepseek-chat") { emitted += it }
+        relay.start()
+
+        assertTrue(relay.onSseLine("""data: {"v":{"response":{"search_enabled":true,"search_triggered":true}}}"""))
+        assertTrue(relay.onSseLine("""data: {"p":"response/fragments","o":"APPEND","v":[{"type":"SEARCH","content":"10 found pages"}]}"""))
+        assertTrue(relay.onSseLine("""data: {"v":"10 found pages"}"""))
+        assertTrue(relay.onSseLine("""data: {"p":"response/search/status","v":"FINISHED"}"""))
+        assertTrue(relay.onSseLine("""data: {"p":"response/search_results","v":[{"title":"Fonte","url":"https://example.org/news"}]}"""))
+
+        assertEquals("", relay.collectedText.toString())
+        assertFalse(emitted.joinToString("").contains("10 found pages"))
+        assertTrue(relay.onSseLine("""data: {"p":"response/fragments","o":"APPEND","v":[{"type":"RESPONSE","content":"Aqui estão os resultados"}]}"""))
+        assertTrue(relay.onSseLine("""data: {"p":"response/fragments/-1/content","o":"APPEND","v":" pesquisados."}"""))
+        assertFalse(relay.onSseLine("""data: {"p":"response/status","v":"FINISHED"}"""))
+
+        assertEquals("Aqui estão os resultados pesquisados.", relay.collectedText.toString())
+        assertEquals(true, relay.searchMetadata().triggered)
+        assertEquals("https://example.org/news", relay.searchMetadata().sources.single().url)
+        assertTrue(emitted.any { it.contains("event: message_stop") })
+    }
+
+    @Test
+    fun ignoresSearchAndToolFragmentsWithoutDroppingRegularReasoning() = runTest {
+        val relay = DeepSeekWebSseRelay("deepseek_web/deepseek-chat") {}
+        relay.start()
+
+        assertTrue(relay.onSseLine("""data: {"p":"response/fragments","v":[{"type":"SEARCH_RESULT","content":"10 found pages"},{"type":"THINK","content":"Analisando"}]}"""))
+        assertTrue(relay.onSseLine("""data: {"p":"response/fragments","v":[{"type":"TOOL","content":"Pesquisando..."},{"type":"RESPONSE","content":"Resumo"}]}"""))
+        assertFalse(relay.onSseLine("""data: {"p":"status","v":"FINISHED"}"""))
+
+        assertEquals("Analisando", relay.collectedThinking.toString())
+        assertEquals("Resumo", relay.collectedText.toString())
+    }
+
+    @Test
     fun capturesInStreamJsonErrorPayload() = runTest {
         val relay = DeepSeekWebSseRelay("deepseek_web/deepseek-chat") {}
         relay.start()
