@@ -11,7 +11,7 @@ internal val DEEPSEEK_HOOK_PART_3 = """    var xhrSend = XMLHttpRequest.prototyp
       var url = xhr.__fccDsUrl || '';
       var isCompletion = url.indexOf('/api/v0/chat/completion') !== -1 ||
                          url.indexOf('/api/v0/chat/continue') !== -1;
-      var reqId = isCompletion ? (window.__fccActiveReqId || window.__fccLastReqId) : null;
+      var reqId = isCompletion ? window.__fccActiveReqId : null;
       var lastIndex = 0;
       var lineBuffer = '';
       var opened = false;
