@@ -14,6 +14,7 @@ internal suspend fun DeepSeekWebBridge.sendDeepSeekPrompt(
     val chatIdJs = if (continueChatId == null) "null" else JsonPrimitive(continueChatId).toString()
             withContext(Dispatchers.Main) {
                 val wv = ensureWebViewOnMain()
+                wv.evaluateJavascript(DEEPSEEK_SEARCH_GUARD_JS, null)
                 wv.evaluateJavascript(DEEPSEEK_BG_HOOK_JS, null)
                 wv.evaluateJavascript(
                     "(function(){if(typeof window.__fccSendPrompt!=='function')return 'missing';window.__fccSendPrompt($reqIdJs, $promptJs, $chatIdJs);return 'queued';})()",
