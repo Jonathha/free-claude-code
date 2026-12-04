@@ -17,6 +17,9 @@ internal fun DeepSeekWebBridge.handleDeepSeekRendererGone(view: WebView?): Boole
         bgWebView = null
     }
     pageReadyOk = false
+    activeStreams.forEach { (_, channel) ->
+        channel.trySend(DeepSeekStreamEvent.Error("A WebView do DeepSeek foi encerrada durante a resposta."))
+    }
     pageReadyDeferred?.complete(false)
     pageReadyDeferred = null
     runCatching {
