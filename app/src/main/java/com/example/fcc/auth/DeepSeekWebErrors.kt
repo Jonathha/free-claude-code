@@ -13,3 +13,9 @@ internal suspend fun emitAnthropicErrorEvent(message: String, emitLine: suspend 
         }
         emitLine("event: error\ndata: $errObj\n\n")
 }
+
+internal fun deepSeekErrorHttpStatus(error: DeepSeekStreamEvent.Error): Int {
+    if (error.isAuthError) return 401
+    return Regex("""\bHTTP\s+(401|403|429)\b""")
+        .find(error.message)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 502
+}
