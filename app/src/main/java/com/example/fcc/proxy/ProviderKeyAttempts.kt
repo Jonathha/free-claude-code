@@ -17,7 +17,7 @@ internal suspend fun ProviderHttpClient.runKeyAttempts(
 ): ProxyDispatchResult? {
     for ((keyIdx, apiKey) in keys.withIndex()) {
         val configuredAttempts = cfg.providerMaxAttempts.coerceIn(1, 8)
-        val maxAttempts = if (target.providerId == "deepseek_web") configuredAttempts.coerceAtMost(2) else configuredAttempts
+        val maxAttempts = if (target.providerId == "deepseek_web") 1 else configuredAttempts
         for (attempt in 1..maxAttempts) {
             val outcome = trySingleAttempt(
                 cfg = cfg,
