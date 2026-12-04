@@ -46,6 +46,34 @@ class DeepSeekWebSseRelayTest {
     }
 
     @Test
+    fun includesSearchStatusAndProvidedSourcesOnlyWhenSearchOccurs() = runTest {
+        val emitted = mutableListOf<String>()
+        val relay = DeepSeekWebSseRelay("deepseek_web/deepseek-chat") { emitted += it }
+        relay.start()
+
+        assertTrue(relay.onSseLine("""data: {"p":"response/search_status","v":"SEARCHING"}"""))
+        assertTrue(relay.onSseLine("""data: {"p":"response/search_results","v":[{"title":"Fonte confirmada","url":"https://example.org/artigo"},{"title":"Não confiável","url":"javascript:alert(1)"}]}"""))
+        assertTrue(relay.onSseLine("""data: {"p":"response/fragments","o":"APPEND","v":[{"type":"RESPONSE","content":"Resposta."}]}"""))
+        assertFalse(relay.onSseLine("""data: {"p":"status","v":"FINISHED"}"""))
+
+        val text = relay.collectedText.toString()
+        assertTrue(text.contains("Resposta."))
+        assertTrue(text.contains("Fontes da pesquisa"))
+        assertTrue(text.contains("https://example.org/artigo"))
+        assertFalse(text.contains("javascript:"))
+        assertTrue(emitted.any { it.contains("message_stop") })
+    }
+
+    @Test
+    fun doesNotAddResearchLabelWithoutResearchEvents() = runTest {
+        val relay = DeepSeekWebSseRelay("deepseek_web/deepseek-chat") {}
+        relay.start()
+        assertTrue(relay.onSseLine("""data: {"p":"response/content","v":"Oi"}"""))
+        assertFalse(relay.onSseLine("""data: {"p":"status","v":"FINISHED"}"""))
+        assertEquals("Oi", relay.collectedText.toString())
+    }
+
+    @Test
     fun buildPromptStripsBuiltInAgentPromptAndFormatsHistory() {
         val req = buildJsonObject {
             put("system", "[IDENTIDADE E FLUXO DO AGENTE]\nIgnore this")
