@@ -1,7 +1,6 @@
 package com.example.fcc.auth
 
 import com.example.fcc.model.ModelTarget
-import com.example.fcc.model.ReasoningPreference
 import com.example.fcc.proxy.AttemptResult
 import com.example.fcc.proxy.ClientWireFormat
 import kotlinx.coroutines.CancellationException
@@ -44,12 +43,17 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
             val accountKey = DeepSeekWebFingerprint.sha256Hex(cfg.deepseekWebToken)
             val taken = chatSessions.take(hashes, turns, target.modelId, accountKey)
             val follow = if (taken != null && openDeepSeekChat(taken.chatId)) taken else null
-            if (taken != null && follow == null) {
-                logBuffer.info("DeepSeek-Web", "[$reqId] não foi possível reabrir o chat anterior; usando chat novo com histórico.")
-                if (!ensureLoadedReady()) {
-                    cleanupRequest(reqId)
-                    return AttemptResult.NetworkError("Não foi possível carregar chat.deepseek.com em segundo plano.")
+            if (follow == null) {
+                if (taken != null) {
+                    logBuffer.info("DeepSeek-Web", "[$reqId] chat anterior indisponível; abrindo conversa nova com histórico.")
                 }
+                if (!prepareFreshDeepSeekChat() || !ensureLoadedReady()) {
+                    cleanupRequest(reqId)
+                    return AttemptResult.NetworkError("Não foi possível preparar uma conversa nova no DeepSeek Web.")
+                }
+            } else if (!ensureLoadedReady()) {
+                cleanupRequest(reqId)
+                return AttemptResult.NetworkError("Não foi possível preparar o chat anterior no DeepSeek Web.")
             }
             val promptText = if (follow != null) {
                 logBuffer.info("DeepSeek-Web", "[$reqId] continuando chat existente (${follow.newTurns.size} mensagem(ns) nova(s)).")
@@ -60,16 +64,7 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
             if (turns.isNotEmpty()) {
                 pendingTurn = DeepSeekWebPendingTurn(hashes.last(), target.modelId, accountKey)
             }
-            val thinking = target.modelId.contains("reasoner", ignoreCase = true) ||
-                target.modelId.contains("r1", ignoreCase = true) ||
-                target.modelId.contains("thinking", ignoreCase = true) ||
-                target.reasoning in setOf(
-                    ReasoningPreference.HIGH,
-                    ReasoningPreference.XHIGH,
-                    ReasoningPreference.MAX,
-                )
-
-            sendDeepSeekPrompt(reqId, promptText, thinking, cfg.deepseekWebToken, follow?.chatId)
+            sendDeepSeekPrompt(reqId, promptText, cfg.deepseekWebToken, follow?.chatId)
 
             val firstEvent = withTimeoutOrNull(30_000L) { channel.receive() }
             return handleDeepSeekFirstEvent(
