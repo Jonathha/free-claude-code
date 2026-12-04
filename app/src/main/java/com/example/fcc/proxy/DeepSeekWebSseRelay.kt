@@ -24,6 +24,8 @@ internal class DeepSeekWebSseRelay(
     private var blockIdx = -1
     private var activeKind: String? = null
     private var currentFragmentType = "RESPONSE"
+    private var searchTriggered = false
+    private var answerStarted = false
     private val fragmentTypes = mutableListOf<String>()
     private var started = false
     private var finished = false
@@ -138,6 +140,14 @@ internal class DeepSeekWebSseRelay(
     private suspend fun applyPatch(p: String?, v: JsonElement?, rootKeys: Set<String> = emptySet()) {
         if (v == null) return
         webSearch.capture(p, v)
+        if (!searchTriggered && webSearch.snapshot().triggered == true) {
+            searchTriggered = true
+            answerStarted = false
+        }
+        val researchPath = p?.lowercase().orEmpty()
+        if (listOf("search", "citation", "reference", "source", "web_fetch").any { it in researchPath }) {
+            return
+        }
         if ((p == "response" || p == null) && v is JsonArray) {
             for (el in v) {
                 val obj = el as? JsonObject ?: continue
@@ -149,7 +159,7 @@ internal class DeepSeekWebSseRelay(
             }
             return
         }
-        if (p == "status" || (p != null && p.endsWith("/status"))) {
+        if (p == "status" || p == "response/status") {
             if (v.jsonPrimitiveOrNull()?.contentOrNull == "FINISHED") {
                 finish(allowTerminalCall = true)
             }
@@ -157,6 +167,7 @@ internal class DeepSeekWebSseRelay(
         }
         if (p != null && p.endsWith("/type") && v is JsonPrimitive && v.isString) {
             currentFragmentType = v.content.uppercase()
+            if (currentFragmentType == "RESPONSE") answerStarted = true
             return
         }
         if (v is JsonObject) {
@@ -175,9 +186,8 @@ internal class DeepSeekWebSseRelay(
                 if (fragmentTypes.lastOrNull() != fragmentType) {
                     fragmentTypes += fragmentType
                 }
-                if (fragmentContent.isNotEmpty()) {
-                    if (fragmentType == "THINK") emitThinking(fragmentContent) else emitText(fragmentContent)
-                }
+                if (fragmentType == "RESPONSE") answerStarted = true
+                if (fragmentContent.isNotEmpty()) emitFragmentContent(fragmentContent, fragmentType)
                 if (resp["status"]?.jsonPrimitiveOrNull()?.contentOrNull == "FINISHED") {
                     finish(allowTerminalCall = true)
                 }
@@ -206,6 +216,7 @@ internal class DeepSeekWebSseRelay(
                 }
                 p == "response/content" || p == "content" -> {
                     currentFragmentType = "RESPONSE"
+                    answerStarted = true
                     emitText(text)
                 }
                 p != null && p.contains("fragments/") -> {
@@ -216,10 +227,11 @@ internal class DeepSeekWebSseRelay(
                         idxMatch in fragmentTypes.indices -> fragmentTypes[idxMatch]
                         else -> currentFragmentType
                     }
-                    if (currentFragmentType == "THINK") emitThinking(text) else emitText(text)
+                    if (currentFragmentType == "RESPONSE") answerStarted = true
+                    emitFragmentContent(text)
                 }
                 p == null && "v" in rootKeys -> {
-                    if (currentFragmentType == "THINK") emitThinking(text) else emitText(text)
+                    if (!searchTriggered || answerStarted) emitFragmentContent(text)
                 }
             }
         }
@@ -232,11 +244,18 @@ internal class DeepSeekWebSseRelay(
             if (fType != null) {
                 currentFragmentType = fType
                 fragmentTypes += fType
+                if (fType == "RESPONSE") answerStarted = true
             }
             val content = frag["content"]?.jsonPrimitiveOrNull()?.contentOrNull.orEmpty()
-            if (content.isNotEmpty()) {
-                if (currentFragmentType == "THINK") emitThinking(content) else emitText(content)
-            }
+            if (content.isNotEmpty()) emitFragmentContent(content)
+        }
+    }
+
+    /** Apenas conteúdo de resposta e raciocínio pode entrar no chat. */
+    private suspend fun emitFragmentContent(chunk: String, kind: String = currentFragmentType) {
+        when (kind) {
+            "THINK" -> emitThinking(chunk)
+            "RESPONSE" -> emitText(chunk)
         }
     }
 
