@@ -38,5 +38,16 @@ internal val DEEPSEEK_HOOK_PART_7 = """          if (txt.indexOf('deepthink') !=
         }
         var ta = findComposerTextarea();
         if (ta) {
+          var searchState = typeof window.__fccEnsureSearchOff === 'function'
+            ? window.__fccEnsureSearchOff() : 'missing';
+          if (searchState !== 'off') {
+            if (attempts >= 32) {
+              clearInterval(poll);
+              window.FccDeepSeekBg && window.FccDeepSeekBg.onStreamError(
+                reqId, 'Não foi possível confirmar o modo Search desativado (' + searchState + ').'
+              );
+            }
+            return;
+          }
           clearInterval(poll);
 """
