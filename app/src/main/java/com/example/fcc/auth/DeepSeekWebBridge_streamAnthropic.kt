@@ -21,17 +21,14 @@ internal suspend fun DeepSeekWebBridge.streamAnthropicToClient(
     while (true) {
         val ev = withTimeoutOrNull(90_000L) { channel.receiveCatching().getOrNull() }
         if (ev == null) {
-            if (relay.collectedText.isEmpty() && relay.collectedThinking.isEmpty()) {
-                emitAnthropicErrorEvent("Tempo esgotado recebendo stream do DeepSeek Web.", emitLine)
-                return
-            }
-            break
+            emitAnthropicErrorEvent("Resposta do DeepSeek Web interrompida antes da conclusão.", emitLine)
+            return
         }
         when (ev) {
             is DeepSeekStreamEvent.Line -> {
                 if (!relay.onSseLine(ev.line)) {
                     val err = relay.streamErrorMessage
-                    if (err != null && relay.collectedText.isEmpty() && relay.collectedThinking.isEmpty()) {
+                    if (err != null) {
                         emitAnthropicErrorEvent(err, emitLine)
                         return
                     }
@@ -44,11 +41,7 @@ internal suspend fun DeepSeekWebBridge.streamAnthropicToClient(
             }
             is DeepSeekStreamEvent.Error -> {
                 logBuffer.warn("DeepSeek-Web", ev.message)
-                if (relay.collectedText.isEmpty() && relay.collectedThinking.isEmpty()) {
-                    emitAnthropicErrorEvent(ev.message, emitLine)
-                    return
-                }
-                relay.finish()
+                emitAnthropicErrorEvent(ev.message, emitLine)
                 return
             }
             is DeepSeekStreamEvent.Open -> Unit
