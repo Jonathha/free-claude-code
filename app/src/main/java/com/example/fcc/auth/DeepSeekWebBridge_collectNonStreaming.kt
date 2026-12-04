@@ -17,7 +17,11 @@ internal suspend fun DeepSeekWebBridge.collectNonStreaming(
     ): AttemptResult {
         return try {
             val sink = DeepSeekWebSseRelay(requestedModel) {}
-            sink.onFinishedNormally = { turnCompleted = true }
+            var finishedNormally = false
+            sink.onFinishedNormally = {
+                turnCompleted = true
+                finishedNormally = true
+            }
             if (firstEvent is DeepSeekStreamEvent.Line && !sink.onSseLine(firstEvent.line)) {
                 sink.streamErrorMessage?.let { return AttemptResult.HttpError(502, it) }
             }
@@ -37,6 +41,12 @@ internal suspend fun DeepSeekWebBridge.collectNonStreaming(
                     }
                     is DeepSeekStreamEvent.Open -> Unit
                 }
+            }
+            if (!finishedNormally) {
+                return AttemptResult.HttpError(
+                    502,
+                    sink.streamErrorMessage ?: "Resposta do DeepSeek Web interrompida antes da conclusão.",
+                )
             }
             buildDeepSeekNonStreamingSuccess(sink, clientFormat, target, requestedModel)
         } finally {
