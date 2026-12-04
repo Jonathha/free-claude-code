@@ -11,25 +11,20 @@ internal val DEEPSEEK_HOOK_PART_9 = """            }
               return;
             }
             var btn = findSendButton(ta);
-            if (btn && !isDisabledBtn(btn)) {
+            if (btn && !isDisabledBtn(btn) && ta.value === promptText) {
               clearInterval(sendTimer);
-              window.FccDeepSeekBg && window.FccDeepSeekBg.onDiag(reqId, 'clicando botao enviar');
+              window.FccDeepSeekBg && window.FccDeepSeekBg.onDiag(reqId, 'enviando por botao do chat');
               btn.click();
               return;
             }
-            if (sendTries >= 12) {
+            if (sendTries >= 20) {
               clearInterval(sendTimer);
-              if (btn) {
-                window.FccDeepSeekBg && window.FccDeepSeekBg.onDiag(reqId, 'clicando botao enviar (fallback)');
-                btn.click();
-              } else {
-                window.FccDeepSeekBg && window.FccDeepSeekBg.onDiag(reqId, 'enviando via Enter fallback');
-                ta.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true }));
-                ta.dispatchEvent(new KeyboardEvent('keypress', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true }));
-                ta.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true }));
-              }
+              window.__fccActiveReqId = null;
+              window.FccDeepSeekBg && window.FccDeepSeekBg.onStreamError(
+                reqId, 'O campo ou o botão de envio do DeepSeek não ficou pronto.'
+              );
             }
-          }, 80);
+          }, 125);
           return;
         }
         if (attempts >= 32) {
