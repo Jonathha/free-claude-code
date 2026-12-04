@@ -39,6 +39,7 @@ internal val DEEPSEEK_HOOK_PART_6 = """
             return primary;
           }
         }
+        if (primaryButtons.length > 0) return null;
         var all = document.querySelectorAll('button, [role="button"]');
         for (var k = all.length - 1; k >= 0; k--) {
           var b = all[k];
