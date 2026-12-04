@@ -1,7 +1,7 @@
 package com.example.fcc.auth
 
 internal val DEEPSEEK_HOOK_PART_9 = """            }
-          }, 25000);
+          }, 30000);
 
           var sendTries = 0;
           var sendTimer = setInterval(function() {
