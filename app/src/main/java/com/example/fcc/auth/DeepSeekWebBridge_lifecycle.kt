@@ -24,6 +24,10 @@ internal fun DeepSeekWebBridge.warmUpImpl() {
         android.os.Handler(android.os.Looper.getMainLooper()).post {
             runCatching {
                 val wv = ensureWebViewOnMain()
+                if (requestMutex.isLocked || pageReadyDeferred?.isCompleted == false) return@runCatching
+                if (pageReadyOk && wv.url.orEmpty().startsWith(WebAccountAuthManager.DEEPSEEK_WEB_URL)) {
+                    return@runCatching
+                }
                 authReloadedOnce = false
                 pageReadyOk = false
                 pageReadyDeferred = CompletableDeferred()
