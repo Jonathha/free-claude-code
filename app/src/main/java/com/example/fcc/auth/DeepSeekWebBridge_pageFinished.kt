@@ -31,6 +31,7 @@ internal fun DeepSeekWebBridge.handleDeepSeekPageFinished(view: WebView?, url: S
                             pageReadyOk = false
                             pageReadyDeferred?.complete(false)
                         } else {
+                            view?.evaluateJavascript(DEEPSEEK_SEARCH_GUARD_JS, null)
                             pageReadyOk = true
                             pageReadyDeferred?.complete(true)
                         }
