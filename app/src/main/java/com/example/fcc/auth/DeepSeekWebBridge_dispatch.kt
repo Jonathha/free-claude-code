@@ -64,7 +64,7 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
             if (turns.isNotEmpty()) {
                 pendingTurn = DeepSeekWebPendingTurn(hashes.last(), target.modelId, accountKey)
             }
-            sendDeepSeekPrompt(reqId, promptText, cfg.deepseekWebToken, follow?.chatId)
+            sendDeepSeekPrompt(reqId, promptText, follow?.chatId)
 
             val firstEvent = withTimeoutOrNull(30_000L) { channel.receive() }
             return handleDeepSeekFirstEvent(
