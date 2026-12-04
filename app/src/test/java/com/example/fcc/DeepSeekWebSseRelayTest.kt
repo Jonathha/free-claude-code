@@ -46,22 +46,39 @@ class DeepSeekWebSseRelayTest {
     }
 
     @Test
-    fun includesSearchStatusAndProvidedSourcesOnlyWhenSearchOccurs() = runTest {
+    fun keepsWebResearchSourcesSeparateFromAssistantText() = runTest {
         val emitted = mutableListOf<String>()
         val relay = DeepSeekWebSseRelay("deepseek_web/deepseek-chat") { emitted += it }
         relay.start()
 
         assertTrue(relay.onSseLine("""data: {"p":"response/search_status","v":"SEARCHING"}"""))
-        assertTrue(relay.onSseLine("""data: {"p":"response/search_results","v":[{"title":"Fonte confirmada","url":"https://example.org/artigo"},{"title":"Não confiável","url":"javascript:alert(1)"}]}"""))
+        assertTrue(relay.onSseLine("""data: {"p":"response/search_results","v":[{"title":"Fonte confirmada","url":"https://example.org/artigo"},{"title":"Inválida","url":"javascript:alert(1)"}]}"""))
         assertTrue(relay.onSseLine("""data: {"p":"response/fragments","o":"APPEND","v":[{"type":"RESPONSE","content":"Resposta."}]}"""))
         assertFalse(relay.onSseLine("""data: {"p":"status","v":"FINISHED"}"""))
 
-        val text = relay.collectedText.toString()
-        assertTrue(text.contains("Resposta."))
-        assertTrue(text.contains("Fontes da pesquisa"))
-        assertTrue(text.contains("https://example.org/artigo"))
-        assertFalse(text.contains("javascript:"))
-        assertTrue(emitted.any { it.contains("message_stop") })
+        assertEquals("Resposta.", relay.collectedText.toString())
+        assertEquals("SEARCHING", relay.searchMetadata().status)
+        assertEquals(1, relay.searchMetadata().sources.size)
+        assertEquals("https://example.org/artigo", relay.searchMetadata().sources.single().url)
+        assertFalse(emitted.joinToString("").contains("Fontes da pesquisa"))
+        assertFalse(emitted.joinToString("").contains("https://example.org/artigo"))
+        assertTrue(emitted.any { it.contains("event: message_stop") })
+    }
+
+    @Test
+    fun collectsBatchedWebResultsAndDoesNotDuplicateSources() = runTest {
+        val relay = DeepSeekWebSseRelay("deepseek_web/deepseek-chat") {}
+        relay.start()
+
+        assertTrue(relay.onSseLine("""data: {"v":{"response":{"search_enabled":true,"search_triggered":true}}}"""))
+        assertTrue(relay.onSseLine("""data: {"p":"response","o":"BATCH","v":[{"p":"response/search_results","v":[{"title":"Primeira","url":"https://example.org/um"},{"url":"https://example.org/dois"}]},{"p":"response/search_results","v":[{"url":"https://example.org/um"}]},{"p":"response/fragments","v":[{"type":"RESPONSE","content":"Resumo."}]},{"p":"status","v":"FINISHED"}]}"""))
+
+        val metadata = relay.searchMetadata()
+        assertEquals(true, metadata.enabled)
+        assertEquals(true, metadata.triggered)
+        assertEquals(2, metadata.sources.size)
+        assertEquals("Primeira", metadata.sources[0].title)
+        assertEquals("Resumo.", relay.collectedText.toString())
     }
 
     @Test
@@ -71,6 +88,8 @@ class DeepSeekWebSseRelayTest {
         assertTrue(relay.onSseLine("""data: {"p":"response/content","v":"Oi"}"""))
         assertFalse(relay.onSseLine("""data: {"p":"status","v":"FINISHED"}"""))
         assertEquals("Oi", relay.collectedText.toString())
+        assertEquals(null, relay.searchMetadata().triggered)
+        assertTrue(relay.searchMetadata().sources.isEmpty())
     }
 
     @Test
