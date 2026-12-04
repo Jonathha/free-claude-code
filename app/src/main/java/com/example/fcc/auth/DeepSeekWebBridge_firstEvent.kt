@@ -22,7 +22,7 @@ internal suspend fun DeepSeekWebBridge.handleDeepSeekFirstEvent(
     }
     is DeepSeekStreamEvent.Error -> {
         cleanupRequest(reqId)
-        val code = if (firstEvent.isAuthError) 401 else 502
+        val code = deepSeekErrorHttpStatus(firstEvent)
         AttemptResult.HttpError(code, firstEvent.message)
     }
     is DeepSeekStreamEvent.Done -> {
