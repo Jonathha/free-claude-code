@@ -22,7 +22,7 @@ internal fun WebAccountAuthManager.connectDeepSeekWebImpl(rawToken: String, acco
             _authState.value = WebAuthState.Failed(msg)
             return Result.failure(IllegalArgumentException(msg))
         }
-        val models = listOf("deepseek-chat", "deepseek-reasoner")
+        val models = listOf("deepseek-chat")
         val label = accountLabel.trim().ifBlank { "Conta DeepSeek" }
         configStore.update { cur ->
             cur.copy(
