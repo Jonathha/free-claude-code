@@ -30,7 +30,8 @@ internal class DeepSeekWebSearch {
                 val url = field("url", "link", "href")
                 if (url != null && url.length <= 2048) {
                     val uri = runCatching { URI(url) }.getOrNull()
-                    if (uri != null && uri.scheme?.lowercase() in setOf("http", "https") &&
+                    val scheme = uri?.scheme?.lowercase()
+                    if (uri != null && (scheme == "http" || scheme == "https") &&
                         !uri.host.isNullOrBlank()) {
                         val title = field("title", "name")?.take(160)
                             ?.replace("\n", " ")?.replace("\r", " ")?.trim()
