@@ -20,7 +20,11 @@ internal suspend fun DeepSeekWebBridge.streamToClient(
         }
 
         val sink = DeepSeekWebSseRelay(requestedModel) {}
-        sink.onFinishedNormally = { turnCompleted = true }
+        var finishedNormally = false
+        sink.onFinishedNormally = {
+            turnCompleted = true
+            finishedNormally = true
+        }
         if (firstEvent is DeepSeekStreamEvent.Line) sink.onSseLine(firstEvent.line)
         while (true) {
             val ev = withTimeoutOrNull(90_000L) { channel.receiveCatching().getOrNull() } ?: break
@@ -34,6 +38,12 @@ internal suspend fun DeepSeekWebBridge.streamToClient(
                 is DeepSeekStreamEvent.Open -> Unit
             }
         }
-        val textOut = sink.collectedText.toString().ifBlank { sink.streamErrorMessage.orEmpty() }
+        val content = sink.collectedText.toString()
+        val textOut = if (finishedNormally) {
+            content
+        } else {
+            val error = sink.streamErrorMessage ?: "Resposta do DeepSeek Web interrompida."
+            if (content.isBlank()) error else "$content\n\n[Resposta incompleta: $error]"
+        }
         emitAggregatedStream(clientFormat, requestedModel, textOut, emitLine)
     }
