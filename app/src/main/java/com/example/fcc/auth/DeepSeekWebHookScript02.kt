@@ -15,7 +15,7 @@ internal val DEEPSEEK_HOOK_PART_2 = """                    if (lines[i].trim()) 
             }
           } else if (url.indexOf('/api/v0/chat/create_pow_challenge') !== -1 ||
                      url.indexOf('/api/v0/chat_session/create') !== -1) {
-            var reqId2 = window.__fccActiveReqId || window.__fccLastReqId;
+            var reqId2 = window.__fccActiveReqId;
             if (!resp.ok) {
               window.__fccActiveReqId = null;
               var prefix2 = (resp.status === 401) ? '$AUTH_ERR_PREFIX' : '';
@@ -28,7 +28,7 @@ internal val DEEPSEEK_HOOK_PART_2 = """                    if (lines[i].trim()) 
           }
           return resp;
         }).catch(function(err) {
-          var reqId = requestReqId || window.__fccActiveReqId || window.__fccLastReqId;
+          var reqId = requestReqId;
           if (reqId && (url.indexOf('/api/v0/chat/completion') !== -1 ||
                         url.indexOf('/api/v0/chat/continue') !== -1 ||
                         url.indexOf('/api/v0/chat/create_pow_challenge') !== -1 ||
