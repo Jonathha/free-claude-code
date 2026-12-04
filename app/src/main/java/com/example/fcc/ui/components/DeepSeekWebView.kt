@@ -89,9 +89,6 @@ internal fun DeepSeekWebView(
                     settings.javaScriptCanOpenWindowsAutomatically = true
                     settings.mediaPlaybackRequiresUserGesture = false
                     settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
-                    settings.userAgentString = settings.userAgentString
-                        .replace("; wv", "")
-                        .replace(Regex("""\s*Version/\d+(?:\.\d+)+"""), "")
                     addJavascriptInterface(
                         object {
                             @JavascriptInterface
