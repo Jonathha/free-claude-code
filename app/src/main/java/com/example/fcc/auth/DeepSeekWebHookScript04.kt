@@ -18,6 +18,7 @@ internal val DEEPSEEK_HOOK_PART_4 = """          }
             if (xhr.status >= 200 && xhr.status < 300) {
               window.FccDeepSeekBg && window.FccDeepSeekBg.onDiag(reqId, 'completion XHR HTTP ' + xhr.status);
               window.FccDeepSeekBg && window.FccDeepSeekBg.onStreamOpen(reqId);
+              if (window.__fccActiveReqId === reqId) window.__fccActiveReqId = null;
             } else {
               var body = '';
               try { body = xhr.responseText || ''; } catch (e) {}
