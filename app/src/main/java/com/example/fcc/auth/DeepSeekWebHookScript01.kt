@@ -7,11 +7,11 @@ internal val DEEPSEEK_HOOK_PART_1 = """(function() {
     if (typeof origFetch === 'function') {
       window.fetch = function(input, init) {
         var url = typeof input === 'string' ? input : (input && input.url) || '';
-        var requestReqId = window.__fccActiveReqId || window.__fccLastReqId;
+        var requestReqId = window.__fccActiveReqId;
         return origFetch.apply(this, arguments).then(function(resp) {
           if (url.indexOf('/api/v0/chat/completion') !== -1 ||
               url.indexOf('/api/v0/chat/continue') !== -1) {
-            var reqId = requestReqId || window.__fccActiveReqId || window.__fccLastReqId;
+            var reqId = requestReqId;
             if (window.__fccActiveReqId === reqId) window.__fccActiveReqId = null;
             if (!reqId) {
               window.FccDeepSeekBg && window.FccDeepSeekBg.onDiag('none', 'completion fetch sem reqId ativo (' + resp.status + ')');
