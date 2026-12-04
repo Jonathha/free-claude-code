@@ -18,9 +18,6 @@ internal fun DeepSeekWebBridge.ensureWebViewOnMain(): WebView {
             settings.javaScriptCanOpenWindowsAutomatically = true
             settings.mediaPlaybackRequiresUserGesture = false
             settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
-            settings.userAgentString = settings.userAgentString
-                .replace("; wv", "")
-                .replace(Regex("""\s*Version/\d+(?:\.\d+)+"""), "")
             val wSpec = View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY)
             val hSpec = View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.EXACTLY)
             measure(wSpec, hSpec)
