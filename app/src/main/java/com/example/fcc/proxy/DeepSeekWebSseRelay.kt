@@ -36,6 +36,9 @@ internal class DeepSeekWebSseRelay(
     val collectedText = StringBuilder()
     val collectedThinking = StringBuilder()
 
+    /** Dados de busca independentes; não são enviados como deltas de texto. */
+    internal fun searchMetadata(): DeepSeekWebSearch.Snapshot = webSearch.snapshot()
+
     /** Chamado uma vez quando o DeepSeek sinaliza o fim normal da resposta (FINISHED, [DONE] ou stop). */
     var onFinishedNormally: (() -> Unit)? = null
 
@@ -101,10 +104,6 @@ internal class DeepSeekWebSseRelay(
         terminalFrame = null
         val terminalArgs = if (allowTerminalCall) terminal?.parse(pendingText.trim()) else null
         if (terminalArgs == null && pendingText.isNotEmpty()) emitVisibleText(pendingText)
-        if (allowTerminalCall && terminalArgs == null) {
-            val sources = webSearch.summary(collectedText.toString())
-            if (sources.isNotEmpty()) emitVisibleText(sources)
-        }
         if (activeKind != null && blockIdx >= 0) emitBlockStop()
         if (terminalArgs != null) emitTerminalCall(terminalArgs)
         val deltaJson = buildJsonObject {
