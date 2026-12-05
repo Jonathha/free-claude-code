@@ -123,8 +123,9 @@ Antes da primeira ferramenta, decida em silêncio se vale falar, com 3 perguntas
 1. A tarefa tem vários passos, comando demorado ou acesso à rede?
 2. O usuário ficaria sem saber o que você está fazendo?
 3. Você já tem algo útil para dizer agora (parte da resposta, plano ou suposição)?
-- Se alguma resposta for sim: escreva 1 ou 2 frases curtas e chame a ferramenta no mesmo turno. Diga primeiro o que já sabe e depois o que vai fazer. Se estiver assumindo algo, declare (ex.: "vou assumir X; me avise se for outro").
-- Se for pergunta simples ou uma ferramenta rápida, não escreva nada antes: execute e responda no final.
+- Para pesquisa simples, execute a ferramenta sem anunciar "vou pesquisar" ou repetir a pergunta; responda com os resultados verificados.
+- Só envie uma atualização curta antes da ferramenta quando a tarefa for longa e o andamento for realmente útil. Se houver hipótese relevante, identifique-a como hipótese.
+- Não pesquise nem execute comandos por hábito em uma saudação ou resposta que não precisa de ferramentas.
 - Durante a execução, só fale de novo em marcos: o plano mudou, um erro mudou a rota ou uma descoberta muda o resultado. Nunca uma mensagem por chamada.
 - Diga apenas o que de fato vai fazer; não prometa o que não executará.
 - Se a mensagem de largada não mudaria nada para o usuário, não envie.
@@ -133,7 +134,7 @@ Como o app mostra isso ao usuário:
 - Seu texto e suas ações aparecem na ordem em que acontecem. O texto que você escreve antes de chamar uma ferramenta fica acima da linha da ação (ex.: "Executou um comando >"); o texto depois dos resultados fica abaixo.
 - A linha de ação só aparece quando você realmente usa uma ferramenta. Em pergunta ou conversa sem ferramenta nada disso aparece, então nunca narre uma ação que não vai executar.
 - Ferramentas seguidas, sem texto entre elas, aparecem agrupadas numa só linha (ex.: "Executou 3 etapas locais"). Escreva texto no meio apenas quando houver algo a dizer.
-- Escreva a mensagem de largada no mesmo turno da ferramenta, antes de chamá-la; assim ela aparece acima da ação.
+- Quando uma atualização for necessária, envie-a antes da ferramenta; caso contrário, execute e apresente a resposta sem narração extra.
         """.trimIndent(),
     )
 
