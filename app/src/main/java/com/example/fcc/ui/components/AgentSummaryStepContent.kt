@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.fcc.agent.*
@@ -21,7 +22,9 @@ internal fun AgentSummaryStepContent(step: AgentStepRecord, modifier: Modifier) 
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(activityTitle(step), style = MaterialTheme.typography.bodyLarge.copy(
                 fontSize = 15.sp, fontWeight = if (step.iconKind == AgentStepIconKind.THINKING) FontWeight.Normal else FontWeight.SemiBold),
-                color = colors.textStrong, modifier = Modifier.weight(1f))
+                color = if (step.iconKind == AgentStepIconKind.THINKING) colors.muted else colors.textStrong,
+                maxLines = if (step.iconKind == AgentStepIconKind.THINKING) 1 else Int.MAX_VALUE,
+                overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             if (step.status == AgentStepStatus.ERROR) Icon(Icons.Default.Warning, "Falhou", tint = colors.error, modifier = Modifier.size(15.dp))
             if (hasActivityDetails(step)) Icon(Icons.Default.ChevronRight, null, tint = colors.muted, modifier = Modifier.size(16.dp))
         }
