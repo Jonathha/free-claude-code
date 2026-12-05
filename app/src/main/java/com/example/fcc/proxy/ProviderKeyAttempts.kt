@@ -32,7 +32,9 @@ internal suspend fun ProviderHttpClient.runKeyAttempts(
                 lastError = null
                 return outcome.result
             }
-            if (!handleFailedOutcome(outcome, target, keyIdx, attempt, maxAttempts, failure)) {
+            val retry = handleFailedOutcome(outcome, target, keyIdx, attempt, maxAttempts, failure)
+            if (target.providerId == "deepseek_web") return null
+            if (!retry) {
                 break
             }
         }

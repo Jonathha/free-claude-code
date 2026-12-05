@@ -5,6 +5,14 @@ import android.webkit.JavascriptInterface
 internal fun DeepSeekWebBridge.createDeepSeekJavascriptInterface(): Any =
 object {
                 @JavascriptInterface
+                fun isRequestActive(reqId: String): Boolean = activeStreams.containsKey(reqId)
+
+                @JavascriptInterface
+                fun claimSubmission(reqId: String): Boolean = synchronized(activeStreams) {
+                    activeStreams.containsKey(reqId) && submittedRequests.add(reqId)
+                }
+
+                @JavascriptInterface
                 fun onStreamOpen(reqId: String) {
                     activeStreams[reqId]?.trySend(DeepSeekStreamEvent.Open)
                 }
@@ -21,10 +29,11 @@ object {
 
                 @JavascriptInterface
                 fun onStreamError(reqId: String, message: String) {
+                    val channel = activeStreams[reqId] ?: return
                     val isAuth = message.startsWith(AUTH_ERR_PREFIX)
                     val clean = message.removePrefix(AUTH_ERR_PREFIX).trim()
                     logBuffer.warn("DeepSeek-Web", clean)
-                    activeStreams[reqId]?.trySend(DeepSeekStreamEvent.Error(clean, isAuth))
+                    channel.trySend(DeepSeekStreamEvent.Error(clean, isAuth))
                 }
 
                 @JavascriptInterface

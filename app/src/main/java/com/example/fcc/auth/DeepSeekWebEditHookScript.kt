@@ -10,7 +10,8 @@ internal val DEEPSEEK_EDIT_HOOK_JS = """
     var selector = 'div.ds-button.d4910adc[role="button"]';
     var sendSelector = '.ds-button--primary.ds-button--filled.ds-button--capsule.ds-button--min-width';
     function normalize(value) { return String(value || '').replace(/\r\n?/g, '\n'); }
-    function inChat() { return location.pathname.replace(/\/$/, '') === '/a/chat/s/' + chatId; }
+    function inChat() { return location.origin === 'https://chat.deepseek.com' && bridge &&
+      bridge.isRequestActive(reqId) && location.pathname.replace(/\/$/, '') === '/a/chat/s/' + chatId; }
     function visible(el) {
       return !!(el && el.isConnected && el.getClientRects().length &&
         getComputedStyle(el).visibility !== 'hidden' && getComputedStyle(el).display !== 'none');
@@ -130,6 +131,7 @@ internal val DEEPSEEK_EDIT_HOOK_JS = """
       var hash = await digest(next);
       if (!inChat() || !enabled(send) || !visible(editor) || normalize(editor.value) !== next ||
           !bridge.onEditPrepared(reqId, hash)) throw new Error('A edição foi cancelada.');
+      if (!bridge.claimSubmission(reqId)) throw new Error('A edição foi cancelada.');
       window.__fccEditRequestId = reqId;
       window.__fccActiveReqId = reqId;
       submitted = true;

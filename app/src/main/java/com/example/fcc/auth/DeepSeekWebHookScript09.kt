@@ -6,11 +6,18 @@ internal val DEEPSEEK_HOOK_PART_9 = """            }
           var sendTries = 0;
           var sendTimer = setInterval(function() {
             sendTries++;
-            if (window.__fccActiveReqId !== reqId) {
+            if (window.__fccActiveReqId !== reqId || !window.FccDeepSeekBg.isRequestActive(reqId)) {
               clearInterval(sendTimer);
               return;
             }
-            var btn = findSendButton(ta);
+            if (!inExpectedChat()) {
+              clearInterval(sendTimer);
+              window.__fccActiveReqId = null;
+              window.FccDeepSeekBg.onStreamError(reqId, 'O chat remoto mudou antes do envio.');
+              return;
+            }
+            ta = findComposerTextarea();
+            var btn = ta ? findSendButton(ta) : null;
             if (btn && !isDisabledBtn(btn) && ta.value === promptText) {
               var searchState = typeof window.__fccEnsureSearchOff === 'function'
                 ? window.__fccEnsureSearchOff() : 'missing';
@@ -25,6 +32,7 @@ internal val DEEPSEEK_HOOK_PART_9 = """            }
                 return;
               }
               clearInterval(sendTimer);
+              if (!window.FccDeepSeekBg.claimSubmission(reqId)) return;
               window.FccDeepSeekBg && window.FccDeepSeekBg.onDiag(reqId, 'enviando por botao do chat');
               btn.click();
               return;

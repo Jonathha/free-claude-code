@@ -7,6 +7,16 @@ internal val DEEPSEEK_HOOK_PART_5 = """      }
 
   window.__fccSendPrompt = function(reqId, promptText, continueChatId) {
     try {
+      if (!window.FccDeepSeekBg || !window.FccDeepSeekBg.isRequestActive(reqId)) return;
+      if (location.origin !== 'https://chat.deepseek.com') {
+        window.FccDeepSeekBg.onStreamError(reqId, 'Origem do DeepSeek incompatível.');
+        return;
+      }
+      function inExpectedChat() {
+        if (location.origin !== 'https://chat.deepseek.com') return false;
+        var path = location.pathname.replace(/\/$/, '');
+        return continueChatId ? path === '/a/chat/s/' + continueChatId : path.indexOf('/a/chat/s/') !== 0;
+      }
       var rawToken = '';
       try {
         rawToken = localStorage.getItem('userToken') || '';

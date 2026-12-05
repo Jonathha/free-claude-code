@@ -12,14 +12,14 @@ internal suspend fun DeepSeekWebBridge.ensureLoadedReady(): Boolean {
             attachToHostIfAvailable(wv)
             val curUrl = wv.url.orEmpty()
             val curDef = pageReadyDeferred
-            val readyOk = curUrl.contains("chat.deepseek.com") &&
+            val readyOk = isDeepSeekWebOrigin(curUrl) &&
                 !curUrl.contains("sign_in") &&
                 !curUrl.contains("login") &&
                 curDef?.isCompleted == true &&
                 pageReadyOk
             if (readyOk) {
                 null
-            } else if (curDef != null && !curDef.isCompleted && curUrl.contains("chat.deepseek.com")) {
+            } else if (curDef != null && !curDef.isCompleted && isDeepSeekWebOrigin(curUrl)) {
                 curDef
             } else {
                 authReloadedOnce = false

@@ -15,7 +15,8 @@ internal val DEEPSEEK_HOOK_PART_2 = """                    if (lines[i].trim()) 
             }
           } else if (url.indexOf('/api/v0/chat/create_pow_challenge') !== -1 ||
                      url.indexOf('/api/v0/chat_session/create') !== -1) {
-            var reqId2 = window.__fccActiveReqId;
+            var reqId2 = requestReqId;
+            if (!reqId2 || window.__fccActiveReqId !== reqId2) return resp;
             if (!resp.ok) {
               window.__fccActiveReqId = null;
               var prefix2 = (resp.status === 401) ? '$AUTH_ERR_PREFIX' : '';

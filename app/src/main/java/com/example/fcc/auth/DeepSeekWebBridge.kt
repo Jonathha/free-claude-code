@@ -23,6 +23,7 @@ class DeepSeekWebBridge(
 ) {
     internal val requestMutex = Mutex()
     internal val activeStreams = ConcurrentHashMap<String, Channel<DeepSeekStreamEvent>>()
+    internal val submittedRequests = HashSet<String>()
 
     @Volatile
     internal var bgWebView: WebView? = null

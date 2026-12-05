@@ -3,13 +3,16 @@ package com.example.fcc.auth
 internal val DEEPSEEK_HOOK_PART_6 = """
       function findComposerTextarea() {
         var list = document.querySelectorAll('textarea');
+        var found = null;
         for (var i = 0; i < list.length; i++) {
           var el = list[i];
-          if (el.disabled) continue;
-          var r = el.getBoundingClientRect();
-          if (r.width > 0 && r.height > 0) return el;
+          if (el.disabled || el.readOnly || !el.isConnected) continue;
+          var r = el.getBoundingClientRect(), style = getComputedStyle(el);
+          if (r.width <= 0 || r.height <= 0 || style.visibility === 'hidden' || style.display === 'none') continue;
+          if (found) return null;
+          found = el;
         }
-        return null;
+        return found;
       }
 
       function findComposerBox(ta) {
@@ -31,31 +34,25 @@ internal val DEEPSEEK_HOOK_PART_6 = """
       function findSendButton(ta) {
         var composer = findComposerBox(ta);
         var primaryButtons = composer.querySelectorAll('[role="button"].ds-button--primary.ds-button--filled.ds-button--circle');
+        var found = null;
         for (var p = 0; p < primaryButtons.length; p++) {
           var primary = primaryButtons[p];
           var bounds = primary.getBoundingClientRect();
-          if (bounds.width > 0 && bounds.height > 0 &&
-              primary.querySelector('svg') && !isDisabledBtn(primary)) {
-            return primary;
+          if (bounds.width > 0 && bounds.height > 0 && primary.querySelector('svg') && !isDisabledBtn(primary)) {
+            if (found) return null;
+            found = primary;
           }
         }
-        if (primaryButtons.length > 0) return null;
-        var all = document.querySelectorAll('button, [role="button"]');
-        for (var k = all.length - 1; k >= 0; k--) {
-          var b = all[k];
-          var meta = ((b.getAttribute('aria-label') || '') + ' ' + (b.getAttribute('title') || '')).toLowerCase();
-          if (meta.indexOf('send') !== -1 || meta.indexOf('enviar') !== -1 || meta.indexOf('发送') !== -1) {
-            return b;
-          }
+        if (primaryButtons.length > 0) return found;
+        var all = composer.querySelectorAll('button, [role="button"]');
+        for (var k = 0; k < all.length; k++) {
+          var b = all[k], rect = b.getBoundingClientRect();
+          var meta = (b.getAttribute('aria-label') || b.getAttribute('title') || b.innerText || '').trim();
+          if (!/^(send|send message|enviar|enviar mensagem|发送|发送消息)$/i.test(meta)) continue;
+          if (rect.width <= 0 || rect.height <= 0 || isDisabledBtn(b)) continue;
+          if (found) return null;
+          found = b;
         }
-        var box = findComposerBox(ta);
-        var candidates = box.querySelectorAll('button, [role="button"]');
-        var taRect = ta.getBoundingClientRect();
-        var best = null;
-        var bestRight = -1;
-        for (var i = candidates.length - 1; i >= 0; i--) {
-          var c = candidates[i];
-          var rect = c.getBoundingClientRect();
-          if (rect.width <= 0 || rect.height <= 0) continue;
-          var txt = ((c.innerText || '') + ' ' + (c.getAttribute('aria-label') || '') + ' ' + (c.getAttribute('title') || '')).toLowerCase();
+        return found;
+      }
 """

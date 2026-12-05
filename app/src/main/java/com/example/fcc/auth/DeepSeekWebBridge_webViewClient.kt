@@ -11,11 +11,15 @@ internal fun DeepSeekWebBridge.createDeepSeekWebViewClient(): WebViewClient {
     val bridge = this
     return object : WebViewClient() {
         override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
-            view?.evaluateJavascript(DEEPSEEK_BG_HOOK_JS, null)
+            if (isDeepSeekWebOrigin(url) && isDeepSeekWebOrigin(view?.url)) {
+                view?.evaluateJavascript(DEEPSEEK_BG_HOOK_JS, null)
+            }
         }
 
         override fun onPageCommitVisible(view: WebView?, url: String?) {
-            view?.evaluateJavascript(DEEPSEEK_BG_HOOK_JS, null)
+            if (isDeepSeekWebOrigin(url) && isDeepSeekWebOrigin(view?.url)) {
+                view?.evaluateJavascript(DEEPSEEK_BG_HOOK_JS, null)
+            }
         }
 
         override fun onPageFinished(view: WebView?, url: String?) = bridge.handleDeepSeekPageFinished(view, url)

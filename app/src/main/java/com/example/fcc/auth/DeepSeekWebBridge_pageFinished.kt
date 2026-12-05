@@ -3,12 +3,22 @@ package com.example.fcc.auth
 import android.webkit.CookieManager
 import android.webkit.WebView
 import kotlinx.serialization.json.JsonPrimitive
+import java.net.URI
+
+internal fun isDeepSeekWebOrigin(url: String?): Boolean {
+    if (url == null) return false
+    return runCatching {
+        val uri = URI(url)
+        uri.scheme == "https" && uri.host.equals("chat.deepseek.com", ignoreCase = true) &&
+            (uri.port == -1 || uri.port == 443) && uri.userInfo == null
+    }.getOrDefault(false)
+}
 
 internal fun DeepSeekWebBridge.handleDeepSeekPageFinished(view: WebView?, url: String?) {
                     runCatching { CookieManager.getInstance().flush() }
-                    view?.evaluateJavascript(DEEPSEEK_BG_HOOK_JS, null)
                     val cur = url.orEmpty()
-                    if (cur.contains("chat.deepseek.com")) {
+                    if (isDeepSeekWebOrigin(cur) && isDeepSeekWebOrigin(view?.url)) {
+                        view?.evaluateJavascript(DEEPSEEK_BG_HOOK_JS, null)
                         if (cur.contains("sign_in") || cur.contains("login")) {
                             val token = configStore.current().deepseekWebToken
                             if (token.isNotBlank() && !authReloadedOnce && view != null) {

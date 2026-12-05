@@ -44,6 +44,14 @@ internal val DEEPSEEK_HOOK_PART_4 = """          }
         xhr.addEventListener('timeout', function() {
           fail('Tempo esgotado na requisição SSE via XHR.', false);
         });
+      } else if (activeReq && (url.indexOf('/api/v0/chat/create_pow_challenge') !== -1 ||
+                              url.indexOf('/api/v0/chat_session/create') !== -1)) {
+        xhr.addEventListener('loadend', function() {
+          if (window.__fccActiveReqId !== activeReq || xhr.status < 400) return;
+          window.__fccActiveReqId = null;
+          var prefix = xhr.status === 401 ? '$AUTH_ERR_PREFIX' : '';
+          window.FccDeepSeekBg && window.FccDeepSeekBg.onStreamError(activeReq, prefix + 'Erro DeepSeek Web (HTTP ' + xhr.status + ')');
+        });
       } else if (isCompletion) {
         window.FccDeepSeekBg && window.FccDeepSeekBg.onDiag('none', 'completion XHR sem reqId ativo');
 """
