@@ -31,6 +31,7 @@ internal class DeepSeekWebSseRelay(
     private var finished = false
     private var estimatedOutTokens = 0
     private var terminalFrame = terminal?.let { StringBuilder() }
+    private var terminalFrameOpened = false
 
     var streamErrorMessage: String? = null
         private set
@@ -295,13 +296,32 @@ internal class DeepSeekWebSseRelay(
             return
         }
         pending.append(chunk)
-        val candidate = pending.toString().trimStart()
+        if (pending.length > DeepSeekWebTerminal.MAX_FRAME_LENGTH) {
+            terminalFrame = null
+            emitVisibleText(pending.toString())
+            return
+        }
+        if (terminalFrameOpened) return
+        // Texto comum antes do marcador segue para o chat; só o marcador (ou um possível
+        // início dele, ainda incompleto no streaming) fica retido até o fim da resposta.
+        val text = pending.toString()
         val opening = terminal.opening
-        if (pending.length <= DeepSeekWebTerminal.MAX_FRAME_LENGTH &&
-            (opening.startsWith(candidate) || candidate.startsWith(opening))
-        ) return
-        terminalFrame = null
-        emitVisibleText(pending.toString())
+        val markerAt = text.indexOf(opening)
+        val keepFrom = if (markerAt >= 0) markerAt else text.length - partialOpeningLength(text, opening)
+        if (markerAt >= 0) terminalFrameOpened = true
+        val visible = text.substring(0, keepFrom)
+        if (visible.isEmpty() || (visible.isBlank() && collectedText.isEmpty())) return
+        pending.setLength(0)
+        pending.append(text, keepFrom, text.length)
+        emitVisibleText(visible)
+    }
+
+    /** Tamanho do maior final de [text] que ainda pode ser o começo de [opening]. */
+    private fun partialOpeningLength(text: String, opening: String): Int {
+        for (k in minOf(text.length, opening.length - 1) downTo 1) {
+            if (text.regionMatches(text.length - k, opening, 0, k)) return k
+        }
+        return 0
     }
 
     private suspend fun emitTerminalCall(args: JsonObject) {
