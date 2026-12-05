@@ -44,7 +44,7 @@ class AgentTerminalBridge(
     internal val agentInternalDir: File? get() = workspaceStateFile?.parentFile
 
     private val cwdRef = AtomicReference(restoreWorkspaceCwd(workspaceDir, workspaceStateFile))
-    private val activeProcess = AtomicReference<Process?>(null)
+    private val activeProcess = AtomicReference<AgentManagedShell?>(null)
     private val protectedSecretDirectory = context.noBackupFilesDir.absolutePath
         .trimEnd(File.separatorChar)
         .lowercase()
@@ -84,7 +84,7 @@ class AgentTerminalBridge(
 
     fun cancelActiveExecution() {
         activeProcess.getAndSet(null)?.let { proc ->
-            runCatching { destroyProcessCompat(proc) }
+            proc.stop()
         }
     }
 
@@ -239,7 +239,8 @@ class AgentTerminalBridge(
         timeoutMs: Long,
     ): ShellExecutionOutput {
         return runCatching {
-            val pb = ProcessBuilder("sh", "-c", command).directory(workDir)
+            val grouped = workspaceStateFile != null && AgentManagedShell.canGroup()
+            val pb = ProcessBuilder(AgentManagedShell.arguments(command, grouped)).directory(workDir)
             val env = pb.environment()
             env["HOME"] = workspaceDir.absolutePath
             env["TMPDIR"] = if (workspaceStateFile == null) context.cacheDir.absolutePath
@@ -247,15 +248,17 @@ class AgentTerminalBridge(
             env["FCC_WORKSPACE"] = workspaceDir.absolutePath
 
             val process = pb.start()
-            activeProcess.set(process)
+            val managed = AgentManagedShell(process, grouped)
+            activeProcess.set(managed)
 
             val stdoutBuf = StringBuilder()
             val stderrBuf = StringBuilder()
 
             val tOut = Thread {
                 runCatching {
-                    process.inputStream.bufferedReader().useLines { lines ->
-                        lines.forEach { line ->
+                    process.inputStream.bufferedReader().use { reader ->
+                        managed.readStartup(reader)
+                        reader.lineSequence().forEach { line ->
                             if (stdoutBuf.length < MAX_OUTPUT_CHARS) {
                                 stdoutBuf.appendLine(line)
                             }
@@ -279,8 +282,8 @@ class AgentTerminalBridge(
 
             val finished = waitForProcessCompat(process, timeoutMs)
             if (!finished) {
-                destroyProcessCompat(process)
-                activeProcess.compareAndSet(process, null)
+                managed.stop()
+                activeProcess.compareAndSet(managed, null)
                 tOut.join(400)
                 tErr.join(400)
                 ShellExecutionOutput(
@@ -293,7 +296,7 @@ class AgentTerminalBridge(
                     timedOut = true,
                 )
             } else {
-                activeProcess.compareAndSet(process, null)
+                activeProcess.compareAndSet(managed, null)
                 tOut.join(800)
                 tErr.join(800)
                 ShellExecutionOutput(
@@ -306,7 +309,7 @@ class AgentTerminalBridge(
                 )
             }
         }.getOrElse { err ->
-            activeProcess.set(null)
+            activeProcess.getAndSet(null)?.stop()
             ShellExecutionOutput(
                 exitCode = 1,
                 stdout = "",
@@ -335,14 +338,6 @@ class AgentTerminalBridge(
             waitForProcessCompat(proc, 3_000L)
             out.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.distinct().toList()
         }.getOrElse { listOf("sh", "ls", "cat") }
-    }
-
-    private fun destroyProcessCompat(process: Process) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            process.destroyForcibly()
-        } else {
-            process.destroy()
-        }
     }
 
     private fun waitForProcessCompat(process: Process, timeoutMs: Long): Boolean {
