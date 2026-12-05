@@ -10,11 +10,13 @@ class AgentTranscriptStore(private val file: File, private val redactor: SecretR
 
     internal fun saveActivity(anchor: String, detail: AgentActivityDetail): String = activities.save(anchor, detail)
 
-    internal fun load(anchor: String?): List<JsonObject>? {
+    internal fun load(anchor: String?, expectedPrefix: String? = null): List<JsonObject>? {
         if (anchor == null) return null
         return runCatching {
             val root = Json.parseToJsonElement(AtomicFile(file).readFully().toString(Charsets.UTF_8)).jsonObject
             if (root["anchor"]?.jsonPrimitive?.contentOrNull != anchor) return null
+            val savedPrefix = root["history_prefix"]?.jsonPrimitive?.contentOrNull
+            if (expectedPrefix != null && savedPrefix != null && expectedPrefix != savedPrefix) return null
             val messages = root["messages"]?.jsonArray?.map { it.jsonObject } ?: return null
             val covered = coveredToolIds(messages) + (root["covered_tool_ids"] as? JsonArray).orEmpty()
                 .mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
@@ -23,17 +25,19 @@ class AgentTranscriptStore(private val file: File, private val redactor: SecretR
         }.getOrNull()
     }
 
-    internal fun save(anchor: String, messages: List<JsonObject>, covered: Set<String> = emptySet()) = write(file, anchor, messages, covered)
+    internal fun save(anchor: String, messages: List<JsonObject>, covered: Set<String> = emptySet(), prefix: String? = null) =
+        write(file, anchor, messages, covered, prefix)
 
     internal fun archive(anchor: String, messages: List<JsonObject>) {
         val target = File(file.parentFile, "archives/${java.util.UUID.randomUUID()}.json")
         write(target, anchor, messages)
     }
 
-    private fun write(target: File, anchor: String, messages: List<JsonObject>, covered: Set<String> = emptySet()) {
+    private fun write(target: File, anchor: String, messages: List<JsonObject>, covered: Set<String> = emptySet(), prefix: String? = null) {
         target.parentFile?.mkdirs()
         val payload = buildJsonObject {
             put("anchor", anchor)
+            if (prefix != null) put("history_prefix", prefix)
             put("covered_tool_ids", JsonArray(covered.map { JsonPrimitive(it) }))
             put("messages", redactElement(JsonArray(messages), redactor.snapshot()))
         }.toString().toByteArray(Charsets.UTF_8)

@@ -47,8 +47,10 @@ class AgentOrchestrator(
     internal suspend fun runConversationTurn(
         currentMessage: JsonObject, previousAnchor: String?, anchor: String,
         fallbackInitialMessages: () -> List<JsonObject>,
+        previousPrefix: String? = null,
+        currentPrefix: String? = null,
         onProgress: (AgentProgressSnapshot) -> Unit,
-    ): AgentProgressSnapshot = engine.runAgentTurn(listOf(currentMessage), onProgress, transcriptStore, previousAnchor, anchor, fallbackInitialMessages)
+    ): AgentProgressSnapshot = engine.runAgentTurn(listOf(currentMessage), onProgress, transcriptStore, previousAnchor, anchor, fallbackInitialMessages, previousPrefix, currentPrefix)
 
     suspend fun runTurn(
         initialMessages: List<JsonObject>,

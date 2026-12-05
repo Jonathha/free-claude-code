@@ -13,17 +13,19 @@ internal suspend fun AgentOrchestratorEngine.runAgentTurn(
     previousAnchor: String? = null,
     anchor: String? = null,
     fallbackInitialMessages: (() -> List<JsonObject>)? = null,
+    previousPrefix: String? = null,
+    currentPrefix: String? = null,
 ): AgentProgressSnapshot = withContext(Dispatchers.IO) {
     runMutex.withLock {
     cancelledFlag.set(false)
     val state = AgentRunState(
         onProgress,
-        saveTranscript = { messages, covered -> if (store != null && anchor != null) store.save(anchor, messages, covered) },
+        saveTranscript = { messages, covered -> if (store != null && anchor != null) store.save(anchor, messages, covered, currentPrefix) },
         saveArchive = { messages -> if (store != null && anchor != null) store.archive(anchor, messages) },
         saveActivity = { detail -> if (store != null && anchor != null) store.saveActivity(anchor, detail) else null },
     )
     try {
-        val saved = store?.load(previousAnchor)
+        val saved = store?.load(previousAnchor, previousPrefix)
         val initial = if (saved != null && initialMessages.isNotEmpty()) saved + initialMessages.last() else fallbackInitialMessages?.invoke() ?: initialMessages
         state.checkpoint(initial)
         runTurnSequence(initial, state)

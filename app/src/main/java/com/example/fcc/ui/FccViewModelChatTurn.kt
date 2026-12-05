@@ -34,17 +34,23 @@ open class FccViewModelChatTurn(application: Application) : FccViewModelChatApiM
 
                 val agent = withContext(Dispatchers.IO) { runtime.agentForConversation(convId) }
                 val currentMessage = withContext(Dispatchers.IO) { buildApiMessageJson(userMsg, attachment?.base64Data) }
+                val prefixes = withContext(Dispatchers.IO) {
+                    chatHistoryPrefixSignature(historyBefore.dropLast(1)) to chatHistoryPrefixSignature(historyBefore + userMsg)
+                }
+                val activityRoot = java.io.File(getApplication<Application>().filesDir, "agent_workspaces/$convId/internal/activities")
                 val finalSnap = agent.runConversationTurn(
                     currentMessage, historyBefore.lastOrNull()?.id, assistantId,
                     fallbackInitialMessages = {
                         buildList {
                             for (msg in historyBefore) {
-                                if (msg.isError || (msg.role == "assistant" && msg.text.isBlank() && msg.previewArtifacts.isEmpty())) continue
-                                add(buildApiMessageJson(msg, preloadedBase64 = null))
+                                if (msg.role == "assistant") addAll(restoreAgentAssistantHistory(msg, activityRoot))
+                                else if (!msg.isError) add(buildApiMessageJson(msg, preloadedBase64 = null))
                             }
                             add(currentMessage)
                         }
                     },
+                    previousPrefix = prefixes.first,
+                    currentPrefix = prefixes.second,
                 ) { snap ->
                     updateAssistantMessage(convId, assistantId) { prev -> prev.withSnapshot(snap) }
                 }
