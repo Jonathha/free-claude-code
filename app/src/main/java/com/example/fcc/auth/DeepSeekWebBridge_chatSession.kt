@@ -54,10 +54,11 @@ internal suspend fun DeepSeekWebBridge.finishDeepSeekTurn(reqId: String) {
                 val url = withContext(NonCancellable + Dispatchers.Main) { bgWebView?.url }
                 val chatId = deepSeekChatIdFromUrl(url)
                 if (chatId != null) {
-                    chatSessions.put(
+                    val saved = chatSessions.put(
                         pending.key,
                         DeepSeekWebChatSessions.Entry(chatId, pending.modelId, pending.accountKey),
                     )
+                    if (!saved) logBuffer.warn("DeepSeek-Web", "Falha ao persistir a associação do chat.")
                 }
             }
         }
