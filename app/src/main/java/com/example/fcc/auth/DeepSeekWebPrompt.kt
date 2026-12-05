@@ -14,8 +14,14 @@ internal fun buildDeepSeekWebPrompt(
     val isBuiltInAgentPrompt = systemRaw.contains("[IDENTIDADE E FLUXO DO AGENTE]")
     val customSystem = if (isBuiltInAgentPrompt) {
         val research = systemRaw.substringAfter(AGENT_RESEARCH_HEADER, "").trim()
+        val environment = systemRaw
+            .substringAfter("## [CAPACIDADES REAIS DO AMBIENTE ATUAL]", "")
+            .substringBefore("\n\n## [").trim()
         listOfNotNull(
             terminal?.instructions,
+            environment.takeIf { terminal != null && it.isNotEmpty() }?.let {
+                "## [AMBIENTE ANDROID DETECTADO]\n$it"
+            },
             research.takeIf { it.isNotEmpty() }?.let { "$AGENT_RESEARCH_HEADER\n$it" },
         ).joinToString("\n\n")
     } else {
