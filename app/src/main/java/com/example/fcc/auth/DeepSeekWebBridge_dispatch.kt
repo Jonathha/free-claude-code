@@ -41,12 +41,17 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
             val turns = deepSeekWebTurns(sourceAsAnthropic)
             val hashes = DeepSeekWebFingerprint.chain(deepSeekWebSystemKey(sourceAsAnthropic), turns)
             val accountKey = DeepSeekWebFingerprint.sha256Hex(cfg.deepseekWebToken)
-            val taken = chatSessions.take(hashes, turns, target.modelId, accountKey)
-            val follow = if (taken != null && openDeepSeekChat(taken.chatId)) taken else null
-            if (follow == null) {
-                if (taken != null) {
-                    logBuffer.info("DeepSeek-Web", "[$reqId] chat anterior indisponível; abrindo conversa nova com histórico.")
+            val taken = chatSessions.find(hashes, turns, target.modelId, accountKey)
+            val follow = if (taken != null) {
+                if (!openDeepSeekChat(taken.chatId)) {
+                    cleanupRequest(reqId)
+                    return AttemptResult.NetworkError(
+                        "Não foi possível reabrir o chat anterior do DeepSeek. Nenhuma conversa nova foi criada."
+                    )
                 }
+                taken
+            } else null
+            if (follow == null) {
                 if (!prepareFreshDeepSeekChat() || !ensureLoadedReady()) {
                     cleanupRequest(reqId)
                     return AttemptResult.NetworkError("Não foi possível preparar uma conversa nova no DeepSeek Web.")
