@@ -55,7 +55,7 @@ internal class DeepSeekWebChatSessions(
     data class Continuation(val chatId: String, val newTurns: List<DeepSeekTurn>)
 
     private val entries = object : LinkedHashMap<String, Entry>(16, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Entry>?): Boolean =
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, DeepSeekWebChatSessions.Entry>?): Boolean =
             size > maxEntries
     }
 
