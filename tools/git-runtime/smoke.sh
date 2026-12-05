@@ -9,7 +9,7 @@ adb shell mkdir -p /data/local/tmp/fcc-git-smoke
 adb push "$tmp/bin" /data/local/tmp/fcc-git-smoke/
 adb push "$tmp/share" /data/local/tmp/fcc-git-smoke/
 adb shell 'chmod 700 /data/local/tmp/fcc-git-smoke/bin/*'
-adb shell 'set -e
+adb shell 'set -ex
   cd /data/local/tmp/fcc-git-smoke
   for helper in upload-pack receive-pack upload-archive; do ln -sf git "bin/git-$helper"; done
   mkdir -p templates
@@ -32,4 +32,8 @@ adb shell 'set -e
   git -c protocol.file.allow=never -c protocol.ext.allow=never clone --depth=1 --no-recurse-submodules https://github.com/octocat/Hello-World.git remote
   test -d remote/.git
   git -C remote rev-parse --verify HEAD
-'
+' || {
+  code=$?
+  adb logcat -b crash -d >&2 || true
+  exit "$code"
+}
