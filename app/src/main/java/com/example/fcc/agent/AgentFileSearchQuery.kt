@@ -1,31 +1,13 @@
 package com.example.fcc.agent
 
-/** Bounds regex work even for patterns with excessive backtracking. */
-internal class SearchBudgetExceeded : RuntimeException()
+import com.google.re2j.Pattern
 
+/** RE2/J avoids catastrophic backtracking, including on Android's ICU runtime. */
 internal class SearchQuery(private val literal: String, regex: Boolean) {
-    private val pattern = if (regex) Regex(literal, RegexOption.IGNORE_CASE) else null
+    private val pattern = if (regex) Pattern.compile(literal, Pattern.CASE_INSENSITIVE) else null
 
-    fun matches(value: String): Boolean {
-        val compiled = pattern ?: return value.contains(literal, ignoreCase = true)
-        val budget = MatchBudget()
-        return compiled.containsMatchIn(BoundedText(value, budget))
-    }
-
-    private class MatchBudget(var remaining: Int = 100_000)
-
-    private class BoundedText(
-        private val text: String, private val budget: MatchBudget,
-    ) : CharSequence {
-        override val length get() = text.length
-        override fun get(index: Int): Char {
-            if (--budget.remaining < 0) throw SearchBudgetExceeded()
-            return text[index]
-        }
-        override fun subSequence(startIndex: Int, endIndex: Int): CharSequence =
-            BoundedText(text.substring(startIndex, endIndex), budget)
-        override fun toString(): String = text
-    }
+    fun matches(value: String): Boolean =
+        pattern?.matcher(value)?.find() ?: value.contains(literal, ignoreCase = true)
 }
 
 /** Filename-only glob, with no regex interpolation or directory traversal. */
