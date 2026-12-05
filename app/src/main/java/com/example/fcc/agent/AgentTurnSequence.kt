@@ -13,6 +13,7 @@ internal suspend fun AgentOrchestratorEngine.runTurnSequence(
     val conversation = initialMessages.toMutableList()
     var maxTokensContinuations = 0
     var turn = 0
+    val loopGuard = AgentLoopGuard()
 
     while (turn < maxAgentTurns) {
         throwIfTurnCancelled()
@@ -27,8 +28,15 @@ internal suspend fun AgentOrchestratorEngine.runTurnSequence(
                 error = step.error,
             )
             is TurnStep.ToolCalls -> {
+                if (loopGuard.isRepeated(step.calls)) {
+                    val message = "Chamadas de ferramenta repetidas sem progresso. Execução interrompida."
+                    state.steps.indices.forEach { index ->
+                        if (state.steps[index].status == AgentStepStatus.RUNNING)
+                            state.steps[index] = state.steps[index].copy(status = AgentStepStatus.ERROR, detail = message)
+                    }
+                    return state.emit(AgentPhase.FAILED, finished = true, error = message)
+                }
                 executeToolCalls(conversation, step.calls, state)
-                state.checkpoint(conversation)
             }
             TurnStep.ContinueTokens -> {
                 maxTokensContinuations++

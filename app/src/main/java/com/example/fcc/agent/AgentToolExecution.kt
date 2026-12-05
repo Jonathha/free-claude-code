@@ -10,13 +10,25 @@ internal suspend fun AgentOrchestratorEngine.executeToolCalls(
     toolCalls: List<ParsedToolCall>,
     state: AgentRunState,
 ) {
-    val toolResultBlocks = mutableListOf<JsonObject>()
-    for (toolCall in toolCalls) {
-        throwIfTurnCancelled()
-        toolResultBlocks += executeSingleToolCall(toolCall, state)
-    }
-    conversation += buildJsonObject {
+    val results = toolCalls.map { pendingToolResult(it) }.toMutableList()
+    fun resultMessage() = buildJsonObject {
         put("role", "user")
-        put("content", JsonArray(toolResultBlocks))
+        put("content", JsonArray(results.toList()))
     }
+    state.checkpoint(conversation + resultMessage())
+    for ((index, toolCall) in toolCalls.withIndex()) {
+        throwIfTurnCancelled()
+        results[index] = executeSingleToolCall(toolCall, state)
+        state.checkpoint(conversation + resultMessage())
+    }
+    conversation += resultMessage()
+}
+
+internal const val PENDING_TOOL_RESULT = "[FCC_PENDING_TOOL] Execução não confirmada. Consulte o registro de recuperação antes de repetir."
+
+internal fun pendingToolResult(call: ParsedToolCall): JsonObject = buildJsonObject {
+    put("type", "tool_result")
+    put("tool_use_id", call.id)
+    put("content", PENDING_TOOL_RESULT)
+    put("is_error", true)
 }

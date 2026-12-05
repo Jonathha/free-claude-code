@@ -6,7 +6,8 @@ internal fun coveredToolIds(messages: List<JsonObject>): Set<String> =
     messages.flatMap { (it["content"] as? JsonArray).orEmpty() }
         .mapNotNull { block ->
             val obj = block as? JsonObject
-            if ((obj?.get("type") as? JsonPrimitive)?.contentOrNull == "tool_result")
+            if ((obj?.get("type") as? JsonPrimitive)?.contentOrNull == "tool_result" &&
+                (obj?.get("content") as? JsonPrimitive)?.contentOrNull != PENDING_TOOL_RESULT)
                 (obj?.get("tool_use_id") as? JsonPrimitive)?.contentOrNull else null
         }.toSet()
 
