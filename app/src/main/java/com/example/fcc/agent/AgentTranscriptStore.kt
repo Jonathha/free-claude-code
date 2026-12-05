@@ -25,8 +25,10 @@ class AgentTranscriptStore(private val file: File, private val redactor: SecretR
         }.getOrNull()
     }
 
-    internal fun save(anchor: String, messages: List<JsonObject>, covered: Set<String> = emptySet(), prefix: String? = null) =
+    internal fun save(anchor: String, messages: List<JsonObject>, covered: Set<String> = emptySet(), prefix: String? = null) {
         write(file, anchor, messages, covered, prefix)
+        pruneCompactionArchives(File(file.parentFile, "archives"))
+    }
 
     internal fun archive(anchor: String, messages: List<JsonObject>) {
         val target = File(file.parentFile, "archives/${java.util.UUID.randomUUID()}.json")
