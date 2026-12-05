@@ -28,5 +28,6 @@ internal fun FccRuntime.createConversationAgent(
         configProvider = { configStore.current() },
         endpointUrlProvider = { "http://127.0.0.1:${configStore.current().port}/v1/messages" },
         httpClient = http,
+        transcriptStore = com.example.fcc.agent.AgentTranscriptStore(File(session, "internal/transcript.json"), secretRedactor),
     )
 }

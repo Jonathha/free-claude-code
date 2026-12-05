@@ -8,11 +8,19 @@ import kotlinx.serialization.json.JsonObject
 internal suspend fun AgentOrchestratorEngine.runAgentTurn(
     initialMessages: List<JsonObject>,
     onProgress: (AgentProgressSnapshot) -> Unit,
+    store: AgentTranscriptStore? = null,
+    previousAnchor: String? = null,
+    anchor: String? = null,
 ): AgentProgressSnapshot = withContext(Dispatchers.IO) {
     cancelledFlag.set(false)
-    val state = AgentRunState(onProgress)
+    val state = AgentRunState(onProgress) { messages ->
+        if (store != null && anchor != null) store.save(anchor, messages)
+    }
     try {
-        runTurnSequence(initialMessages, state)
+        val saved = store?.load(previousAnchor)
+        val initial = if (saved != null && initialMessages.isNotEmpty()) saved + initialMessages.last() else initialMessages
+        state.checkpoint(initial)
+        runTurnSequence(initial, state)
     } catch (ce: CancellationException) {
         emitTurnCancelled(state)
     } catch (err: Exception) {

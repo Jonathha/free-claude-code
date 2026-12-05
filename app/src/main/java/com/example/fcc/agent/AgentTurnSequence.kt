@@ -26,12 +26,17 @@ internal suspend fun AgentOrchestratorEngine.runTurnSequence(
                 finished = true,
                 error = step.error,
             )
-            is TurnStep.ToolCalls -> executeToolCalls(conversation, step.calls, state)
+            is TurnStep.ToolCalls -> {
+                executeToolCalls(conversation, step.calls, state)
+                state.checkpoint(conversation)
+            }
             TurnStep.ContinueTokens -> {
                 maxTokensContinuations++
                 appendContinuationPrompt(conversation)
+                state.checkpoint(conversation)
             }
             TurnStep.Completed -> {
+                state.checkpoint(conversation)
                 appendCompletedFallback(state)
                 return state.emit(
                     phase = AgentPhase.COMPLETED,

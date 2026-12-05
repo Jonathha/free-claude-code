@@ -17,6 +17,7 @@ internal suspend fun AgentOrchestratorEngine.executeSingleToolCall(
         toolName = toolCall.name,
         status = AgentStepStatus.RUNNING,
         iconKind = iconKind,
+        requestDetail = toolExecutor.secretRedactor.redact(toolCall.input.toString()).take(24_000),
         textOffset = state.steps.firstOrNull { it.id == toolCall.stepId }?.textOffset
             ?: state.visibleText.length,
     )
@@ -27,6 +28,7 @@ internal suspend fun AgentOrchestratorEngine.executeSingleToolCall(
     val finishedStep = runningStep.copy(
         title = execResult.stepTitle,
         detail = execResult.stepDetail,
+        resultDetail = execResult.output.take(32_000),
         status = if (execResult.ok) AgentStepStatus.DONE else AgentStepStatus.ERROR,
     )
     finishedStep.upsertInto(state.steps)

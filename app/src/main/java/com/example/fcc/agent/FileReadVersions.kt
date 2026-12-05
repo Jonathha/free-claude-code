@@ -13,7 +13,7 @@ internal class FileReadVersions {
     fun record(file: File, bytes: ByteArray, complete: Boolean) {
         val hash = hash(bytes)
         versions.compute(file.canonicalPath) { _, previous ->
-            Version(hash, complete || (previous?.hash == hash && previous.complete))
+            Version(hash, complete || (previous != null && previous.hash == hash && previous.complete))
         }
     }
 

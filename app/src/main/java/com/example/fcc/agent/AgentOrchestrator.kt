@@ -26,6 +26,7 @@ class AgentOrchestrator(
     httpClient: OkHttpClient,
     maxAgentTurns: Int = 12,
     maxEstimatedContextTokens: Int = 26_000,
+    private val transcriptStore: AgentTranscriptStore? = null,
 ) {
     private val engine = AgentOrchestratorEngine(
         terminalBridge = terminalBridge,
@@ -39,6 +40,11 @@ class AgentOrchestrator(
     )
 
     fun cancelActiveRun() = engine.cancelActiveRun()
+
+    internal suspend fun runConversationTurn(
+        initialMessages: List<JsonObject>, previousAnchor: String?, anchor: String,
+        onProgress: (AgentProgressSnapshot) -> Unit,
+    ): AgentProgressSnapshot = engine.runAgentTurn(initialMessages, onProgress, transcriptStore, previousAnchor, anchor)
 
     suspend fun runTurn(
         initialMessages: List<JsonObject>,

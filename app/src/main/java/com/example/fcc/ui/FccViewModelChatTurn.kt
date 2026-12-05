@@ -42,7 +42,7 @@ open class FccViewModelChatTurn(application: Application) : FccViewModelChatApiM
                 }
 
                 val agent = withContext(Dispatchers.IO) { runtime.agentForConversation(convId) }
-                val finalSnap = agent.runTurn(initialApiMessages) { snap ->
+                val finalSnap = agent.runConversationTurn(initialApiMessages, historyBefore.lastOrNull()?.id, assistantId) { snap ->
                     updateAssistantMessage(convId, assistantId) { prev -> prev.withSnapshot(snap) }
                 }
 
