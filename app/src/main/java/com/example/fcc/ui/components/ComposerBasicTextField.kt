@@ -28,6 +28,7 @@ internal fun ComposerBasicTextField(
     isStreaming: Boolean,
     onSend: () -> Unit,
     onFocusChanged: (Boolean) -> Unit,
+    onWrappedLinesChanged: (Boolean) -> Unit = {},
 ) {
     val colors = LocalFccColors.current
     // O campo guarda o próprio cursor e a composição do teclado (IME). Assim a digitação não
@@ -55,7 +56,8 @@ internal fun ComposerBasicTextField(
         keyboardActions = KeyboardActions(
             onSend = { if (canSend && !isStreaming) onSend() }
         ),
-        maxLines = 5,
+        onTextLayout = { result -> onWrappedLinesChanged(result.lineCount > 1) },
+        maxLines = 9,
         modifier = Modifier
             .fillMaxWidth()
             .onFocusChanged { onFocusChanged(it.isFocused) }
