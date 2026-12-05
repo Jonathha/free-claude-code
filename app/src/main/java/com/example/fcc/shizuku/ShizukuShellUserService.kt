@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Build
 import android.os.Process
 import androidx.annotation.Keep
+import com.example.fcc.terminal.BoundedProcessCapture
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -35,35 +36,26 @@ class ShizukuShellUserService : IShizukuShellService.Stub {
     override fun exec(command: String, cwd: String?, timeoutMs: Long): String {
         val workDir = cwd?.takeIf { it.isNotBlank() }?.let(::File)?.takeIf { it.isDirectory }
         val effectiveTimeout = timeoutMs.coerceIn(1_000L, 60_000L)
+        var ownedProcess: java.lang.Process? = null
+        var readers = emptyList<Thread>()
         return try {
             val pb = ProcessBuilder("sh", "-c", command)
             if (workDir != null) {
                 pb.directory(workDir)
             }
             val process = pb.start()
-            val stdoutBuf = StringBuilder()
-            val stderrBuf = StringBuilder()
+            ownedProcess = process
+            val stdoutBuf = BoundedProcessCapture(MAX_CAPTURE_CHARS)
+            val stderrBuf = BoundedProcessCapture(MAX_CAPTURE_CHARS)
 
             val tOut = Thread {
-                process.inputStream.bufferedReader().useLines { lines ->
-                    lines.forEach { line ->
-                        if (stdoutBuf.length < MAX_CAPTURE_CHARS) {
-                            stdoutBuf.appendLine(line)
-                        }
-                    }
-                }
+                runCatching { process.inputStream.bufferedReader().use(stdoutBuf::drain) }
             }
             val tErr = Thread {
-                process.errorStream.bufferedReader().useLines { lines ->
-                    lines.forEach { line ->
-                        if (stderrBuf.length < MAX_CAPTURE_CHARS) {
-                            stderrBuf.appendLine(line)
-                        }
-                    }
-                }
+                runCatching { process.errorStream.bufferedReader().use(stderrBuf::drain) }
             }
-            tOut.start()
-            tErr.start()
+            readers = listOf(tOut, tErr)
+            readers.forEach { it.isDaemon = true; it.start() }
 
             val finished = waitForProcessCompat(process, effectiveTimeout)
             if (!finished) {
@@ -78,8 +70,8 @@ class ShizukuShellUserService : IShizukuShellService.Stub {
                     ShizukuExecPayload.serializer(),
                     ShizukuExecPayload(
                         exitCode = 124,
-                        stdout = stdoutBuf.toString().trimEnd(),
-                        stderr = (stderrBuf.toString() + "\n[Timed out after ${effectiveTimeout}ms]").trim(),
+                        stdout = stdoutBuf.snapshot(),
+                        stderr = (stderrBuf.snapshot() + "\n[Timed out after ${effectiveTimeout}ms]").trim(),
                         uid = Process.myUid(),
                     ),
                 )
@@ -90,8 +82,8 @@ class ShizukuShellUserService : IShizukuShellService.Stub {
                     ShizukuExecPayload.serializer(),
                     ShizukuExecPayload(
                         exitCode = process.exitValue(),
-                        stdout = stdoutBuf.toString().trimEnd(),
-                        stderr = stderrBuf.toString().trimEnd(),
+                        stdout = stdoutBuf.snapshot(),
+                        stderr = stderrBuf.snapshot().trimEnd(),
                         uid = Process.myUid(),
                     ),
                 )
@@ -106,6 +98,17 @@ class ShizukuShellUserService : IShizukuShellService.Stub {
                     uid = Process.myUid(),
                 ),
             )
+        } finally {
+            ownedProcess?.let { process ->
+                runCatching {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) process.destroyForcibly()
+                    else process.destroy()
+                }
+                runCatching { process.outputStream.close() }
+                runCatching { process.inputStream.close() }
+                runCatching { process.errorStream.close() }
+            }
+            readers.forEach { if (it.isAlive) it.interrupt() }
         }
     }
 

@@ -37,7 +37,7 @@ internal suspend fun AgentOrchestratorEngine.executeSubagent(args: JsonObject): 
             throwIfTurnCancelled()
             val result = if (call.name !in SUBAGENT_READ_TOOLS || call.validationError != null) {
                 ToolExecutionResult(false, "Ferramenta não autorizada ou argumentos inválidos.", stepTitle = "Leitura recusada")
-            } else toolExecutor.execute(call.name, call.input)
+            } else executePreparedTool(call)
             evidence += buildJsonObject {
                 put("tool", call.name)
                 put("request", redact(call.input.toString()).take(500))

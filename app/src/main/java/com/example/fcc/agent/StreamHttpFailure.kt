@@ -8,7 +8,7 @@ internal suspend fun AgentOrchestratorEngine.handleStreamHttpFailure(
     attempt: Int,
     maxRetries: Int,
 ): StreamAttemptResult {
-    val errBody = resp.body?.string().orEmpty()
+    val errBody = resp.peekBody(64 * 1024L).string()
     val parsedErr = parseProviderError(errBody)
     if ((resp.code == 429 || resp.code == 503) && attempt < maxRetries) {
         val retryError = parsedErr ?: "HTTP ${resp.code}"

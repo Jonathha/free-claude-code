@@ -30,7 +30,16 @@ internal fun TerminalEngine.executeFileShellCommand(sessionId: String, bin: Stri
             if (target == null) appendLine(sessionId, "Usage: cat <file>", TerminalLineKind.ERROR)
             else {
                 val file = if (target.startsWith("/")) File(target) else File(session.cwd, target)
-                if (file.isFile) appendLine(sessionId, file.readText().take(8000))
+                if (file.isFile) appendLine(sessionId, file.reader().use { reader ->
+                    val chars = CharArray(8000)
+                    var used = 0
+                    while (used < chars.size) {
+                        val n = reader.read(chars, used, chars.size - used)
+                        if (n < 0) break
+                        used += n
+                    }
+                    String(chars, 0, used)
+                })
                 else appendLine(sessionId, "cat: file not found: ${file.absolutePath}", TerminalLineKind.ERROR)
             }
         }

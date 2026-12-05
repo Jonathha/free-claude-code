@@ -17,7 +17,7 @@ internal fun TerminalEngine.handleCurlCmd(sessionId: String, args: List<String>)
         }
         runCatching {
             httpClient.newCall(reqBuilder.build()).execute().use { r ->
-                appendLine(sessionId, "HTTP ${r.code}\n${r.body?.string().orEmpty().take(4000)}")
+                appendLine(sessionId, "HTTP ${r.code}\n${r.peekBody(16 * 1024L).string().take(4000)}")
             }
         }.onFailure { err ->
             appendLine(sessionId, "curl error: ${err.message}", TerminalLineKind.ERROR)

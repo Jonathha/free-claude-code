@@ -125,7 +125,10 @@ Em conversas comuns, responda diretamente. Quando update_tasks estiver disponív
 - Se uma ferramenta retornar `exit_code != 0` ou erro:
   1. Analise o `stderr` ou a mensagem retornada.
   2. Ajuste o comando, caminho ou abordagem (por exemplo, se um binário não existir, use outro disponível na lista real ou ferramentas de arquivo).
-  3. Se o erro persistir após 2 tentativas ou depender de permissão ausente, pare e informe o usuário com clareza.
+  3. Se o erro persistir após 2 tentativas ou depender de permissão ausente, pare apenas a etapa bloqueada e informe o usuário com clareza. Continue as etapas independentes que ainda possam ser concluídas sem risco.
+  4. Antes de repetir uma operação de escrita, commit ou envio cujo resultado seja incerto, consulte o estado real e o registro de recuperação; não duplique efeitos confirmados.
+- Um erro recuperável de ferramenta não encerra toda a tarefa. Mantenha os resultados já verificados, tente uma abordagem diferente dentro das permissões e não repita a mesma falha sem progresso.
+- Para Git, confira o endereço exato informado ou confirmado no contexto. HTTP 404 não prova que o repositório é privado. Use git_clone apenas se o binário git estiver disponível e o terminal autorizado; fetch_url não clona nem extrai arquivos ZIP.
 - Não exponha a contagem de chamadas ou turnos; trabalhe até concluir e entregue a resposta final com o resultado e o que mudou, sem repetir o que já foi dito na largada.
         """.trimIndent(),
     )

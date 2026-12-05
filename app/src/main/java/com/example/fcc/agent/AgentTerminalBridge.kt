@@ -9,7 +9,9 @@ import com.example.fcc.proxy.FccProxyServer
 import com.example.fcc.proxy.ProxyLogBuffer
 import com.example.fcc.shizuku.ShizukuManager
 import com.example.fcc.shizuku.ShizukuStatus
+import com.example.fcc.terminal.BoundedProcessCapture
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -230,7 +232,7 @@ class AgentTerminalBridge(
             )
         }
 
-        runLocalSandboxProcess(trimmed, targetDir, clampedTimeout)
+        runInterruptible { runLocalSandboxProcess(trimmed, targetDir, clampedTimeout) }
     }
 
     private fun runLocalSandboxProcess(
@@ -238,7 +240,9 @@ class AgentTerminalBridge(
         workDir: File,
         timeoutMs: Long,
     ): ShellExecutionOutput {
-        return runCatching {
+        var ownedProcess: AgentManagedShell? = null
+        var readers = emptyList<Thread>()
+        return try {
             val grouped = workspaceStateFile != null && AgentManagedShell.canGroup()
             val pb = ProcessBuilder(AgentManagedShell.arguments(command, grouped)).directory(workDir)
             val env = pb.environment()
@@ -249,67 +253,57 @@ class AgentTerminalBridge(
 
             val process = pb.start()
             val managed = AgentManagedShell(process, grouped)
+            ownedProcess = managed
             activeProcess.set(managed)
 
-            val stdoutBuf = StringBuilder()
-            val stderrBuf = StringBuilder()
+            val stdoutBuf = BoundedProcessCapture(MAX_OUTPUT_CHARS)
+            val stderrBuf = BoundedProcessCapture(MAX_OUTPUT_CHARS)
 
             val tOut = Thread {
                 runCatching {
                     process.inputStream.bufferedReader().use { reader ->
                         managed.readStartup(reader)
-                        reader.lineSequence().forEach { line ->
-                            if (stdoutBuf.length < MAX_OUTPUT_CHARS) {
-                                stdoutBuf.appendLine(line)
-                            }
-                        }
+                        stdoutBuf.drain(reader)
                     }
                 }
             }
             val tErr = Thread {
                 runCatching {
-                    process.errorStream.bufferedReader().useLines { lines ->
-                        lines.forEach { line ->
-                            if (stderrBuf.length < MAX_OUTPUT_CHARS) {
-                                stderrBuf.appendLine(line)
-                            }
-                        }
-                    }
+                    process.errorStream.bufferedReader().use(stderrBuf::drain)
                 }
             }
-            tOut.start()
-            tErr.start()
+            readers = listOf(tOut, tErr)
+            readers.forEach { it.isDaemon = true; it.start() }
 
             val finished = waitForProcessCompat(process, timeoutMs)
             if (!finished) {
                 managed.stop()
-                activeProcess.compareAndSet(managed, null)
                 tOut.join(400)
                 tErr.join(400)
                 ShellExecutionOutput(
                     exitCode = 124,
-                    stdout = truncateOutput(stdoutBuf.toString().trimEnd()),
-                    stderr = truncateOutput((stderrBuf.toString() + "\n[Tempo limite excedido após ${timeoutMs}ms]").trim()),
+                    stdout = stdoutBuf.snapshot(),
+                    stderr = (stderrBuf.snapshot() + "\n[Tempo limite excedido após ${timeoutMs}ms]").trim(),
                     cwd = workDir.absolutePath,
                     usedShizuku = false,
                     uid = android.os.Process.myUid(),
                     timedOut = true,
                 )
             } else {
-                activeProcess.compareAndSet(managed, null)
                 tOut.join(800)
                 tErr.join(800)
                 ShellExecutionOutput(
                     exitCode = process.exitValue(),
-                    stdout = truncateOutput(stdoutBuf.toString().trimEnd()),
-                    stderr = truncateOutput(stderrBuf.toString().trimEnd()),
+                    stdout = stdoutBuf.snapshot(),
+                    stderr = stderrBuf.snapshot(),
                     cwd = workDir.absolutePath,
                     usedShizuku = false,
                     uid = android.os.Process.myUid(),
                 )
             }
-        }.getOrElse { err ->
-            activeProcess.getAndSet(null)?.stop()
+        } catch (err: InterruptedException) {
+            throw err
+        } catch (err: Exception) {
             ShellExecutionOutput(
                 exitCode = 1,
                 stdout = "",
@@ -318,6 +312,15 @@ class AgentTerminalBridge(
                 usedShizuku = false,
                 uid = null,
             )
+        } finally {
+            ownedProcess?.let { managed ->
+                managed.stop()
+                activeProcess.compareAndSet(managed, null)
+                runCatching { managed.process.outputStream.close() }
+                runCatching { managed.process.inputStream.close() }
+                runCatching { managed.process.errorStream.close() }
+            }
+            readers.forEach { if (it.isAlive) it.interrupt() }
         }
     }
 

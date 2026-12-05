@@ -23,7 +23,8 @@ internal suspend fun AgentOrchestratorEngine.executeToolCalls(
         state.checkpoint(conversation + resultMessage())
     }
     if (toolCalls.size > 1 && toolCalls.all { it.name in PARALLEL_READ_TOOLS }) {
-        for (batch in toolCalls.indices.chunked(4)) coroutineScope {
+        val parallelism = if (toolCalls.any { it.name == "read_file" }) 1 else 2
+        for (batch in toolCalls.indices.chunked(parallelism)) coroutineScope {
             throwIfTurnCancelled()
             val prepared = batch.map { prepareToolCall(toolCalls[it], state) }
             val work = prepared.map { item -> async { executePreparedTool(item.call) } }

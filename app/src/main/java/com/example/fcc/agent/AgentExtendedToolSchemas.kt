@@ -7,7 +7,7 @@ internal fun extendedAgentToolSchemas(): List<JsonObject> = listOf(
         "Pesquisa páginas públicas via Brave Search (exige credencial BRAVE_SEARCH_API_KEY autorizada para api.search.brave.com). Retorna títulos, URLs e trechos reais. Não envie dados privados na consulta.",
         mapOf("query" to stringSchema()), listOf("query")),
     agentToolSchema("git_clone",
-        "Clona um repositório HTTPS público para um caminho novo no workspace. Requer git instalado e terminal autorizado; não recebe credenciais.",
+        "Clona um repositório HTTPS público para um caminho novo no workspace. Requer git instalado e terminal autorizado; não recebe credenciais. Não substitua por fetch_url de um ZIP: essa ferramenta só lê uma amostra da resposta.",
         mapOf("url" to stringSchema(), "path" to stringSchema()), listOf("url", "path")),
     agentToolSchema("update_tasks",
         "Sem tasks, consulta tarefas persistidas. Com tasks, substitui a lista completa; preserve IDs e dependências existentes. Status: pending, in_progress, completed, blocked.",

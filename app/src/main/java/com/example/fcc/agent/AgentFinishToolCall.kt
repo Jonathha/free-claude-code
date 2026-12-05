@@ -1,6 +1,7 @@
 package com.example.fcc.agent
 
 import kotlinx.serialization.json.JsonObject
+import kotlinx.coroutines.CancellationException
 
 internal fun AgentOrchestratorEngine.finishToolCall(
     prepared: PreparedAgentToolCall, execResult: ToolExecutionResult, state: AgentRunState,
@@ -29,7 +30,25 @@ internal fun AgentOrchestratorEngine.finishToolCall(
     return buildToolResultBlock(toolCall, execResult)
 }
 
-internal suspend fun AgentOrchestratorEngine.executePreparedTool(call: ParsedToolCall): ToolExecutionResult =
-    call.validationError?.let { ToolExecutionResult(false, it, stepTitle = "Argumentos inválidos") }
-        ?: if (call.name == "run_subagent") executeSubagent(call.input)
+internal suspend fun AgentOrchestratorEngine.executePreparedTool(call: ParsedToolCall): ToolExecutionResult {
+    call.validationError?.let { return ToolExecutionResult(false, it, stepTitle = "Argumentos inválidos") }
+    val monitored = call.name in setOf("run_terminal_command", "git_clone", "read_file", "run_subagent")
+    val runtime = Runtime.getRuntime()
+    fun logMemory(stage: String) {
+        if (monitored) com.example.fcc.diagnostics.DiagnosticLog.record("INFO", "Agent",
+            "${call.name} $stage | heap KB: ${(runtime.totalMemory() - runtime.freeMemory()) / 1024} / ${runtime.maxMemory() / 1024}")
+    }
+    logMemory("início")
+    return try {
+        if (call.name == "run_subagent") executeSubagent(call.input)
         else toolExecutor.execute(call.name, call.input)
+    } catch (error: CancellationException) {
+        throw error
+    } catch (error: Exception) {
+        com.example.fcc.diagnostics.DiagnosticLog.exception("Agent", error)
+        ToolExecutionResult(false, "Ferramenta interrompida (${error.javaClass.simpleName}). Verifique o estado antes de repetir; continue as etapas independentes.",
+            stepTitle = "Falha na ferramenta")
+    } finally {
+        logMemory("fim")
+    }
+}
