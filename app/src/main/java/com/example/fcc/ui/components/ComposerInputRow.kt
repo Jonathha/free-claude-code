@@ -1,11 +1,9 @@
 package com.example.fcc.ui.components
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
@@ -52,6 +50,7 @@ internal fun ComposerInputRow(
     onOpenModelPicker: () -> Unit = {},
 ) {
     var focused by remember { mutableStateOf(false) }
+    var hasWrappedText by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
     LaunchedEffect(isVoiceListening) {
         if (isVoiceListening) {
@@ -61,10 +60,11 @@ internal fun ComposerInputRow(
     }
     val isImeVisible = WindowInsets.isImeVisible
     var wasImeVisible by remember { mutableStateOf(false) }
-    // O fechamento do teclado recolhe o campo imediatamente, mesmo antes
-    // da mudança assíncrona do foco. Texto salvo não mantém o campo aberto.
+    // Texto com múltiplas linhas continua visível sem teclado, como no Claude.
+    // O seletor de modelos depende apenas do foco e desaparece imediatamente.
     val keyboardDismissed = focused && wasImeVisible && !isImeVisible
-    val expanded = focused && !keyboardDismissed && !isVoiceListening
+    val showModelPicker = focused && !keyboardDismissed && !isVoiceListening
+    val expanded = !isVoiceListening && (showModelPicker || (draft.isNotEmpty() && hasWrappedText))
     LaunchedEffect(focused, isImeVisible) {
         if (!focused) {
             wasImeVisible = false
@@ -80,7 +80,10 @@ internal fun ComposerInputRow(
     }
     val expandProgress = animateFloatAsState(
         targetValue = if (expanded) 1f else 0f,
-        animationSpec = tween(durationMillis = if (expanded) 105 else 85, easing = FastOutSlowInEasing),
+        animationSpec = tween(
+            durationMillis = if (expanded) 100 else 55,
+            easing = if (expanded) LinearOutSlowInEasing else FastOutLinearInEasing,
+        ),
         label = "composer_expand_progress",
     )
 
@@ -109,6 +112,9 @@ internal fun ComposerInputRow(
                 minHeight = 36.dp,
                 topPadding = 8.dp,
                 onFocusChanged = { focused = it },
+                onWrappedLinesChanged = { wrapped ->
+                    if (hasWrappedText != wrapped) hasWrappedText = wrapped
+                },
                 contentAlignment = Alignment.TopStart,
                 modifier = Modifier.drawWithContent {
                     // O campo mantém sua medida, mas não desenha sob os botões
@@ -128,7 +134,7 @@ internal fun ComposerInputRow(
                 onSend = onSend,
                 onStop = onStop,
                 modelLabel = modelLabel,
-                showModelPicker = expanded,
+                showModelPicker = showModelPicker,
                 onOpenModelPicker = onOpenModelPicker,
             )
         },
@@ -216,11 +222,7 @@ private fun ComposerModelPickerVisibility(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
-    AnimatedVisibility(
-        visible = visible,
-        enter = fadeIn(tween(80)),
-        exit = fadeOut(tween(55)),
-    ) {
+    if (visible) {
         ComposerModelChip(
             label = label,
             enabled = enabled,
