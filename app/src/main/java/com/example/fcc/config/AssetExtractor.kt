@@ -28,6 +28,14 @@ class AssetExtractor(private val context: Context) {
 
     fun readAdminStaticBytes(filename: String): ByteArray? {
         val clean = filename.trimStart('/')
+        if (clean == "admin.css" || clean in setOf(
+                "admin_part_01.css", "admin_part_02.css", "admin_part_03.css", "admin_part_04.css"
+            )) {
+            val bundled = runCatching {
+                context.assets.open("fcc/admin_static/$clean").use { it.readBytes() }
+            }.getOrNull()
+            if (bundled != null) return bundled
+        }
         val local = if (clean == "app-icon.svg") {
             File(fccHomeDir, "app-icon.svg")
         } else {
