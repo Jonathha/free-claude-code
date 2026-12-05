@@ -16,6 +16,10 @@ internal suspend fun LocalToolExecutor.executeTool(toolName: String, args: JsonO
             "search_files" -> executeSearchFiles(args)
             "inspect_device_info" -> executeInspectDevice()
             "fetch_url" -> executeFetchUrl(args)
+            "web_search" -> executeWebSearch(args)
+            "git_clone" -> executeGitClone(args)
+            "update_tasks" -> executeUpdateTasks(args)
+            "recall_execution" -> executeRecallExecution(args)
             "publish_preview" -> executePublishPreview(args)
             "request_secret" -> executeRequestSecret(args)
             else -> ToolExecutionResult(

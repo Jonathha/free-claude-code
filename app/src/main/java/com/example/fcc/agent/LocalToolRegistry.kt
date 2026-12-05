@@ -117,7 +117,7 @@ object LocalToolRegistry {
             put("name", "write_file")
             put(
                 "description",
-                "Cria ou sobrescreve um arquivo e retorna confirmação com tamanho real gravado."
+                "Cria um arquivo novo ou sobrescreve um arquivo existente após leitura integral da versão atual. Para mudanças localizadas use edit_file. Retorna o tamanho real gravado."
             )
             put("input_schema", buildJsonObject {
                 put("type", "object")
@@ -139,6 +139,7 @@ object LocalToolRegistry {
         })
 
         add(editFileSchema())
+        extendedAgentToolSchemas().forEach { add(it) }
 
         add(buildJsonObject {
             put("name", "search_files")

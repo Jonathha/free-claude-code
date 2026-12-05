@@ -41,6 +41,8 @@ class AgentTerminalBridge(
     internal val workspaceDir: File = assetExtractor.workspaceDir,
     private val workspaceStateFile: File? = null,
 ) {
+    internal val agentInternalDir: File? get() = workspaceStateFile?.parentFile
+
     private val cwdRef = AtomicReference(restoreWorkspaceCwd(workspaceDir, workspaceStateFile))
     private val activeProcess = AtomicReference<Process?>(null)
     private val protectedSecretDirectory = context.noBackupFilesDir.absolutePath

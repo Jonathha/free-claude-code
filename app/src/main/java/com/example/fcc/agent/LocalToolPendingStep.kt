@@ -54,6 +54,10 @@ internal fun describePendingStepImpl(toolName: String, args: JsonObject): Triple
         "Sistema, memória e permissões",
         AgentStepIconKind.DEVICE,
     )
+    "web_search" -> Triple("Pesquisando na internet", args["query"]?.jsonPrimitiveOrNull()?.contentOrNull.orEmpty().take(60), AgentStepIconKind.SEARCH)
+    "git_clone" -> Triple("Clonando repositório", args["url"]?.jsonPrimitiveOrNull()?.contentOrNull.orEmpty().take(60), AgentStepIconKind.TERMINAL)
+    "update_tasks" -> Triple("Atualizando tarefas", "", AgentStepIconKind.FILE)
+    "recall_execution" -> Triple("Consultando execução anterior", "", AgentStepIconKind.SEARCH)
     "fetch_url" -> {
         val url = args["url"]?.jsonPrimitiveOrNull()?.contentOrNull.orEmpty()
         Triple("Acessando a internet", url.take(60), AgentStepIconKind.SEARCH)

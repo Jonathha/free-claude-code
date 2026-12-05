@@ -1,0 +1,33 @@
+package com.example.fcc.agent
+
+import kotlinx.serialization.json.*
+import java.net.URI
+
+internal suspend fun LocalToolExecutor.executeGitClone(args: JsonObject): ToolExecutionResult {
+    fun value(key: String) = (args[key] as? JsonPrimitive)?.takeIf { it.isString }?.content.orEmpty()
+    val url = value("url")
+    val rawPath = value("path")
+    val uri = runCatching { URI(url) }.getOrNull()
+    if (uri == null || uri.scheme != "https" || uri.host.isNullOrBlank() ||
+        uri.userInfo != null || uri.query != null || uri.fragment != null ||
+        uri.port !in listOf(-1, 443) || rawPath.isBlank()) {
+        return ToolExecutionResult(false, "Informe URL HTTPS pública e caminho novo.", stepTitle = "Clone inválido")
+    }
+    val target = resolveWritableWorkspacePath(rawPath)
+    if (target == null || target.exists() || !isWithinWorkspace(terminalBridge.workspaceDir, target)) {
+        return ToolExecutionResult(false, "Destino existente ou fora do workspace.", stepTitle = "Destino inválido")
+    }
+    val command = "GIT_TERMINAL_PROMPT=0 git -c credential.helper= -c protocol.file.allow=never " +
+        "-c protocol.ext.allow=never clone --no-recurse-submodules -- " + shellArg(url) + " " + shellArg(target.path)
+    val result = executeTerminal(buildJsonObject {
+        put("command", command)
+        put("description", "Clonar repositório")
+        put("timeout_ms", 600_000)
+    })
+    if (!result.ok) return result
+    val verified = target.isDirectory && java.io.File(target, ".git").isDirectory
+    return result.copy(ok = verified, isError = !verified,
+        stepTitle = if (verified) "Repositório clonado" else "Clone não confirmado")
+}
+
+private fun shellArg(value: String) = "'" + value.replace("'", "'\\''") + "'"
