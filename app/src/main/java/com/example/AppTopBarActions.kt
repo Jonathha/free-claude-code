@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
@@ -27,6 +28,7 @@ internal fun AppTopBarActions(
     onNewChat: () -> Unit,
     onOpenConnect: () -> Unit,
     onOpenDeepSeekInspector: () -> Unit,
+    onOpenDiagnostics: () -> Unit,
 ) {
     val colors = LocalFccColors.current
     Row(
@@ -42,6 +44,9 @@ internal fun AppTopBarActions(
             modifier = Modifier.testTag("topbar_deepseek_inspector_button"),
         ) {
             Icon(Icons.Default.Public, contentDescription = "DeepSeek Web Inspector", tint = colors.textStrong)
+        }
+        IconButton(onClick = onOpenDiagnostics, modifier = Modifier.testTag("topbar_diagnostics_button")) {
+            Icon(Icons.Default.BugReport, contentDescription = "Logs do aplicativo", tint = colors.textStrong)
         }
         // Conta conectada fica neutra (sem verde/azul); só avisos e erros mantêm cor.
         val topBarTone = when (accountTone) {

@@ -8,6 +8,7 @@ internal fun AgentOrchestratorEngine.finishToolCall(
     val toolCall = prepared.call
     val runningStep = prepared.runningStep
     val status = if (execResult.ok) AgentStepStatus.DONE else AgentStepStatus.ERROR
+    if (!execResult.ok) com.example.fcc.diagnostics.DiagnosticLog.record("WARN", "Agent", "Ferramenta falhou: " + toolCall.name.take(64).filter { it.isLetterOrDigit() || it == '_' })
     val finishedPath = state.recordActivity(prepared.detail.copy(title = execResult.stepTitle,
         result = execResult.output.take(128_000), status = status, diff = execResult.fileDiff))
     state.completedToolIds += toolCall.id

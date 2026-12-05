@@ -13,4 +13,14 @@ class MainActivity : ComponentActivity() {
             FccAppRoot()
         }
     }
+
+    override fun onResume() {
+        super.onResume()
+        com.example.fcc.diagnostics.DiagnosticWatchdog.foreground(true)
+    }
+
+    override fun onPause() {
+        com.example.fcc.diagnostics.DiagnosticWatchdog.foreground(false)
+        super.onPause()
+    }
 }

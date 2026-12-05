@@ -32,6 +32,7 @@ internal suspend fun AgentOrchestratorEngine.runAgentTurn(
     } catch (ce: CancellationException) {
         emitTurnCancelled(state)
     } catch (err: Exception) {
+        com.example.fcc.diagnostics.DiagnosticLog.exception("Agent", err)
         emitTurnError(err, state)
     } finally {
         activeCallRef.set(null)

@@ -27,6 +27,9 @@ internal fun AppDialogs(viewModel: FccViewModel, config: FccConfig, ui: AppUiSta
             onDismiss = { ui.showDeepSeekLiveInspector = false },
         )
     }
+    if (ui.showDiagnostics) {
+        com.example.fcc.ui.components.DiagnosticLogsDialog { ui.showDiagnostics = false }
+    }
     ui.connectTarget?.let { target ->
         WebConnectDialog(
             initialTarget = target,

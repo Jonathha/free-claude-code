@@ -7,6 +7,7 @@ open class FccViewModelChatFailure(application: Application) : FccViewModelChatS
 
     internal fun applyChatFailure(convId: String, assistantId: String, e: Exception) {
         val canceled = chatJob?.isCancelled == true
+        if (!canceled) com.example.fcc.diagnostics.DiagnosticLog.exception("Chat", e)
         updateAssistantMessage(convId, assistantId) { prev ->
             if (canceled) {
                 prev.copy(

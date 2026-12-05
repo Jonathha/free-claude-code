@@ -28,6 +28,7 @@ internal fun AppTopBar(config: FccConfig, viewModel: FccViewModel, ui: AppUiStat
                 onNewChat = viewModel::startNewChat,
                 onOpenConnect = { ui.connectTarget = ConnectInitialTarget.CHOOSE },
                 onOpenDeepSeekInspector = { ui.showDeepSeekLiveInspector = true },
+                onOpenDiagnostics = { ui.showDiagnostics = true },
             )
         },
         colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = colors.bg),

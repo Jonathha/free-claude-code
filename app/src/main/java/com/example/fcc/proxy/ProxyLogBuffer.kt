@@ -36,6 +36,7 @@ class ProxyLogBuffer(private val maxEntries: Int = 500) {
 
     fun log(level: LogLevel, tag: String, rawMessage: String) {
         val safeMessage = redactSecrets(rawMessage)
+        com.example.fcc.diagnostics.DiagnosticLog.proxyEvent(level.label, tag, rawMessage)
         synchronized(lock) {
             val entry = ProxyLogEntry(
                 id = nextId++,
