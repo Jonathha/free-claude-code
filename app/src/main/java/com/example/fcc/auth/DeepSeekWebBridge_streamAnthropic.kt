@@ -36,7 +36,8 @@ internal suspend fun DeepSeekWebBridge.streamAnthropicToClient(
                 }
             }
             is DeepSeekStreamEvent.Done -> {
-                relay.finish()
+                // A WebView encerrou o fluxo HTTP normalmente; este também é um fim válido.
+                relay.finish(allowTerminalCall = true)
                 return
             }
             is DeepSeekStreamEvent.Error -> {
