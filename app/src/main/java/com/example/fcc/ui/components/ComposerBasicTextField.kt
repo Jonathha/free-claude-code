@@ -13,11 +13,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.dp
 import com.example.ui.theme.LocalFccColors
 
 @Composable
@@ -28,13 +30,18 @@ internal fun ComposerBasicTextField(
     isStreaming: Boolean,
     onSend: () -> Unit,
     onFocusChanged: (Boolean) -> Unit,
-    onWrappedLinesChanged: (Boolean) -> Unit = {},
+    onNeedsExpandedSpace: (Boolean) -> Unit = {},
 ) {
     val colors = LocalFccColors.current
     // O campo guarda o próprio cursor e a composição do teclado (IME). Assim a digitação não
     // "pula" nem perde letras. Se o texto mudar por fora (ditado por voz, limpar após enviar),
     // mostramos o novo texto com o cursor no fim.
-    var internalValue by remember { mutableStateOf(TextFieldValue(draft)) }
+    var internalValue by remember {
+        mutableStateOf(TextFieldValue(text = draft, selection = TextRange(draft.length)))
+    }
+    // A largura compacta do campo é 78 dp menor que o texto medido;
+    // detecta também linhas únicas cujo final seria ocultado pelo corte.
+    val compactReservedWidthPx = with(LocalDensity.current) { 78.dp.toPx() }
     val fieldValue = if (internalValue.text == draft) {
         internalValue
     } else {
@@ -56,7 +63,11 @@ internal fun ComposerBasicTextField(
         keyboardActions = KeyboardActions(
             onSend = { if (canSend && !isStreaming) onSend() }
         ),
-        onTextLayout = { result -> onWrappedLinesChanged(result.lineCount > 1) },
+        onTextLayout = { result ->
+            val clippedSingleLine = result.lineCount > 0 &&
+                result.getLineRight(0) > result.size.width - compactReservedWidthPx
+            onNeedsExpandedSpace(result.lineCount > 1 || clippedSingleLine)
+        },
         maxLines = 9,
         modifier = Modifier
             .fillMaxWidth()
