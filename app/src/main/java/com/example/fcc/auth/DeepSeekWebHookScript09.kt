@@ -1,57 +1,67 @@
 package com.example.fcc.auth
 
-internal val DEEPSEEK_HOOK_PART_9 = """            }
-          }, 30000);
-
-          var sendTries = 0;
-          var sendTimer = setInterval(function() {
-            sendTries++;
-            if (window.__fccActiveReqId !== reqId || !window.FccDeepSeekBg.isRequestActive(reqId)) {
-              clearInterval(sendTimer);
-              return;
-            }
-            if (!inExpectedChat()) {
-              clearInterval(sendTimer);
-              window.__fccActiveReqId = null;
-              window.FccDeepSeekBg.onStreamError(reqId, 'O chat remoto mudou antes do envio.');
-              return;
-            }
-            ta = findComposerTextarea();
-            var btn = ta ? findSendButton(ta) : null;
-            if (btn && !isDisabledBtn(btn) && ta.value === promptText) {
-              var searchState = typeof window.__fccEnsureSearchOff === 'function'
-                ? window.__fccEnsureSearchOff() : 'missing';
-              if (searchState !== 'off') {
-                if (sendTries >= 20) {
-                  clearInterval(sendTimer);
-                  window.__fccActiveReqId = null;
-                  window.FccDeepSeekBg && window.FccDeepSeekBg.onStreamError(
-                    reqId, 'O modo Search foi reativado antes do envio (' + searchState + ').'
-                  );
-                }
-                return;
-              }
-              clearInterval(sendTimer);
-              if (!window.FccDeepSeekBg.claimSubmission(reqId)) return;
-              window.FccDeepSeekBg && window.FccDeepSeekBg.onDiag(reqId, 'enviando por botao do chat');
-              btn.click();
-              return;
-            }
-            if (sendTries >= 20) {
-              clearInterval(sendTimer);
-              window.__fccActiveReqId = null;
-              window.FccDeepSeekBg && window.FccDeepSeekBg.onStreamError(
-                reqId, 'O campo ou o botão de envio do DeepSeek não ficou pronto.'
-              );
-            }
-          }, 125);
-          return;
+internal val DEEPSEEK_HOOK_PART_9 = """      function check(expired) {
+        if (stopped) return;
+        if (!bridge.isRequestActive(reqId)) { window.__fccCancelPendingSend(reqId); return; }
+        try {
+          if (location.pathname && (location.pathname.indexOf('sign_in') !== -1 || location.pathname.indexOf('/login') !== -1)) {
+            fail('${AUTH_ERR_PREFIX}Sessão DeepSeek Web expirada. Conecte novamente.');
+            return;
+          }
+          if (!inExpectedChat()) {
+            if (expired || phase === 'send') fail('O chat remoto mudou antes do envio.');
+            return;
+          }
+          var ta = findComposerTextarea();
+          if (!ta) {
+            if (expired) fail('DeepSeek Web: campo de mensagem ausente ou ambíguo.');
+            return;
+          }
+          var searchState = typeof window.__fccEnsureSearchOff === 'function'
+            ? window.__fccEnsureSearchOff() : 'missing';
+          if (searchState !== 'off') {
+            if (expired) fail('Não foi possível confirmar o modo Search desativado (' + searchState + ').');
+            return;
+          }
+          if (phase === 'composer') {
+            phase = 'send';
+            fill(ta);
+            if (stopped) return;
+            setDeadline(2500);
+            schedule();
+            return;
+          }
+          if (window.__fccActiveReqId !== reqId) { stop(); return; }
+          var btn = findSendButton(ta);
+          if (!btn || isDisabledBtn(btn) || ta.value !== promptText) {
+            if (expired) fail('DeepSeek Web: conteúdo ou botão de envio não confirmado.');
+            return;
+          }
+          if (!bridge.claimSubmission(reqId)) { stop(); return; }
+          stop();
+          bridge.onDiag(reqId, 'enviando por botao do chat');
+          btn.click();
+        } catch (error) {
+          fail(String(error && error.message || error));
         }
-        if (attempts >= 32) {
-          clearInterval(poll);
-          window.FccDeepSeekBg && window.FccDeepSeekBg.onStreamError(reqId, 'chat.deepseek.com não exibiu o campo de mensagem (' + location.pathname + ').');
-        }
-      }, 250);
+      }
+      window.__fccPendingSend = job;
+      try {
+        observer = new MutationObserver(schedule);
+        observer.observe(document.documentElement, {
+          childList: true, subtree: true, characterData: true, attributes: true,
+          attributeFilter: ['class', 'style', 'hidden', 'disabled', 'readonly', 'aria-disabled',
+            'data-disabled', 'aria-pressed', 'aria-label', 'title', 'role']
+        });
+        events.forEach(function(name) { document.addEventListener(name, schedule, true); });
+        window.addEventListener('resize', schedule);
+        window.addEventListener('popstate', schedule);
+        bridge.onDiag(reqId, 'aguardando interface do DeepSeek');
+        setDeadline(8000);
+        check(false);
+      } catch (error) {
+        fail(String(error && error.message || error));
+      }
     } catch (e) {
       window.FccDeepSeekBg && window.FccDeepSeekBg.onStreamError(reqId, String(e && e.message || e));
     }

@@ -5,6 +5,13 @@ internal val DEEPSEEK_HOOK_PART_5 = """      }
     };
   }
 
+  window.__fccCancelPendingSend = function(reqId) {
+    var pending = window.__fccPendingSend;
+    if (pending && pending.reqId === reqId) pending.stop();
+    if (window.__fccActiveReqId === reqId) window.__fccActiveReqId = null;
+    if (window.__fccEditRequestId === reqId) window.__fccEditRequestId = null;
+  };
+
   window.__fccSendPrompt = function(reqId, promptText, continueChatId) {
     try {
       if (!window.FccDeepSeekBg || !window.FccDeepSeekBg.isRequestActive(reqId)) return;
@@ -17,6 +24,9 @@ internal val DEEPSEEK_HOOK_PART_5 = """      }
         var path = location.pathname.replace(/\/$/, '');
         return continueChatId ? path === '/a/chat/s/' + continueChatId : path.indexOf('/a/chat/s/') !== 0;
       }
+      var previous = window.__fccPendingSend;
+      if (previous && previous.reqId === reqId) return;
+      if (previous) window.__fccCancelPendingSend(previous.reqId);
       var rawToken = '';
       try {
         rawToken = localStorage.getItem('userToken') || '';

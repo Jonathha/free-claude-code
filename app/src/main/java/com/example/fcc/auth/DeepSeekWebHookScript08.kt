@@ -18,10 +18,8 @@ internal val DEEPSEEK_HOOK_PART_8 = """          try {
             ta.dispatchEvent(new Event('input', { bubbles: true }));
           }
 
-          if (!window.FccDeepSeekBg.isRequestActive(reqId)) return;
+          if (!window.FccDeepSeekBg.isRequestActive(reqId)) { stop(); return; }
           window.__fccActiveReqId = reqId;
           window.FccDeepSeekBg && window.FccDeepSeekBg.onDiag(reqId, 'prompt preenchido em ' + location.pathname);
-          setTimeout(function() {
-            if (window.__fccActiveReqId === reqId) {
-              window.__fccActiveReqId = null;
+      }
 """

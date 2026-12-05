@@ -16,6 +16,11 @@ internal val DEEPSEEK_HOOK_PART_4 = """          }
           if (xhr.readyState === 2 && !opened) {
             opened = true;
             if (xhr.status >= 200 && xhr.status < 300) {
+              var contentType = (xhr.getResponseHeader('content-type') || '').toLowerCase();
+              if (contentType.indexOf('text/html') !== -1) {
+                fail('DeepSeek Web retornou uma página HTML em vez da resposta esperada.', false);
+                return;
+              }
               window.FccDeepSeekBg && window.FccDeepSeekBg.onDiag(reqId, 'completion XHR HTTP ' + xhr.status);
               window.FccDeepSeekBg && window.FccDeepSeekBg.onStreamOpen(reqId);
               if (window.__fccActiveReqId === reqId) window.__fccActiveReqId = null;

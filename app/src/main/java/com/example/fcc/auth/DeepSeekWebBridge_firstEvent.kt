@@ -17,8 +17,12 @@ internal suspend fun DeepSeekWebBridge.handleDeepSeekFirstEvent(
     terminal: DeepSeekWebTerminal?,
 ): AttemptResult = when (firstEvent) {
     null -> {
+        val submitted = synchronized(activeStreams) { reqId in submittedRequests }
         cleanupRequest(reqId)
-        AttemptResult.NetworkError("Tempo esgotado aguardando início da resposta do DeepSeek Web.")
+        AttemptResult.NetworkError(
+            if (submitted) "DeepSeek Web: envio iniciado, mas nenhuma resposta compatível foi confirmada."
+            else "Tempo esgotado aguardando início da resposta do DeepSeek Web."
+        )
     }
     is DeepSeekStreamEvent.Error -> {
         cleanupRequest(reqId)

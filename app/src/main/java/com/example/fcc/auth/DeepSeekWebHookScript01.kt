@@ -30,6 +30,11 @@ internal val DEEPSEEK_HOOK_PART_1 = """(function() {
               });
               return resp;
             }
+            var contentType = (resp.headers.get('content-type') || '').toLowerCase();
+            if (contentType.indexOf('text/html') !== -1) {
+              window.FccDeepSeekBg && window.FccDeepSeekBg.onStreamError(reqId, 'DeepSeek Web retornou uma página HTML em vez da resposta esperada.');
+              return resp;
+            }
             window.FccDeepSeekBg && window.FccDeepSeekBg.onStreamOpen(reqId);
             try {
               var reader = resp.clone().body.getReader();

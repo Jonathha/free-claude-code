@@ -1,33 +1,36 @@
 package com.example.fcc.auth
 
-internal val DEEPSEEK_HOOK_PART_7 = """      var attempts = 0;
-      var poll = setInterval(function() {
-        attempts++;
-        if (!window.FccDeepSeekBg.isRequestActive(reqId)) { clearInterval(poll); return; }
-        if (location.pathname && (location.pathname.indexOf('sign_in') !== -1 || location.pathname.indexOf('/login') !== -1)) {
-          clearInterval(poll);
-          window.FccDeepSeekBg && window.FccDeepSeekBg.onStreamError(reqId, '${AUTH_ERR_PREFIX}Sessão DeepSeek Web expirada. Conecte novamente.');
-          return;
-        }
-        if (!inExpectedChat()) {
-          if (attempts >= 8) {
-            clearInterval(poll);
-            window.FccDeepSeekBg && window.FccDeepSeekBg.onStreamError(reqId, 'O chat do DeepSeek mudou antes do envio (' + location.pathname + '). Tente novamente.');
-          }
-          return;
-        }
-        var ta = findComposerTextarea();
-        if (ta) {
-          var searchState = typeof window.__fccEnsureSearchOff === 'function'
-            ? window.__fccEnsureSearchOff() : 'missing';
-          if (searchState !== 'off') {
-            if (attempts >= 32) {
-              clearInterval(poll);
-              window.FccDeepSeekBg && window.FccDeepSeekBg.onStreamError(
-                reqId, 'Não foi possível confirmar o modo Search desativado (' + searchState + ').'
-              );
-            }
-            return;
-          }
-          clearInterval(poll);
+internal val DEEPSEEK_HOOK_PART_7 = """      var phase = 'composer', stopped = false;
+      var observer = null, scheduled = null, deadline = null;
+      var job = { reqId: reqId, stop: stop };
+      var bridge = window.FccDeepSeekBg;
+      var events = ['input', 'change'];
+      function stop() {
+        if (stopped) return;
+        stopped = true;
+        if (observer) observer.disconnect();
+        if (scheduled !== null) clearTimeout(scheduled);
+        if (deadline !== null) clearTimeout(deadline);
+        events.forEach(function(name) { document.removeEventListener(name, schedule, true); });
+        window.removeEventListener('resize', schedule);
+        window.removeEventListener('popstate', schedule);
+        if (window.__fccPendingSend === job) window.__fccPendingSend = null;
+      }
+      function fail(message) {
+        stop();
+        if (window.__fccActiveReqId === reqId) window.__fccActiveReqId = null;
+        if (bridge.isRequestActive(reqId)) bridge.onStreamError(reqId, message);
+      }
+      function schedule() {
+        if (stopped || scheduled !== null) return;
+        scheduled = setTimeout(function() {
+          scheduled = null;
+          check(false);
+        }, 50);
+      }
+      function setDeadline(ms) {
+        if (deadline !== null) clearTimeout(deadline);
+        deadline = setTimeout(function() { deadline = null; check(true); }, ms);
+      }
+      function fill(ta) {
 """

@@ -1,5 +1,9 @@
 package com.example.fcc.auth
 
+import android.os.Handler
+import android.os.Looper
+import kotlinx.serialization.json.JsonPrimitive
+
 
 internal fun DeepSeekWebBridge.cleanupRequest(reqId: String) {
         val channel = synchronized(activeStreams) {
@@ -7,6 +11,15 @@ internal fun DeepSeekWebBridge.cleanupRequest(reqId: String) {
             activeStreams.remove(reqId)
         } ?: return
         channel.close()
+        val reqIdJs = JsonPrimitive(reqId).toString()
+        Handler(Looper.getMainLooper()).post {
+            runCatching {
+                bgWebView?.evaluateJavascript(
+                    "if (typeof window.__fccCancelPendingSend === 'function') window.__fccCancelPendingSend($reqIdJs);",
+                    null,
+                )
+            }
+        }
         if (pendingTurn?.messageLink?.run?.isEdit == true && !turnCompleted) pageReadyOk = false
         if (requestMutex.isLocked) {
             runCatching { requestMutex.unlock() }
