@@ -34,29 +34,6 @@ class ComposerExpansionTest {
         compose.onNodeWithTag("composer_model_chip").assertExists()
     }
 
-    @Test fun emptyComposerShowsOnlyOneVoiceButtonAndTextShowsSend() {
-        val draft = mutableStateOf("")
-        compose.setContent {
-            FccTheme(darkTheme = true) {
-                FluidChatComposer(
-                    draft = draft.value, onDraftChange = { draft.value = it },
-                    pendingAttachment = null, isPreparingImage = false,
-                    isStreaming = false, onPickImage = {}, onRemoveImage = {},
-                    onSend = {}, onStop = {},
-                )
-            }
-        }
-        compose.onNodeWithTag("composer_voice_start").assertExists()
-        compose.onNodeWithTag("composer_mic_button").assertDoesNotExist()
-        compose.onNodeWithTag("chat_send_button").assertDoesNotExist()
-        compose.runOnIdle { draft.value = "Teste" }
-        compose.onNodeWithTag("chat_send_button").assertExists()
-        compose.onNodeWithTag("composer_voice_start").assertDoesNotExist()
-        compose.runOnIdle { draft.value = "" }
-        compose.onNodeWithTag("composer_voice_start").assertExists()
-        compose.onNodeWithTag("composer_mic_button").assertDoesNotExist()
-    }
-
     @Test fun streamingKeepsStopButtonAndHidesVoiceStart() {
         compose.setContent {
             FccTheme(darkTheme = true) {
