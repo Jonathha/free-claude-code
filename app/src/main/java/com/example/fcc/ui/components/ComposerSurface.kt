@@ -26,7 +26,7 @@ internal fun ComposerSurface(content: @Composable ColumnScope.() -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val borderColor by animateColorAsState(
         targetValue = if (focused) colors.lineStrong else colors.line,
-        animationSpec = tween(durationMillis = 140),
+        animationSpec = tween(durationMillis = if (focused) 100 else 55),
         label = "composer_border",
     )
     Surface(
