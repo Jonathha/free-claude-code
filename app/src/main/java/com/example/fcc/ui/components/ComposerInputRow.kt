@@ -2,9 +2,7 @@ package com.example.fcc.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
@@ -46,6 +44,8 @@ internal fun ComposerInputRow(
     isVoiceListening: Boolean,
     voiceLevel: Float,
     onToggleVoice: () -> Unit,
+    onCancelVoice: () -> Unit,
+    onSendVoice: () -> Unit,
     onPickImage: () -> Unit,
     onSend: () -> Unit,
     onStop: () -> Unit,
@@ -53,8 +53,11 @@ internal fun ComposerInputRow(
     onOpenModelPicker: () -> Unit = {},
 ) {
     var focused by remember { mutableStateOf(false) }
-    val expanded = focused || draft.isNotEmpty()
+    val expanded = !isVoiceListening && (focused || draft.isNotEmpty())
     val focusManager = LocalFocusManager.current
+    LaunchedEffect(isVoiceListening) {
+        if (isVoiceListening) focusManager.clearFocus(force = true)
+    }
     val isImeVisible = WindowInsets.isImeVisible
     var wasImeVisible by remember { mutableStateOf(false) }
     LaunchedEffect(focused, isImeVisible) {
@@ -73,14 +76,22 @@ internal fun ComposerInputRow(
     }
     val expandProgress = animateFloatAsState(
         targetValue = if (expanded) 1f else 0f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = 1200f,
-        ),
+        animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing),
         label = "composer_expand_progress",
     )
 
-    // O progresso é lido apenas na fase de Layout, evitando recomposições e re-medições do BasicTextField durante a abertura.
+    if (isVoiceListening) {
+        ComposerVoiceCaptureRow(
+            voiceLevel = voiceLevel,
+            canSend = canSend && !isStreaming,
+            onCancel = onCancelVoice,
+            onStop = onToggleVoice,
+            onSend = onSendVoice,
+        )
+        return
+    }
+
+    // Largura estável durante o foco: evita o salto de medida do BasicTextField.
     Layout(
         modifier = Modifier.fillMaxWidth(),
         content = {
@@ -116,18 +127,12 @@ internal fun ComposerInputRow(
         val p = expandProgress.value.coerceIn(0f, 1f)
         val maxWidth = constraints.maxWidth
         val compactStartPx = 50.dp.roundToPx()
-        val compactEndPx = 104.dp.roundToPx()
         val expandedInsetPx = 10.dp.roundToPx()
         val expandedBottomReservePx = 51.dp.roundToPx()
         val textTopInsetPx = 8.dp.roundToPx()
         val lineHeightPx = lineHeightDp.roundToPx()
 
-        val textHorizontalReserve = if (expanded) {
-            expandedInsetPx * 2
-        } else {
-            compactStartPx + compactEndPx
-        }
-        val textMaxWidth = (maxWidth - textHorizontalReserve).coerceAtLeast(0)
+        val textMaxWidth = (maxWidth - expandedInsetPx * 2).coerceAtLeast(0)
         val textPlaceable = measurables[0].measure(
             constraints.copy(minWidth = textMaxWidth, maxWidth = textMaxWidth),
         )
