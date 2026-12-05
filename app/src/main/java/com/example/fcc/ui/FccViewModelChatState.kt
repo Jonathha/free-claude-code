@@ -42,7 +42,9 @@ open class FccViewModelChatState(application: Application) : FccViewModelTermina
     init {
         viewModelScope.launch(Dispatchers.IO) {
             for (snapshot in historyWriteQueue) {
-                runtime.chatHistoryStore.save(snapshot)
+                runCatching { runtime.chatHistoryStore.save(snapshot) }.onFailure { error ->
+                    runtime.logBuffer.warn("ChatHistory", "Falha ao salvar conversa: ${error.message}")
+                }
             }
         }
     }
