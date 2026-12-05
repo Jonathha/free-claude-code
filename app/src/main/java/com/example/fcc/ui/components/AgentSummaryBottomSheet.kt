@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.fcc.agent.AgentPhase
 import com.example.fcc.agent.AgentStepRecord
+import com.example.fcc.agent.AgentStepStatus
 import com.example.ui.theme.LocalFccColors
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -41,7 +42,7 @@ fun AgentSummaryBottomSheet(
     ) {
         Column(Modifier.fillMaxWidth().heightIn(max = maxHeight).padding(bottom = 16.dp)) {
             AgentSummarySheetHeader(
-                title = selected?.let(::activityTitle) ?: agentActivityLabel(steps, activePhase, activePhaseLabel, false),
+                title = selected?.let { if (it.status == AgentStepStatus.ERROR) "Falhou: ${activityTitle(it)}" else activityTitle(it) } ?: agentActivityLabel(steps, activePhase, activePhaseLabel, false),
                 onDismiss = onDismiss,
                 onBack = if (selectedId != null) ({ selectedId = null }) else null,
             )
