@@ -18,7 +18,7 @@ internal fun LocalToolExecutor.executeSearchFiles(args: JsonObject): ToolExecuti
         val context = (args["context_lines"]?.jsonPrimitiveOrNull()?.intOrNull ?: 0).coerceIn(0, 3)
         if (query.length > 512 || glob.length > 256) return ToolExecutionResult(false, "Busca excede o limite de expressão.", stepTitle = "Busca inválida")
         val matcher = runCatching { SearchQuery(query, regex) }.getOrElse {
-            return ToolExecutionResult(false, "Expressão regular inválida.", stepTitle = "Busca inválida")
+            return ToolExecutionResult(false, "Expressão regular inválida ou incompatível com RE2.", stepTitle = "Busca inválida")
         }
         val root = resolveReadablePath(args["path"]?.jsonPrimitiveOrNull()?.contentOrNull)
             ?: return ToolExecutionResult(false, "Diretório de busca inválido ou restrito.", stepTitle = "Diretório inválido")
@@ -31,7 +31,7 @@ internal fun LocalToolExecutor.executeSearchFiles(args: JsonObject): ToolExecuti
         var incomplete = false
         val deadline = System.nanoTime() + 5_000_000_000L
         fun expired() = System.nanoTime() >= deadline
-        fun matchesQuery(value: String) = try { matcher.matches(value) } catch (_: SearchBudgetExceeded) { incomplete = true; false } catch (_: StackOverflowError) { incomplete = true; false }
+        fun matchesQuery(value: String) = matcher.matches(value)
 
         fun visit(dir: File, depth: Int) {
             if (matches.size >= 80 || filesVisited >= 400 || visitedDirs.size >= 1000 || depth > 64 || expired()) {
