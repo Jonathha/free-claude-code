@@ -4,19 +4,15 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -25,6 +21,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.Modifier
@@ -55,7 +52,6 @@ internal fun ComposerInputRow(
     onOpenModelPicker: () -> Unit = {},
 ) {
     var focused by remember { mutableStateOf(false) }
-    val expanded = !isVoiceListening && (focused || draft.isNotEmpty())
     val focusManager = LocalFocusManager.current
     LaunchedEffect(isVoiceListening) {
         if (isVoiceListening) {
@@ -65,13 +61,16 @@ internal fun ComposerInputRow(
     }
     val isImeVisible = WindowInsets.isImeVisible
     var wasImeVisible by remember { mutableStateOf(false) }
+    // O fechamento do teclado recolhe o campo imediatamente, mesmo antes
+    // da mudança assíncrona do foco. Texto salvo não mantém o campo aberto.
+    val keyboardDismissed = focused && wasImeVisible && !isImeVisible
+    val expanded = focused && !keyboardDismissed && !isVoiceListening
     LaunchedEffect(focused, isImeVisible) {
         if (!focused) {
             wasImeVisible = false
         } else if (isImeVisible) {
             wasImeVisible = true
         } else if (wasImeVisible) {
-            wasImeVisible = false
             focusManager.clearFocus(force = true)
         }
     }
@@ -81,7 +80,7 @@ internal fun ComposerInputRow(
     }
     val expandProgress = animateFloatAsState(
         targetValue = if (expanded) 1f else 0f,
-        animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = if (expanded) 105 else 85, easing = FastOutSlowInEasing),
         label = "composer_expand_progress",
     )
 
@@ -98,7 +97,7 @@ internal fun ComposerInputRow(
 
     // Largura estável durante o foco: evita o salto de medida do BasicTextField.
     Layout(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().clipToBounds(),
         content = {
             ComposerTextField(
                 draft = draft,
@@ -114,7 +113,7 @@ internal fun ComposerInputRow(
                 modifier = Modifier.drawWithContent {
                     // O campo mantém sua medida, mas não desenha sob os botões
                     // enquanto os controles ainda dividem a mesma linha.
-                    val hidden = 134.dp.toPx() * (1f - expandProgress.value.coerceIn(0f, 1f))
+                    val hidden = 82.dp.toPx() * (1f - expandProgress.value.coerceIn(0f, 1f))
                     val right = (size.width - hidden).coerceAtLeast(0f)
                     clipRect(right = right) { this@drawWithContent.drawContent() }
                 },
@@ -123,8 +122,6 @@ internal fun ComposerInputRow(
             ComposerControlsRow(
                 isStreaming = isStreaming,
                 isPreparingImage = isPreparingImage,
-                isVoiceListening = isVoiceListening,
-                voiceLevel = voiceLevel,
                 canSend = canSend,
                 onToggleVoice = onToggleVoice,
                 onPickImage = onPickImage,
@@ -153,7 +150,7 @@ internal fun ComposerInputRow(
         )
 
         val compactYOffset = ((controlsPlaceable.height - lineHeightPx) / 2 - textTopInsetPx).coerceAtLeast(0)
-        val compactHeight = maxOf(controlsPlaceable.height, textPlaceable.height)
+        val compactHeight = controlsPlaceable.height
         val expandedHeight = textPlaceable.height + expandedBottomReservePx
         val totalHeight = lerp(compactHeight, expandedHeight, p)
 
@@ -171,8 +168,6 @@ internal fun ComposerInputRow(
 private fun ComposerControlsRow(
     isStreaming: Boolean,
     isPreparingImage: Boolean,
-    isVoiceListening: Boolean,
-    voiceLevel: Float,
     canSend: Boolean,
     onToggleVoice: () -> Unit,
     onPickImage: () -> Unit,
@@ -203,13 +198,6 @@ private fun ComposerControlsRow(
                 onClick = onOpenModelPicker,
             )
         }
-        ComposerMicButton(
-            isVoiceListening = isVoiceListening,
-            voiceLevel = voiceLevel,
-            isStreaming = isStreaming,
-            onToggleVoice = onToggleVoice,
-        )
-        Spacer(modifier = Modifier.width(6.dp))
         ComposerSendOrStopButton(
             isStreaming = isStreaming,
             canSend = canSend,
@@ -230,14 +218,8 @@ private fun ComposerModelPickerVisibility(
 ) {
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(tween(120)) + expandHorizontally(
-            animationSpec = tween(150, easing = FastOutSlowInEasing),
-            expandFrom = Alignment.Start,
-        ),
-        exit = fadeOut(tween(90)) + shrinkHorizontally(
-            animationSpec = tween(130, easing = FastOutSlowInEasing),
-            shrinkTowards = Alignment.Start,
-        ),
+        enter = fadeIn(tween(80)),
+        exit = fadeOut(tween(55)),
     ) {
         ComposerModelChip(
             label = label,
