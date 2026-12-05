@@ -1,10 +1,7 @@
 package com.example.fcc.ui
 
 import android.app.Application
-import androidx.lifecycle.viewModelScope
 import com.example.fcc.config.ChatHistorySnapshot
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 
 open class FccViewModelConversations(application: Application) : FccViewModelChatSend(application) {
 
@@ -17,9 +14,7 @@ open class FccViewModelConversations(application: Application) : FccViewModelCha
             activeConversationId = null,
             conversations = _conversations.value,
         )
-        viewModelScope.launch(Dispatchers.IO) {
-            runtime.chatHistoryStore.save(snapshot)
-        }
+        saveChatSnapshot(snapshot)
     }
 
     fun selectConversation(conversationId: String) {
@@ -33,9 +28,7 @@ open class FccViewModelConversations(application: Application) : FccViewModelCha
             activeConversationId = target.id,
             conversations = _conversations.value,
         )
-        viewModelScope.launch(Dispatchers.IO) {
-            runtime.chatHistoryStore.save(snapshot)
-        }
+        saveChatSnapshot(snapshot)
     }
 
     fun clearChat() {
