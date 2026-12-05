@@ -48,6 +48,7 @@ internal suspend fun DeepSeekWebBridge.finishDeepSeekTurn(reqId: String) {
     val completed = turnCompleted
     pendingTurn = null
     turnCompleted = false
+    if (pending?.messageLink?.run?.isEdit == true && !completed) pageReadyOk = false
     try {
         if (pending != null && completed) {
             runCatching {
@@ -59,6 +60,17 @@ internal suspend fun DeepSeekWebBridge.finishDeepSeekTurn(reqId: String) {
                         DeepSeekWebChatSessions.Entry(chatId, pending.modelId, pending.accountKey),
                     )
                     if (!saved) logBuffer.warn("DeepSeek-Web", "Falha ao persistir a associação do chat.")
+                    val link = pending.messageLink
+                    val hash = link?.promptHash
+                    if (link != null && hash != null) {
+                        val stored = messageLinks.save(link.run, DeepSeekWebMessageLink(
+                            chatId, pending.modelId, pending.accountKey, hash,
+                            DeepSeekWebFingerprint.sha256Hex(link.run.userText),
+                            link.fullPrompt, link.freshCount,
+                        ))
+                        if (!stored) logBuffer.warn("DeepSeek-Web", "Falha ao persistir a associação da mensagem.")
+                        if (link.run.isEdit) link.run.remoteEditConfirmed = true
+                    }
                 }
             }
         }

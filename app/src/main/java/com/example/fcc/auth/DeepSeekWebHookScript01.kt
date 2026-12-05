@@ -8,9 +8,12 @@ internal val DEEPSEEK_HOOK_PART_1 = """(function() {
       window.fetch = function(input, init) {
         var url = typeof input === 'string' ? input : (input && input.url) || '';
         var requestReqId = window.__fccActiveReqId;
+        var requestIsEdit = !!requestReqId && window.__fccEditRequestId === requestReqId;
         return origFetch.apply(this, arguments).then(function(resp) {
           if (url.indexOf('/api/v0/chat/completion') !== -1 ||
-              url.indexOf('/api/v0/chat/continue') !== -1) {
+              url.indexOf('/api/v0/chat/continue') !== -1 ||
+              url.indexOf('/api/v0/chat/edit_message') !== -1) {
+            if (requestIsEdit !== (url.indexOf('/api/v0/chat/edit_message') !== -1)) return resp;
             var reqId = requestReqId;
             if (window.__fccActiveReqId === reqId) window.__fccActiveReqId = null;
             if (!reqId) {

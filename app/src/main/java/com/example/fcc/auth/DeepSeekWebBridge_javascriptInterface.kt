@@ -28,6 +28,16 @@ object {
                 }
 
                 @JavascriptInterface
+                fun onEditPrepared(reqId: String, hash: String): Boolean {
+                    if (!activeStreams.containsKey(reqId)) return false
+                    if (!hash.matches(Regex("[a-f0-9]{64}"))) return false
+                    val link = pendingTurn?.messageLink ?: return false
+                    if (!link.run.isEdit || !link.run.remoteEditAttempted) return false
+                    link.promptHash = hash
+                    return true
+                }
+
+                @JavascriptInterface
                 fun onDiag(reqId: String, message: String) {
                     logBuffer.info("DeepSeek-Web", "[$reqId] $message")
                 }

@@ -3,19 +3,26 @@ package com.example.fcc.ui
 import android.app.Application
 import com.example.fcc.agent.AgentPhase
 import com.example.fcc.agent.AgentProgressSnapshot
+import com.example.fcc.auth.DeepSeekWebLocalRuns
 
 open class FccViewModelChatStream(application: Application) : FccViewModelChatImages(application) {
 
     fun stopChatGeneration() {
+        val remoteEditConfirmed = pendingChatEdit != null &&
+            _chatMessages.value.lastOrNull { it.role == "user" }?.editScope?.let {
+                DeepSeekWebLocalRuns.isEditConfirmed(it)
+            } == true
         _activeConversationId.value?.let { runtime.cancelConversationAgent(it) }
         chatJob?.cancel()
         val edit = pendingChatEdit
         if (edit != null && _activeConversationId.value == edit.conversationId) {
             pendingChatEdit = null
             chatJob = null
-            _chatMessages.value = edit.originalMessages
-            _isChatStreaming.value = false
-            return
+            if (!remoteEditConfirmed) {
+                _chatMessages.value = edit.originalMessages
+                _isChatStreaming.value = false
+                return
+            }
         }
         _isChatStreaming.value = false
         val finalized = _chatMessages.value.map {

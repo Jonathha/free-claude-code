@@ -10,8 +10,12 @@ internal val DEEPSEEK_HOOK_PART_3 = """    var xhrSend = XMLHttpRequest.prototyp
       var xhr = this;
       var url = xhr.__fccDsUrl || '';
       var isCompletion = url.indexOf('/api/v0/chat/completion') !== -1 ||
-                         url.indexOf('/api/v0/chat/continue') !== -1;
-      var reqId = isCompletion ? window.__fccActiveReqId : null;
+                         url.indexOf('/api/v0/chat/continue') !== -1 ||
+              url.indexOf('/api/v0/chat/edit_message') !== -1;
+      var activeReq = window.__fccActiveReqId;
+      var isEditRequest = !!activeReq && window.__fccEditRequestId === activeReq;
+      var isEditEndpoint = url.indexOf('/api/v0/chat/edit_message') !== -1;
+      var reqId = isCompletion && isEditRequest === isEditEndpoint ? activeReq : null;
       var lastIndex = 0;
       var lineBuffer = '';
       var opened = false;

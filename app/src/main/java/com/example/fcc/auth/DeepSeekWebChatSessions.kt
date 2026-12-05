@@ -8,6 +8,7 @@ internal data class DeepSeekWebPendingTurn(
     val key: String,
     val modelId: String,
     val accountKey: String,
+    val messageLink: DeepSeekWebPendingLink? = null,
 )
 
 internal object DeepSeekWebFingerprint {
@@ -107,6 +108,10 @@ internal class DeepSeekWebChatSessions(
         }
         return null
     }
+
+    @Synchronized
+    fun exact(key: String, modelId: String, accountKey: String): Entry? =
+        entries[key]?.takeIf { it.modelId == modelId && it.accountKey == accountKey }
 
     @Synchronized
     fun put(key: String, entry: Entry): Boolean {

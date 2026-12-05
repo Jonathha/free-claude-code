@@ -65,6 +65,15 @@ internal fun deepSeekWebTurns(sourceAsAnthropic: JsonObject): List<DeepSeekTurn>
     }
 }
 
+internal fun deepSeekWebConversationScope(request: JsonObject): String? {
+    val system = extractSystemString(request["system"])
+    if ("[IDENTIDADE E FLUXO DO AGENTE]" !in system) return null
+    return Regex("""\[FCC_SESSION_SCOPE:([0-9a-fA-F-]{36})\]""").find(system)?.groupValues?.get(1)
+}
+
+internal fun deepSeekWebUserText(message: JsonObject): String =
+    extractMessageText(message["content"]).trim()
+
 private const val DEEPSEEK_BUILT_IN_AGENT_KEY = "[agente-embutido]"
 
 /**

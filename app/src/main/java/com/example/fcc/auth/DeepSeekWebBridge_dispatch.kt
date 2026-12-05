@@ -41,7 +41,51 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
             val turns = deepSeekWebTurns(sourceAsAnthropic)
             val hashes = DeepSeekWebFingerprint.chain(deepSeekWebSystemKey(sourceAsAnthropic), turns)
             val accountKey = DeepSeekWebFingerprint.sha256Hex(cfg.deepseekWebToken)
+            val localRun = DeepSeekWebLocalRuns.find(sourceAsAnthropic)
+            val firstLocalRequest = localRun != null && !localRun.firstRequestStarted &&
+                turns.lastOrNull() == ("user" to localRun.userText)
+            if (localRun?.isEdit == true && !localRun.remoteEditConfirmed) {
+                if (!firstLocalRequest || localRun.remoteEditAttempted) {
+                    cleanupRequest(reqId)
+                    return AttemptResult.HttpError(409, "Edição DeepSeek sem confirmação. Nenhuma nova conversa foi criada.")
+                }
+                val editTarget = resolveEditTarget(localRun, turns, target.modelId, accountKey)
+                if (editTarget == null) {
+                    cleanupRequest(reqId)
+                    return AttemptResult.HttpError(409, "Não foi possível associar com segurança a mensagem ao chat original do DeepSeek.")
+                }
+                if (!openDeepSeekChat(editTarget.chatId) || !ensureLoadedReady()) {
+                    cleanupRequest(reqId)
+                    return AttemptResult.NetworkError("Não foi possível abrir a conversa original para edição.")
+                }
+                if (editTarget.freshCount > turns.size) {
+                    cleanupRequest(reqId)
+                    return AttemptResult.HttpError(409, "O contexto original da mensagem não está disponível.")
+                }
+                val replacement = when {
+                    editTarget.fullPrompt -> buildDeepSeekWebPrompt(sourceAsAnthropic, terminal)
+                    editTarget.freshCount in 1..turns.size ->
+                        buildDeepSeekWebFollowUp(turns.takeLast(editTarget.freshCount), terminal)
+                    else -> null
+                }
+                localRun.firstRequestStarted = true
+                localRun.remoteEditAttempted = true
+                pendingTurn = DeepSeekWebPendingTurn(
+                    hashes.last(), target.modelId, accountKey,
+                    DeepSeekWebPendingLink(localRun, editTarget.fullPrompt, editTarget.freshCount, null),
+                )
+                editDeepSeekPrompt(reqId, editTarget, localRun.userText, replacement)
+                val firstEvent = withTimeoutOrNull(30_000L) { channel.receive() }
+                return handleDeepSeekFirstEvent(
+                    reqId, channel, firstEvent, clientFormat, target, requestedModel, stream, terminal,
+                )
+            }
+
             val taken = chatSessions.find(hashes, turns, target.modelId, accountKey)
+            if (localRun?.isEdit == true && taken == null) {
+                cleanupRequest(reqId)
+                return AttemptResult.HttpError(409, "Não foi possível continuar o chat editado. Nenhuma conversa nova foi criada.")
+            }
             val follow = if (taken != null) {
                 if (!openDeepSeekChat(taken.chatId)) {
                     cleanupRequest(reqId)
@@ -70,7 +114,14 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
                 buildDeepSeekWebPrompt(sourceAsAnthropic, terminal)
             }
             if (turns.isNotEmpty()) {
-                pendingTurn = DeepSeekWebPendingTurn(hashes.last(), target.modelId, accountKey)
+                val link = if (firstLocalRequest && localRun != null) {
+                    localRun.firstRequestStarted = true
+                    DeepSeekWebPendingLink(
+                        localRun, follow == null, follow?.newTurns?.size ?: turns.size,
+                        deepSeekWebPromptHash(promptText),
+                    )
+                } else null
+                pendingTurn = DeepSeekWebPendingTurn(hashes.last(), target.modelId, accountKey, link)
             }
             sendDeepSeekPrompt(reqId, promptText, follow?.chatId)
 

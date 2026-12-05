@@ -28,6 +28,8 @@ internal class DeepSeekWebSseRelay(
     private var searchTriggered = false
     private var answerStarted = false
     private val fragmentTypes = mutableListOf<String>()
+    internal var requireResponseContent = false
+    private var receivedResponseContent = false
     private var started = false
     private var finished = false
     private var estimatedOutTokens = 0
@@ -101,6 +103,10 @@ internal class DeepSeekWebSseRelay(
     suspend fun finish(allowTerminalCall: Boolean = false) {
         if (finished) return
         finished = true
+        if (requireResponseContent && !receivedResponseContent && streamErrorMessage == null) {
+            streamErrorMessage = "O DeepSeek não retornou conteúdo da mensagem editada."
+            return
+        }
         if (allowTerminalCall && streamErrorMessage == null) onFinishedNormally?.invoke()
         if (!started) start()
         val scanner = terminalScanner
@@ -295,6 +301,7 @@ internal class DeepSeekWebSseRelay(
     }
 
     private suspend fun emitText(chunk: String) {
+        if (chunk.isNotEmpty()) receivedResponseContent = true
         val visible = terminalScanner?.accept(chunk) ?: chunk
         if (visible.isNotEmpty()) emitVisibleText(visible)
     }

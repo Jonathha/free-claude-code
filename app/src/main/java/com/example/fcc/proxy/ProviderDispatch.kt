@@ -1,6 +1,7 @@
 package com.example.fcc.proxy
 
 import com.example.fcc.model.ResolvedRoute
+import com.example.fcc.auth.DeepSeekWebLocalRuns
 import kotlinx.serialization.json.JsonObject
 
 internal suspend fun ProviderHttpClient.dispatchImpl(
@@ -14,6 +15,7 @@ internal suspend fun ProviderHttpClient.dispatchImpl(
     val targets = listOf(route.primary) + route.fallbacks
     val failure = DispatchFailure(502, "No configured API key for ${route.primary.providerId}.")
 
+    val nativeEdit = DeepSeekWebLocalRuns.find(requestJson)?.isEdit == true
     for ((targetIdx, target) in targets.withIndex()) {
         val keys = resolveOrderedKeys(cfg, target)
         if (keys.isEmpty()) {
@@ -21,12 +23,14 @@ internal suspend fun ProviderHttpClient.dispatchImpl(
             failure.message =
                 "Missing credential for ${target.providerId}. Configure an API key in Providers."
             logBuffer.warn("Proxy", failure.message)
+            if (nativeEdit && target.providerId == "deepseek_web") break
             continue
         }
 
         runKeyAttempts(cfg, clientFormat, requestJson, route, target, keys, stream, failure)
             ?.let { return it }
 
+        if (nativeEdit && target.providerId == "deepseek_web") break
         if (targetIdx < targets.lastIndex) {
             logBuffer.info(
                 "Proxy",

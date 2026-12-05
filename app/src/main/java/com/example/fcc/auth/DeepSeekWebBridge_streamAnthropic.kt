@@ -12,7 +12,12 @@ internal suspend fun DeepSeekWebBridge.streamAnthropicToClient(
     emitLine: suspend (String) -> Unit,
 ) {
     val relay = DeepSeekWebSseRelay(requestedModel, terminal, emitLine)
-    relay.onFinishedNormally = { turnCompleted = true }
+    val nativeEdit = pendingTurn?.messageLink?.run?.takeIf { it.isEdit }
+    relay.requireResponseContent = nativeEdit != null
+    relay.onFinishedNormally = {
+        turnCompleted = true
+        if (nativeEdit != null) nativeEdit.remoteEditConfirmed = true
+    }
     relay.start()
     if (firstEvent is DeepSeekStreamEvent.Line && !relay.onSseLine(firstEvent.line)) {
         relay.streamErrorMessage?.let { emitAnthropicErrorEvent(it, emitLine) }
@@ -38,6 +43,7 @@ internal suspend fun DeepSeekWebBridge.streamAnthropicToClient(
             is DeepSeekStreamEvent.Done -> {
                 // A WebView encerrou o fluxo HTTP normalmente; este também é um fim válido.
                 relay.finish(allowTerminalCall = true)
+                relay.streamErrorMessage?.let { emitAnthropicErrorEvent(it, emitLine) }
                 return
             }
             is DeepSeekStreamEvent.Error -> {

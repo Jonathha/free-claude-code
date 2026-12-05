@@ -43,6 +43,8 @@ class DeepSeekWebBridge(
         disk = DeepSeekWebSessionDisk(File(context.filesDir, "deepseek_web_chat_sessions.bin"))
     )
 
+    internal val messageLinks = DeepSeekWebMessageLinks(File(context.filesDir, "deepseek_web_message_links"))
+
     @Volatile
     internal var pendingTurn: DeepSeekWebPendingTurn? = null
 

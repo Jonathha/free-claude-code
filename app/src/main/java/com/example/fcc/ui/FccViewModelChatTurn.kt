@@ -4,6 +4,9 @@ import android.app.Application
 import androidx.lifecycle.viewModelScope
 import com.example.fcc.config.PreparedImageAttachment
 import com.example.fcc.agent.AgentPhase
+import com.example.fcc.auth.DeepSeekWebLocalRun
+import com.example.fcc.auth.DeepSeekWebLocalRuns
+import com.example.fcc.auth.deepSeekWebUserText
 import com.example.fcc.ui.components.cachedChatMarkdown
 import com.example.fcc.ui.screens.AssistantTimelineItem
 import com.example.fcc.ui.screens.buildAssistantTimeline
@@ -25,6 +28,8 @@ open class FccViewModelChatTurn(application: Application) : FccViewModelChatApiM
         chatJob = viewModelScope.launch {
             var editSucceeded = false
             var editError: String? = null
+            val scope = editBranchScope(historyBefore, userMsg) ?: convId
+            var webRun: DeepSeekWebLocalRun? = null
             try {
                 if (!runtime.proxyServer.isRunning()) {
                     runtime.startServer()
@@ -37,6 +42,22 @@ open class FccViewModelChatTurn(application: Application) : FccViewModelChatApiM
 
                 val agent = withContext(Dispatchers.IO) { runtime.agentForConversation(convId) }
                 val currentMessage = withContext(Dispatchers.IO) { buildApiMessageJson(userMsg, attachment?.base64Data) }
+                val originalUser = pendingChatEdit?.takeIf { it.assistantId == assistantId }
+                    ?.originalMessages?.firstOrNull { it.id == userMsg.id && it.role == "user" }
+                val originalText = originalUser?.let { original ->
+                    withContext(Dispatchers.IO) { deepSeekWebUserText(buildApiMessageJson(original, null)) }
+                }
+                val originalScope = originalUser?.let { editBranchScope(historyBefore, it) ?: convId }
+                val legacyUnambiguous = originalUser != null &&
+                    pendingChatEdit?.originalMessages?.count {
+                        it.role == "user" && it.text.trim() == originalUser.text.trim()
+                    } == 1
+                val localRun = DeepSeekWebLocalRun(
+                    convId, userMsg.id, deepSeekWebUserText(currentMessage), originalText, originalScope,
+                    legacyUnambiguous,
+                )
+                webRun = localRun
+                DeepSeekWebLocalRuns.register(scope, localRun)
                 val prefixes = withContext(Dispatchers.IO) {
                     chatHistoryPrefixSignature(historyBefore.dropLast(1)) to chatHistoryPrefixSignature(historyBefore + userMsg)
                 }
@@ -77,11 +98,12 @@ open class FccViewModelChatTurn(application: Application) : FccViewModelChatApiM
                 editError = e.message
                 applyChatFailure(convId, assistantId, e)
             } finally {
+                webRun?.let { DeepSeekWebLocalRuns.unregister(scope, it) }
                 if (chatJob === coroutineContext[Job]) {
                     val edit = pendingChatEdit?.takeIf { it.assistantId == assistantId && it.conversationId == convId }
                     if (edit != null) pendingChatEdit = null
                     if (_activeConversationId.value == convId) {
-                        if (edit != null && !editSucceeded) {
+                        if (edit != null && !editSucceeded && webRun?.remoteEditConfirmed != true) {
                             _chatMessages.value = edit.originalMessages
                             _statusBanner.value = editError?.takeIf { it.isNotBlank() }
                                 ?: "Não foi possível concluir a edição. A conversa original foi preservada."
