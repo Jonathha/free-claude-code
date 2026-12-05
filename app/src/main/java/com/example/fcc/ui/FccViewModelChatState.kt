@@ -1,9 +1,14 @@
 package com.example.fcc.ui
 
 import android.app.Application
+import androidx.lifecycle.viewModelScope
+import com.example.fcc.config.ChatHistorySnapshot
 import com.example.fcc.config.ChatConversationRecord
 import com.example.fcc.config.PreparedImageAttachment
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -30,4 +35,19 @@ open class FccViewModelChatState(application: Application) : FccViewModelTermina
     val isChatStreaming: StateFlow<Boolean> = _isChatStreaming.asStateFlow()
 
     internal var chatJob: Job? = null
+
+    // Escrita única e ordenada no armazenamento permanente, para todos os provedores.
+    private val historyWriteQueue = Channel<ChatHistorySnapshot>(Channel.CONFLATED)
+
+    init {
+        viewModelScope.launch(Dispatchers.IO) {
+            for (snapshot in historyWriteQueue) {
+                runtime.chatHistoryStore.save(snapshot)
+            }
+        }
+    }
+
+    internal fun saveChatSnapshot(snapshot: ChatHistorySnapshot) {
+        historyWriteQueue.trySend(snapshot)
+    }
 }
