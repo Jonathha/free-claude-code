@@ -7,6 +7,9 @@ on:
     paths:
       - 'tools/git-runtime/**'
       - '.github/workflows/git-runtime.yml'
+      - 'app/build.gradle.kts'
+      - 'app/src/main/java/com/example/fcc/terminal/BundledGitRuntime.kt'
+      - 'app/src/androidTest/java/com/example/fcc/BundledGitRuntimeDeviceTest.kt'
 
 permissions:
   contents: read
@@ -23,7 +26,7 @@ jobs:
       - name: Set up native build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y make perl zip curl ca-certificates
+          sudo apt-get install -y make perl patch zip curl ca-certificates
           sudo mkdir -p /system/bin
           sudo ln -sf /bin/sh /system/bin/sh
           if [ ! -x "$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" ]; then
@@ -64,6 +67,57 @@ jobs:
           disable-animations: true
           script: bash tools/git-runtime/smoke.sh runtime
 
-  # A successful emulator smoke test provides a candidate artifact. Release
-  # publication is deliberately manual until the ARM64 app-UID execution test
-  # passes on a real Android device.
+  apk:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: fcc-git-*
+          merge-multiple: true
+          path: runtime
+      - name: Build signed debug APK
+        env:
+          FCC_GIT_RUNTIME_PREBUILT_DIR: ${{ github.workspace }}/runtime
+        run: |
+          base64 -d debug.keystore.base64 > debug.keystore
+          sdkmanager --install 'platforms;android-36.1'
+          gradle :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          unzip -Z1 "$apk" > apk-entries.txt
+          for abi in arm64-v8a armeabi-v7a x86_64 x86; do
+            grep -Fx "lib/$abi/libfcc_git.so" apk-entries.txt
+            grep -Fx "lib/$abi/libfcc_git_remote_http.so" apk-entries.txt
+          done
+          grep -Fx assets/git-runtime/ca-certificates.crt apk-entries.txt
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: |
+            adb install -r app/build/outputs/apk/debug/app-debug.apk
+            adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            adb shell am instrument -w -r -e class com.example.fcc.BundledGitRuntimeDeviceTest com.aistudio.freeclaudecode.qx7mwp.test/androidx.test.runner.AndroidJUnitRunner | tee instrumentation.log
+            grep -F 'OK (1 test)' instrumentation.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fcc-apk-validation-logs
+          path: instrumentation.log
+          if-no-files-found: ignore
+

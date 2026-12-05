@@ -1,4 +1,6 @@
 import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
+import org.gradle.process.ExecOperations
+import javax.inject.Inject
 
 plugins {
   alias(libs.plugins.android.application)
@@ -11,6 +13,7 @@ plugins {
 
 android {
   namespace = "com.example"
+  ndkVersion = "27.2.12479018"
   compileSdk { version = release(36) { minorApiLevel = 1 } }
 
   defaultConfig {
@@ -71,6 +74,10 @@ android {
     includeInBundle = true
   }
   packaging {
+    jniLibs {
+      useLegacyPackaging = true
+      keepDebugSymbols += setOf("**/libfcc_git.so", "**/libfcc_git_remote_http.so")
+    }
     resources {
       excludes += setOf(
         "META-INF/INDEX.LIST",
@@ -78,6 +85,42 @@ android {
       )
     }
   }
+}
+
+abstract class PrepareFccGitRuntime : DefaultTask() {
+  @get:InputFile abstract val buildScript: RegularFileProperty
+  @get:InputFile abstract val packageScript: RegularFileProperty
+  @get:Input abstract val ndkRevision: Property<String>
+  @get:Internal abstract val ndkDirectory: DirectoryProperty
+  @get:Optional @get:InputDirectory abstract val prebuiltDirectory: DirectoryProperty
+  @get:OutputDirectory abstract val nativeOutput: DirectoryProperty
+  @get:OutputDirectory abstract val assetOutput: DirectoryProperty
+  @get:Inject abstract val execOperations: ExecOperations
+
+  @TaskAction
+  fun prepare() {
+    execOperations.exec {
+      commandLine("bash", packageScript.get().asFile.absolutePath,
+        nativeOutput.get().asFile.absolutePath, assetOutput.get().asFile.absolutePath)
+      val prebuilt = prebuiltDirectory.orNull?.asFile
+      if (prebuilt == null) environment("ANDROID_NDK_HOME", ndkDirectory.get().asFile.absolutePath)
+      environment("FCC_GIT_RUNTIME_PREBUILT_DIR", prebuilt?.absolutePath.orEmpty())
+    }
+  }
+}
+
+androidComponents.onVariants { variant ->
+  val prepare = tasks.register<PrepareFccGitRuntime>(
+    "prepare${variant.name.replaceFirstChar { it.uppercaseChar() }}FccGitRuntime"
+  ) {
+    buildScript.set(rootProject.layout.projectDirectory.file("tools/git-runtime/build.sh"))
+    packageScript.set(rootProject.layout.projectDirectory.file("tools/git-runtime/package-apk.sh"))
+    ndkRevision.set("27.2.12479018")
+    ndkDirectory.set(androidComponents.sdkComponents.ndkDirectory)
+    prebuiltDirectory.set(layout.dir(providers.environmentVariable("FCC_GIT_RUNTIME_PREBUILT_DIR").map { file(it) }))
+  }
+  variant.sources.jniLibs?.addGeneratedSourceDirectory(prepare, PrepareFccGitRuntime::nativeOutput)
+  variant.sources.assets?.addGeneratedSourceDirectory(prepare, PrepareFccGitRuntime::assetOutput)
 }
 
 // Configure the Secrets Gradle Plugin to use .env and .env.example files

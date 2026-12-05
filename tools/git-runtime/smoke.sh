@@ -12,7 +12,8 @@ adb shell 'chmod 700 /data/local/tmp/fcc-git-smoke/bin/*'
 adb shell 'set -ex
   cd /data/local/tmp/fcc-git-smoke
   for helper in upload-pack receive-pack upload-archive; do ln -sf git "bin/git-$helper"; done
-  mkdir -p templates
+  mkdir -p templates tmp
+  export HOME="$PWD" TMPDIR="$PWD/tmp"
   export PATH="$PWD/bin:$PATH" GIT_EXEC_PATH="$PWD/bin" GIT_SSL_CAINFO="$PWD/share/ca-certificates.crt" GIT_TEMPLATE_DIR="$PWD/templates"
   export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0
   git --version

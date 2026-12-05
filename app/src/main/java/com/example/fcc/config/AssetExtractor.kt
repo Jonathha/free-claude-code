@@ -5,6 +5,7 @@ import java.io.File
 
 class AssetExtractor(private val context: Context) {
 
+    internal val gitRuntime = com.example.fcc.terminal.BundledGitRuntime(context)
     val fccHomeDir: File = File(context.filesDir, "fcc")
     val adminStaticDir: File = File(fccHomeDir, "admin_static")
     val workspaceDir: File = File(context.filesDir, "workspace")

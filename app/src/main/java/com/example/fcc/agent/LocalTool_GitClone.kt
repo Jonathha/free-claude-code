@@ -21,7 +21,7 @@ internal suspend fun LocalToolExecutor.executeGitClone(args: JsonObject): ToolEx
     if ("git" !in capabilities.availableBinaries) {
         return ToolExecutionResult(false, "Git não está instalado neste ambiente Android. fetch_url não clona repositórios; use outra etapa independente ou informe a limitação.", stepTitle = "Git indisponível")
     }
-    val command = "GIT_TERMINAL_PROMPT=0 git -c credential.helper= -c protocol.file.allow=never " +
+    val command = "GIT_TERMINAL_PROMPT=0 git -c credential.helper= -c core.hooksPath=/dev/null -c protocol.file.allow=never " +
         "-c protocol.ext.allow=never clone --no-recurse-submodules -- " + shellArg(url) + " " + shellArg(target.path)
     val result = executeTerminal(buildJsonObject {
         put("command", command)

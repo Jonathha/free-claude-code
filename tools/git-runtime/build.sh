@@ -61,16 +61,42 @@ tar -xf git.tar.xz
 )
 (
   cd git-2.56.1
-  # The host CI creates a /system/bin/sh link for generated build scripts.
+  # Android bionic does not implement pthread cancellation. Keep signal masking.
+  # Same portability adjustment used by the Termux Git package (GPL-2.0).
+  patch -p1 <<'PATCH'
+--- a/run-command.c
++++ b/run-command.c
+@@ -528,6 +528,8 @@
+ #else
+ 	CHECK_BUG(pthread_sigmask(SIG_SETMASK, &all, &as->old),
+ 		"blocking all signals");
++#ifndef __ANDROID__
+ 	CHECK_BUG(pthread_setcancelstate(PTHREAD_CANCEL_DISABLE, &as->cs),
+ 		"disabling cancellation");
++#endif
+ #endif
+@@ -539,7 +541,9 @@
+ 	if (sigprocmask(SIG_SETMASK, &as->old, NULL))
+ 		die_errno("sigprocmask");
+ #else
++#ifndef __ANDROID__
+ 	CHECK_BUG(pthread_setcancelstate(as->cs, NULL),
+ 		"re-enabling cancellation");
++#endif
+ 	CHECK_BUG(pthread_sigmask(SIG_SETMASK, &as->old, NULL),
+ 		"restoring signal mask");
+PATCH
+  # Build generators use the host shell; the C executable uses Android's shell.
   make -j"$(nproc)" git git-remote-http \
     CC="$CC" AR="$AR" RANLIB="$RANLIB" prefix=/fcc \
-    SHELL_PATH=/system/bin/sh NO_RUST=1 NO_PTHREADS=1 NO_GETTEXT=1 \
+    SHELL_PATH=/bin/sh SHELL_PATH_CQ='"/system/bin/sh"' NO_RUST=1 NO_PTHREADS= PTHREAD_LIBS= NO_GETTEXT=1 \
     NO_ICONV=1 NO_EXPAT=1 NO_REGEX=NeedsStartEnd NO_NSEC=1 \
     NO_PERL=1 NO_PYTHON=1 NO_TCLTK=1 HAVE_SYNC_FILE_RANGE= \
     CSPRNG_METHOD=openssl OPENSSLDIR="$prefix" CURLDIR="$prefix" \
     CURL_LDFLAGS="-L$prefix/lib -lcurl -lssl -lcrypto -lz -ldl" \
     CFLAGS="-O2 -fPIE -I$prefix/include" \
     LDFLAGS="-pie -L$prefix/lib -Wl,-z,max-page-size=16384"
+  "$toolchain/bin/llvm-nm" -n git > "$out/fcc-git-$abi.symbols"
   "$toolchain/bin/llvm-strip" git git-remote-http
   mkdir -p "$work/package/bin" "$work/package/share"
   cp git "$work/package/bin/git"
