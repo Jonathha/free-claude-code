@@ -27,6 +27,7 @@ internal fun ChatScreenComposer(
     onOpenModelPicker: () -> Unit = {},
 ) {
     var draft by rememberSaveable { mutableStateOf("") }
+    var draftBeforeVoice by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(externalVoiceText) {
         if (externalVoiceText != null) draft = externalVoiceText
     }
@@ -41,10 +42,13 @@ internal fun ChatScreenComposer(
         isStreaming = isStreaming,
         isVoiceListening = isVoiceListening,
         voiceLevel = voiceLevel,
-        onToggleVoice = { onToggleVoice(draft) },
+        onToggleVoice = {
+            if (!isVoiceListening) draftBeforeVoice = draft
+            onToggleVoice(draft)
+        },
         onCancelVoice = {
-            if (isVoiceListening) onManualDraftEditDuringVoice("")
-            draft = ""
+            if (isVoiceListening) onManualDraftEditDuringVoice(draftBeforeVoice)
+            draft = draftBeforeVoice
         },
         onSendVoice = {
             if (isVoiceListening) onManualDraftEditDuringVoice(draft)
