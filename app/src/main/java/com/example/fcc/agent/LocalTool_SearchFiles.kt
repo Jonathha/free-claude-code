@@ -18,21 +18,27 @@ internal fun LocalToolExecutor.executeSearchFiles(args: JsonObject): ToolExecuti
         }
         val matches = mutableListOf<String>()
         var filesVisited = 0
+        val visitedDirs = mutableSetOf<String>()
+        var incomplete = false
 
-        fun visit(dir: File) {
-            if (matches.size >= 80 || filesVisited >= 400) return
-            val children = dir.listFiles().orEmpty()
+        fun visit(dir: File, depth: Int) {
+            if (matches.size >= 80 || filesVisited >= 400 || visitedDirs.size >= 1000 || depth > 64) {
+                incomplete = true; return
+            }
+            val canonical = runCatching { dir.canonicalPath }.getOrNull() ?: run { incomplete = true; return }
+            if (!visitedDirs.add(canonical)) return
+            val children = dir.listFiles() ?: run { incomplete = true; return }
             for (child in children) {
-                if (matches.size >= 80 || filesVisited >= 400) return
+                if (matches.size >= 80 || filesVisited >= 400) { incomplete = true; return }
                 if (terminalBridge.isSensitivePath(child) || !terminalBridge.allowsWorkspacePath(child)) continue
                 if (child.isDirectory) {
-                    visit(child)
+                    visit(child, depth + 1)
                 } else {
                     filesVisited++
                     if (child.name.contains(query, ignoreCase = true)) {
                         matches += "[arquivo] ${child.absolutePath}"
                     }
-                    if (child.length() <= 128 * 1024) {
+                    if (child.isFile && child.length() <= 128 * 1024) {
                         runCatching {
                             child.bufferedReader(Charsets.UTF_8).useLines { seq ->
                                 seq.forEachIndexed { idx, line ->
@@ -41,12 +47,14 @@ internal fun LocalToolExecutor.executeSearchFiles(args: JsonObject): ToolExecuti
                                     }
                                 }
                             }
-                        }
+                        }.onFailure { incomplete = true }
+                    } else {
+                        incomplete = true
                     }
                 }
             }
         }
-        visit(root)
+        visit(root, 0)
 
         val out = if (matches.isEmpty()) {
             "Nenhuma ocorrência encontrada para '$query' em ${root.absolutePath}."
@@ -55,7 +63,7 @@ internal fun LocalToolExecutor.executeSearchFiles(args: JsonObject): ToolExecuti
         }
         return ToolExecutionResult(
             ok = true,
-            output = out,
+            output = if (incomplete || matches.size >= 80) "$out\n[Busca parcial: limites de arquivos, diretórios, tamanho ou leitura atingidos.]" else out,
             stepTitle = "Busca concluída",
             stepDetail = "${matches.size} resultado(s) para '$query'",
         )
