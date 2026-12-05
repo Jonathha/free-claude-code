@@ -4,6 +4,7 @@ package com.example.fcc.auth
 internal class DeepSeekTerminalScanner(private val maxFrameLength: Int) {
     private val opening = "<fcc-terminal:"
     private val closing = "</fcc-terminal>"
+    private val taggedClosing = Regex("""</fcc-terminal:[A-Za-z0-9-]{1,128}>$""")
     private val prefix = StringBuilder()
     private val frame = StringBuilder()
     private val tail = StringBuilder()
@@ -35,7 +36,9 @@ internal class DeepSeekTerminalScanner(private val maxFrameLength: Int) {
                 }
                 collecting -> {
                     frame.append(char)
-                    if (frame.endsWith(closing)) {
+                    if (frame.endsWith(closing) ||
+                        (char == '>' && taggedClosing.containsMatchIn(frame))
+                    ) {
                         if (completedFrame == null && !invalidFrame) completedFrame = frame.toString()
                         else invalidFrame = true
                         frame.clear()
