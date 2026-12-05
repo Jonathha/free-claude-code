@@ -13,8 +13,9 @@ internal fun contextBudget(cfg: FccConfig, explicitLimit: Int): AgentContextBudg
 }
 
 private fun inputBudget(cfg: FccConfig, target: ModelTarget): Int {
-    val settings = cfg.providerExtraSettings[target.providerId].orEmpty()
-    val configured = (settings["context_window.${target.modelId}"] ?: settings["context_window"])
+    val settings = cfg.providerExtraSettings
+    val configured = (settings["${target.providerId}_context_window.${target.modelId}"]
+        ?: settings["${target.providerId}_context_window"])
         ?.toIntOrNull()?.takeIf { it >= 16_384 }
     val model = target.modelId.lowercase()
     val total = when {
