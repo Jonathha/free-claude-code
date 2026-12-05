@@ -10,6 +10,7 @@ import java.io.File
 internal class AgentManagedShell(val process: Process, private val grouped: Boolean) {
     private var stopped = false
     private var groupId: Int? = null
+    private var leaderStart: String? = null
 
     fun readStartup(reader: BufferedReader) {
         if (!grouped) return
@@ -21,7 +22,8 @@ internal class AgentManagedShell(val process: Process, private val grouped: Bool
                 stop()
                 return
             }
-            groupId = id.takeIf { isSessionLeader(it) }
+            leaderStart = sessionLeaderStart(id)
+            groupId = id.takeIf { leaderStart != null }
             process.outputStream.use { it.write("go\n".toByteArray(Charsets.UTF_8)); it.flush() }
         }
     }
@@ -30,7 +32,7 @@ internal class AgentManagedShell(val process: Process, private val grouped: Bool
         if (stopped) return
         stopped = true
         if (grouped) runCatching { process.outputStream.close() }
-        groupId?.takeIf { isSessionLeader(it) }?.let { id ->
+        groupId?.takeIf { leaderStart != null && sessionLeaderStart(it) == leaderStart }?.let { id ->
             runCatching { Os.kill(-id, OsConstants.SIGKILL) }
         }
         runCatching {
@@ -41,11 +43,13 @@ internal class AgentManagedShell(val process: Process, private val grouped: Bool
 
     companion object {
         private const val SETSID = "/system/bin/setsid"
-        private fun isSessionLeader(pid: Int): Boolean = runCatching {
-            if (pid == android.os.Process.myPid()) return false
+        private fun sessionLeaderStart(pid: Int): String? = runCatching {
+            if (pid == android.os.Process.myPid()) return null
             val stat = File("/proc/$pid/stat").readText().substringAfterLast(") ").split(' ')
-            stat.getOrNull(2)?.toIntOrNull() == pid && stat.getOrNull(3)?.toIntOrNull() == pid
-        }.getOrDefault(false)
+            stat.getOrNull(19)?.takeIf {
+                stat.getOrNull(2)?.toIntOrNull() == pid && stat.getOrNull(3)?.toIntOrNull() == pid
+            }
+        }.getOrNull()
 
         fun canGroup(): Boolean = File(SETSID).canExecute()
         fun arguments(command: String, grouped: Boolean): List<String> =
