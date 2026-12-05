@@ -16,18 +16,13 @@ internal suspend fun AgentOrchestratorEngine.runSingleAgentTurn(
     state: AgentRunState,
     allowTokenContinuation: Boolean,
 ): TurnStep {
-    val compactedConversation = compactConversationIfNeeded(
-        systemPrompt = systemPrompt,
-        toolsSchema = toolsSchema,
-        messages = conversation,
-        maxTokensBudget = maxEstimatedContextTokens,
-    )
+    compactActiveConversation(systemPrompt, toolsSchema, conversation, state)
     val cfg = configProvider()
     val requestPayload = buildAgentRequestPayload(
         model = cfg.model,
         systemPrompt = systemPrompt,
         toolsSchema = toolsSchema,
-        messages = compactedConversation,
+        messages = conversation,
     )
     val turnOutcome = streamSingleModelCall(
         cfg = cfg,

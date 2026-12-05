@@ -10,6 +10,6 @@ internal fun appendCompletedFallback(state: AgentRunState) {
 
 internal fun appendMaxTurnsFallback(state: AgentRunState) {
     if (state.visibleText.isBlank()) {
-        state.visibleText.append("Concluí as etapas locais executadas até aqui.")
+        state.visibleText.append("O limite de etapas foi atingido; o trabalho pode estar incompleto.")
     }
 }

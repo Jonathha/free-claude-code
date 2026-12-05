@@ -24,8 +24,8 @@ class AgentOrchestrator(
     configProvider: () -> FccConfig,
     endpointUrlProvider: () -> String,
     httpClient: OkHttpClient,
-    maxAgentTurns: Int = 12,
-    maxEstimatedContextTokens: Int = 26_000,
+    maxAgentTurns: Int = 64,
+    maxEstimatedContextTokens: Int = Int.MAX_VALUE,
     private val transcriptStore: AgentTranscriptStore? = null,
 ) {
     private val engine = AgentOrchestratorEngine(

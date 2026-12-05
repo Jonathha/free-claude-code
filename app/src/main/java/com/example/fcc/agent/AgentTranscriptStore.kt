@@ -15,13 +15,20 @@ class AgentTranscriptStore(private val file: File, private val redactor: SecretR
         }.getOrNull()
     }
 
-    internal fun save(anchor: String, messages: List<JsonObject>) {
-        file.parentFile?.mkdirs()
+    internal fun save(anchor: String, messages: List<JsonObject>) = write(file, anchor, messages)
+
+    internal fun archive(anchor: String, messages: List<JsonObject>) {
+        val target = File(file.parentFile, "archives/${java.util.UUID.randomUUID()}.json")
+        write(target, anchor, messages)
+    }
+
+    private fun write(target: File, anchor: String, messages: List<JsonObject>) {
+        target.parentFile?.mkdirs()
         val payload = buildJsonObject {
             put("anchor", anchor)
             put("messages", redactElement(JsonArray(messages), redactor))
         }.toString().toByteArray(Charsets.UTF_8)
-        val atomic = AtomicFile(file)
+        val atomic = AtomicFile(target)
         val stream = atomic.startWrite()
         try {
             stream.write(payload)
