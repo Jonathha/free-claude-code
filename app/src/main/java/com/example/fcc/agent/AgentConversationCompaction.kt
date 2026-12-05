@@ -35,7 +35,8 @@ internal suspend fun AgentOrchestratorEngine.compactActiveConversation(
     }
     // Persist the unmodified original before replacing the active context.
     state.archive(conversation)
-    state.checkpoint(next)
+    // Commit the new context only after the next model call succeeds.
     conversation.clear()
     conversation.addAll(next)
+    logBuffer.info("Agent", "Contexto compactado; aguardando confirmação da próxima chamada.")
 }

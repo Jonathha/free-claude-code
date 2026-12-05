@@ -75,7 +75,9 @@ internal fun deepSeekWebSystemKey(sourceAsAnthropic: JsonObject): String {
     val systemRaw = extractSystemString(sourceAsAnthropic["system"]).trim()
     if (!systemRaw.contains("[IDENTIDADE E FLUXO DO AGENTE]")) return systemRaw
     val scope = Regex("""\[FCC_SESSION_SCOPE:([0-9a-fA-F-]{36})]""").find(systemRaw)?.groupValues?.get(1)
-    return scope?.let { "$DEEPSEEK_BUILT_IN_AGENT_KEY:$it" } ?: DEEPSEEK_BUILT_IN_AGENT_KEY
+    val base = scope?.let { "$DEEPSEEK_BUILT_IN_AGENT_KEY:$it" } ?: DEEPSEEK_BUILT_IN_AGENT_KEY
+    val generation = deepSeekCompactionGeneration(sourceAsAnthropic)
+    return if (generation == null) base else "$base:compact:$generation"
 }
 
 /** Mensagem para um chat do DeepSeek que já tem o histórico: só os turnos novos. */
@@ -131,4 +133,12 @@ private fun extractMessageText(el: kotlinx.serialization.json.JsonElement?): Str
         }.joinToString("\n")
     }
     return ""
+}
+
+internal fun deepSeekCompactionGeneration(request: JsonObject): String? {
+    val first = (request["messages"] as? JsonArray)?.firstOrNull() as? JsonObject ?: return null
+    if (first["role"]?.jsonPrimitiveOrNull()?.contentOrNull != "user") return null
+    val text = extractMessageText(first["content"])
+    return Regex("""^\[MEMÓRIA INTERNA DE CONTINUIDADE ([0-9a-fA-F-]{36})]""")
+        .find(text)?.groupValues?.get(1)
 }

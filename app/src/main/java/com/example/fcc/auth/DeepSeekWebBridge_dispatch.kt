@@ -52,6 +52,9 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
                 taken
             } else null
             if (follow == null) {
+                if (deepSeekCompactionGeneration(sourceAsAnthropic) != null) {
+                    logBuffer.info("DeepSeek-Web", "[$reqId] iniciando sessão para contexto compactado.")
+                }
                 if (!prepareFreshDeepSeekChat() || !ensureLoadedReady()) {
                     cleanupRequest(reqId)
                     return AttemptResult.NetworkError("Não foi possível preparar uma conversa nova no DeepSeek Web.")

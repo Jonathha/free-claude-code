@@ -4,7 +4,9 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import com.example.fcc.proxy.WireTranslators
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 
 internal fun estimateAnthropicTokens(
     systemPrompt: String,
@@ -16,5 +18,14 @@ internal fun estimateAnthropicTokens(
         put("tools", toolsSchema)
         put("messages", JsonArray(messages))
     }
-    return WireTranslators.countAnthropicTokens(probe)
+    return estimateContextElement(probe).coerceAtLeast(1)
+}
+
+private fun estimateContextElement(element: JsonElement): Int = when (element) {
+    is JsonPrimitive -> ((element.contentOrNull.orEmpty().toByteArray(Charsets.UTF_8).size + 2) / 3).coerceAtLeast(1)
+    is JsonArray -> element.sumOf(::estimateContextElement) + element.size * 2
+    is JsonObject -> if ((element["type"] as? JsonPrimitive)?.contentOrNull == "image") {
+        // Conservative placeholder, not a provider-specific tokenizer.
+        2_048
+    } else element.entries.sumOf { (key, value) -> (key.length + 2) / 3 + 2 + estimateContextElement(value) }
 }
