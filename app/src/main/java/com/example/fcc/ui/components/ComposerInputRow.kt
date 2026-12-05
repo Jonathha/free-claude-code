@@ -201,6 +201,8 @@ private fun ComposerControlsRow(
         ComposerSendOrStopButton(
             isStreaming = isStreaming,
             canSend = canSend,
+            isPreparingImage = isPreparingImage,
+            onToggleVoice = onToggleVoice,
             onSend = onSend,
             onStop = onStop,
         )
