@@ -12,7 +12,7 @@ on:
       - 'gradle.properties'
       - 'gradle/libs.versions.toml'
       - 'app/src/main/java/com/example/fcc/terminal/BundledGitRuntime.kt'
-      - 'app/src/androidTest/java/com/example/fcc/BundledGitRuntimeDeviceTest.kt'
+      - 'app/src/androidTest/**'
 
 permissions:
   contents: read

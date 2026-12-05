@@ -33,16 +33,16 @@ class ComposerCompactOverflowTest {
             }
         }
         val compact = compose.onNodeWithTag("composer_input_row")
-            .getUnclippedBoundsInRoot().height
+            .getUnclippedBoundsInRoot().let { it.bottom - it.top }
         compose.runOnIdle { draft.value = "WWWWWWWWWWWWWW" }
         compose.waitForIdle()
         val expanded = compose.onNodeWithTag("composer_input_row")
-            .getUnclippedBoundsInRoot().height
+            .getUnclippedBoundsInRoot().let { it.bottom - it.top }
         assertTrue("Single-line content must not be clipped", expanded > compact)
         compose.runOnIdle { draft.value = "Oi" }
         compose.waitForIdle()
         val restored = compose.onNodeWithTag("composer_input_row")
-            .getUnclippedBoundsInRoot().height
+            .getUnclippedBoundsInRoot().let { it.bottom - it.top }
         assertEquals(compact, restored)
     }
 }
