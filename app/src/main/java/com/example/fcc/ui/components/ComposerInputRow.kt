@@ -56,7 +56,10 @@ internal fun ComposerInputRow(
     val expanded = !isVoiceListening && (focused || draft.isNotEmpty())
     val focusManager = LocalFocusManager.current
     LaunchedEffect(isVoiceListening) {
-        if (isVoiceListening) focusManager.clearFocus(force = true)
+        if (isVoiceListening) {
+            focused = false
+            focusManager.clearFocus(force = true)
+        }
     }
     val isImeVisible = WindowInsets.isImeVisible
     var wasImeVisible by remember { mutableStateOf(false) }
