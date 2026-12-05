@@ -30,9 +30,8 @@ internal fun ComposerMicToggle(
     onToggleVoice: () -> Unit,
 ) {
     val colors = LocalFccColors.current
-    // Parado: só o ícone, sem fundo (visual limpo). Ouvindo: círculo cheio que muda suavemente.
     val bg by animateColorAsState(
-        targetValue = if (isVoiceListening) colors.orange else Color.Transparent,
+        targetValue = if (isVoiceListening) colors.orange else colors.panelStrong,
         animationSpec = tween(180),
         label = "mic_bg",
     )
