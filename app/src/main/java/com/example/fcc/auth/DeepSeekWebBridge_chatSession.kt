@@ -11,13 +11,13 @@ import kotlinx.coroutines.withTimeoutOrNull
  * que a página está nesse chat (quem chama volta pro comportamento de chat novo).
  */
 internal suspend fun DeepSeekWebBridge.openDeepSeekChat(chatId: String): Boolean {
+    if (pageLoginRequired) return false
     val pending = withContext(Dispatchers.Main) {
         val wv = ensureWebViewOnMain()
         attachToHostIfAvailable(wv)
         if (deepSeekChatIdFromUrl(wv.url) == chatId && pageReadyOk) {
             null
         } else {
-            authReloadedOnce = false
             pageReadyOk = false
             CompletableDeferred<Boolean>().also {
                 pageReadyDeferred = it

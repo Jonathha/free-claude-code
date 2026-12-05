@@ -32,8 +32,13 @@ object {
                     val channel = activeStreams[reqId] ?: return
                     val isAuth = message.startsWith(AUTH_ERR_PREFIX)
                     val clean = message.removePrefix(AUTH_ERR_PREFIX).trim()
+                    val event = DeepSeekStreamEvent.Error(clean, isAuth)
+                    if (deepSeekErrorHttpStatus(event) == 401) {
+                        pageLoginRequired = true
+                        pageReadyOk = false
+                    }
                     logBuffer.warn("DeepSeek-Web", clean)
-                    channel.trySend(DeepSeekStreamEvent.Error(clean, isAuth))
+                    channel.trySend(event)
                 }
 
                 @JavascriptInterface

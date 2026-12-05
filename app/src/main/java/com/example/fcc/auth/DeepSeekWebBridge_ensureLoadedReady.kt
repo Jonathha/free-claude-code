@@ -7,6 +7,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 internal suspend fun DeepSeekWebBridge.ensureLoadedReady(): Boolean {
+        if (pageLoginRequired) return false
         val existingDeferred = withContext(Dispatchers.Main) {
             val wv = ensureWebViewOnMain()
             attachToHostIfAvailable(wv)
@@ -22,7 +23,6 @@ internal suspend fun DeepSeekWebBridge.ensureLoadedReady(): Boolean {
             } else if (curDef != null && !curDef.isCompleted && isDeepSeekWebOrigin(curUrl)) {
                 curDef
             } else {
-                authReloadedOnce = false
                 pageReadyOk = false
                 CompletableDeferred<Boolean>().also {
                     pageReadyDeferred = it

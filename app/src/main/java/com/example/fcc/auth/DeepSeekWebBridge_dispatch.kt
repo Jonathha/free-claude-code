@@ -16,8 +16,7 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
         requestedModel: String,
         stream: Boolean,
     ): AttemptResult {
-        val cfg = configStore.current()
-        if (cfg.deepseekWebToken.isBlank()) {
+        if (configStore.current().deepseekWebToken.isBlank()) {
             return AttemptResult.HttpError(401, "Conta DeepSeek Web não conectada.")
         }
         requestMutex.lock()
@@ -28,10 +27,15 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
         activeStreams[reqId] = channel
 
         try {
+            val cfg = configStore.current()
+            if (cfg.deepseekWebToken.isBlank()) {
+                cleanupRequest(reqId)
+                return AttemptResult.HttpError(401, "Conta DeepSeek Web não conectada.")
+            }
             val loaded = ensureLoadedReady()
             if (!loaded) {
                 cleanupRequest(reqId)
-                return AttemptResult.NetworkError("Não foi possível carregar chat.deepseek.com em segundo plano.")
+                return deepSeekPageFailure("Não foi possível carregar chat.deepseek.com em segundo plano.")
             }
             val terminal = if (stream && clientFormat == ClientWireFormat.ANTHROPIC_MESSAGES) {
                 DeepSeekWebTerminal.forRequest(sourceAsAnthropic, reqId)
@@ -56,7 +60,7 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
                 }
                 if (!openDeepSeekChat(editTarget.chatId) || !ensureLoadedReady()) {
                     cleanupRequest(reqId)
-                    return AttemptResult.NetworkError("Não foi possível abrir a conversa original para edição.")
+                    return deepSeekPageFailure("Não foi possível abrir a conversa original para edição.")
                 }
                 if (editTarget.freshCount > turns.size) {
                     cleanupRequest(reqId)
@@ -89,7 +93,7 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
             val follow = if (taken != null) {
                 if (!openDeepSeekChat(taken.chatId)) {
                     cleanupRequest(reqId)
-                    return AttemptResult.NetworkError(
+                    return deepSeekPageFailure(
                         "Não foi possível reabrir o chat anterior do DeepSeek. Nenhuma conversa nova foi criada."
                     )
                 }
@@ -101,11 +105,11 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
                 }
                 if (!prepareFreshDeepSeekChat() || !ensureLoadedReady()) {
                     cleanupRequest(reqId)
-                    return AttemptResult.NetworkError("Não foi possível preparar uma conversa nova no DeepSeek Web.")
+                    return deepSeekPageFailure("Não foi possível preparar uma conversa nova no DeepSeek Web.")
                 }
             } else if (!ensureLoadedReady()) {
                 cleanupRequest(reqId)
-                return AttemptResult.NetworkError("Não foi possível preparar o chat anterior no DeepSeek Web.")
+                return deepSeekPageFailure("Não foi possível preparar o chat anterior no DeepSeek Web.")
             }
             val promptText = if (follow != null) {
                 logBuffer.info("DeepSeek-Web", "[$reqId] continuando chat existente (${follow.newTurns.size} mensagem(ns) nova(s)).")
@@ -137,3 +141,7 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
             return AttemptResult.NetworkError(e.message ?: "Erro no proxy WebView DeepSeek")
         }
     }
+
+private fun DeepSeekWebBridge.deepSeekPageFailure(message: String): AttemptResult =
+    if (pageLoginRequired) AttemptResult.HttpError(401, "O DeepSeek solicitou novo login. Reconecte a conta.")
+    else AttemptResult.NetworkError(message)

@@ -37,16 +37,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.core.net.toUri
 import com.example.fcc.auth.WebAccountAuthManager
 import com.example.ui.theme.LocalFccColors
-import kotlinx.serialization.json.JsonPrimitive
+import com.example.fcc.auth.isDeepSeekWebOrigin
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 internal fun DeepSeekWebView(
     modifier: Modifier,
-    existingToken: String,
     onProgress: (Int) -> Unit,
     onSessionReady: (token: String, label: String) -> Unit,
 ) {
@@ -65,8 +63,6 @@ internal fun DeepSeekWebView(
             webViewRef?.destroy()
         }
     }
-
-    val existingJs = remember(existingToken) { JsonPrimitive(existingToken).toString() }
 
     Box(modifier = modifier) {
         AndroidView(
@@ -94,7 +90,7 @@ internal fun DeepSeekWebView(
                             @JavascriptInterface
                             fun onSessionCaptured(token: String, label: String) {
                                 post {
-                                    if (!captured && token.isNotBlank()) {
+                                    if (!captured && token.isNotBlank() && isDeepSeekWebOrigin(webViewRef?.url)) {
                                         captured = true
                                         runCatching { CookieManager.getInstance().flush() }
                                         latestOnSessionReady(token, label)
@@ -123,8 +119,8 @@ internal fun DeepSeekWebView(
 
                         override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                             loadError = null
-                            if (isDeepSeekHost(url)) {
-                                view?.evaluateJavascript(buildLoginWatchJs(existingJs), null)
+                            if (isDeepSeekWebOrigin(url) && isDeepSeekWebOrigin(view?.url)) {
+                                view?.evaluateJavascript(buildLoginWatchJs(), null)
                             }
                         }
 
@@ -135,8 +131,8 @@ internal fun DeepSeekWebView(
                         override fun onPageFinished(view: WebView?, url: String?) {
                             pageVisible = true
                             runCatching { CookieManager.getInstance().flush() }
-                            if (isDeepSeekHost(url)) {
-                                view?.evaluateJavascript(buildLoginWatchJs(existingJs), null)
+                            if (isDeepSeekWebOrigin(url) && isDeepSeekWebOrigin(view?.url)) {
+                                view?.evaluateJavascript(buildLoginWatchJs(), null)
                             }
                         }
 
@@ -214,14 +210,9 @@ internal fun DeepSeekWebView(
     }
 }
 
-private fun isDeepSeekHost(url: String?): Boolean {
-    val host = runCatching { url.orEmpty().toUri().host.orEmpty() }.getOrDefault("")
-    return host == "chat.deepseek.com" || host.endsWith(".deepseek.com")
-}
-
-private fun buildLoginWatchJs(existingTokenJson: String): String = """
+private fun buildLoginWatchJs(): String = """
 (function() {
-  var existingToken = $existingTokenJson;
+  if (location.origin !== 'https://chat.deepseek.com') return;
   function extractToken() {
     try {
       var raw = localStorage.getItem('userToken') || '';
@@ -237,23 +228,16 @@ private fun buildLoginWatchJs(existingTokenJson: String): String = """
   }
   if (!window.__fccDsLoginInit) {
     window.__fccDsLoginInit = true;
-    window.__fccDsSawSignIn = false;
+    window.__fccDsAttemptedToken = null;
     window.__fccDsLoginSent = false;
     window.__fccDsChecking = false;
   }
   function checkSession() {
     if (window.__fccDsLoginSent || window.__fccDsChecking) return;
-    if (location.pathname && (location.pathname.indexOf('sign_in') !== -1 || location.pathname.indexOf('login') !== -1)) {
-      window.__fccDsSawSignIn = true;
-    }
+    if (location.pathname && (location.pathname.indexOf('sign_in') !== -1 || location.pathname.indexOf('/login') !== -1)) return;
     var token = extractToken();
-    if (!token) {
-      window.__fccDsSawSignIn = true;
-      return;
-    }
-    if (existingToken && token === existingToken && !window.__fccDsSawSignIn) {
-      return;
-    }
+    if (!token || window.__fccDsAttemptedToken === token) return;
+    window.__fccDsAttemptedToken = token;
     window.__fccDsChecking = true;
     fetch('https://chat.deepseek.com/api/v0/users/current', {
       method: 'GET',
@@ -265,13 +249,15 @@ private fun buildLoginWatchJs(existingTokenJson: String): String = """
     }).then(function(json) {
       var biz = (json && json.data && json.data.biz_data) || (json && json.data) || {};
       var ok = (json && json.code === 0) || !!(biz && (biz.email || biz.mobile_number || biz.id));
-      if (ok && window.FccDeepSeekLogin) {
+      if (ok && extractToken() === token && window.FccDeepSeekLogin &&
+          location.pathname.indexOf('sign_in') === -1 && location.pathname.indexOf('/login') === -1) {
         var label = biz.email || biz.mobile_number || biz.name || 'Conta DeepSeek';
         window.__fccDsLoginSent = true;
+        clearInterval(window.__fccDsLoginTimer);
         window.FccDeepSeekLogin.onSessionCaptured(token, String(label));
       }
     }).catch(function() {
-      window.__fccDsSawSignIn = true;
+      // A new explicit login or page reload is required before checking this token again.
     }).finally(function() {
       window.__fccDsChecking = false;
     });

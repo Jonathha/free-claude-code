@@ -13,7 +13,6 @@ import com.example.fcc.auth.WebAuthState
 
 @Composable
 internal fun DeepSeekWebProxyStep(
-    existingToken: String,
     webAuthState: WebAuthState,
     onSessionReady: (String, String) -> Unit,
     onBack: () -> Unit,
@@ -32,7 +31,6 @@ internal fun DeepSeekWebProxyStep(
         )
         DeepSeekWebView(
             modifier = Modifier.weight(1f).fillMaxWidth(),
-            existingToken = existingToken,
             onProgress = { pageProgress = it },
             onSessionReady = onSessionReady,
         )

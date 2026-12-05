@@ -38,7 +38,7 @@ class DeepSeekWebBridge(
     internal var pageReadyOk: Boolean = false
 
     @Volatile
-    internal var authReloadedOnce = false
+    internal var pageLoginRequired = false
 
     internal val chatSessions = DeepSeekWebChatSessions(
         disk = DeepSeekWebSessionDisk(File(context.filesDir, "deepseek_web_chat_sessions.bin"))

@@ -7,13 +7,13 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /** Inicia uma conversa vazia antes do envio, sem clicar em controles incertos da página. */
 internal suspend fun DeepSeekWebBridge.prepareFreshDeepSeekChat(): Boolean {
+    if (pageLoginRequired) return false
     val pending = withContext(Dispatchers.Main) {
         val wv = ensureWebViewOnMain()
         attachToHostIfAvailable(wv)
         if (deepSeekChatIdFromUrl(wv.url) == null && pageReadyOk) {
             null
         } else {
-            authReloadedOnce = false
             pageReadyOk = false
             CompletableDeferred<Boolean>().also {
                 pageReadyDeferred = it

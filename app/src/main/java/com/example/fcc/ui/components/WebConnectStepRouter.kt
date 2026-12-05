@@ -54,7 +54,6 @@ internal fun WebConnectStepRouter(
             onClose = handlers.onDismiss,
         )
         ConnectStep.DEEPSEEK_WEB -> DeepSeekWebProxyStep(
-            existingToken = config.deepseekWebToken,
             webAuthState = webAuthState,
             onSessionReady = handlers.onConnectDeepSeekWeb,
             onBack = { onSelectStep(ConnectStep.CHOOSE) },
