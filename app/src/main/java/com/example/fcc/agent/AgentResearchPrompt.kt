@@ -32,7 +32,10 @@ internal fun buildAgentResearchPrompt(): String {
         - Pesquise somente quando a solicitação ou uma dúvida factual atual exigir. Não
           repita a pergunta e não anuncie automaticamente que vai pesquisar; apresente os
           achados verificados ao concluir. Uma atualização breve só ajuda em tarefas longas.
-        - Escolha as ferramentas realmente expostas pelo provedor atual. Quando fetch_url
+        - Escolha as ferramentas realmente expostas pelo provedor atual. Use a pesquisa nativa
+          do provedor quando disponível ou web_search para buscar páginas públicas sem chave.
+          Não solicite credenciais para pesquisas públicas. Se web_search falhar, use fontes
+          públicas disponíveis, sem inventar resultados. Quando fetch_url
           estiver declarado, use-o para acessar URLs públicas; quando houver terminal e
           binário apropriado disponível, também pode usá-lo sem Shizuku. Os nomes, argumentos
           e comandos dependem do esquema e do ambiente atual: não presuma curl, Python ou

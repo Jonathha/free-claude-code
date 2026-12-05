@@ -4,7 +4,7 @@ import kotlinx.serialization.json.*
 
 internal fun extendedAgentToolSchemas(): List<JsonObject> = listOf(
     agentToolSchema("web_search",
-        "Pesquisa páginas públicas via Brave Search (exige credencial BRAVE_SEARCH_API_KEY autorizada para api.search.brave.com). Retorna títulos, URLs e trechos reais. Não envie dados privados na consulta.",
+        "Pesquisa páginas públicas na internet via RSS público, sem chave de API nem cadastro. Retorna títulos, URLs e trechos reais. Não envie dados privados na consulta.",
         mapOf("query" to stringSchema()), listOf("query")),
     agentToolSchema("git_clone",
         "Clona um repositório HTTPS público para um caminho novo no workspace. Requer git instalado e terminal autorizado; não recebe credenciais. Não substitua por fetch_url de um ZIP: essa ferramenta só lê uma amostra da resposta.",
