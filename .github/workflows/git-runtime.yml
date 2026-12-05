@@ -89,7 +89,12 @@ jobs:
           FCC_GIT_RUNTIME_PREBUILT_DIR: ${{ github.workspace }}/runtime
         run: |
           base64 -d debug.keystore.base64 > debug.keystore
-          sdkmanager --install 'platforms;android-36.1'
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$sdkmanager" ]; then
+            sdkmanager="$(find "$ANDROID_HOME/cmdline-tools" -type f -path '*/bin/sdkmanager' | sort -V | tail -n 1)"
+          fi
+          test -x "$sdkmanager"
+          "$sdkmanager" --sdk_root="$ANDROID_HOME" --install 'platforms;android-36.1'
           gradle :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace
           apk=app/build/outputs/apk/debug/app-debug.apk
           unzip -Z1 "$apk" > apk-entries.txt
@@ -114,6 +119,11 @@ jobs:
             adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
             adb shell am instrument -w -r -e class com.example.fcc.BundledGitRuntimeDeviceTest com.aistudio.freeclaudecode.qx7mwp.test/androidx.test.runner.AndroidJUnitRunner | tee instrumentation.log
             grep -F 'OK (1 test)' instrumentation.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fcc-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with:
