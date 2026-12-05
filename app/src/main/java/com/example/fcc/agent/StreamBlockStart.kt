@@ -32,16 +32,17 @@ internal fun StreamAccumulator.handleBlockStart(evt: JsonObject) {
                 toolName,
                 initialInput ?: JsonObject(emptyMap()),
             )
+            val redact = toolExecutor.secretRedactor.snapshot()
             steps += AgentStepRecord(
                 id = stepId,
-                title = title,
-                detail = detail,
+                title = redact(title),
+                detail = redact(detail),
                 toolName = toolName,
                 status = AgentStepStatus.RUNNING,
                 iconKind = iconKind,
                 textOffset = visibleText.length,
             )
-            emitProgress(AgentPhase.PLANNING_STEP, title)
+            emitProgress(AgentPhase.PLANNING_STEP, redact(title))
         }
         "thinking" -> {
             activeBlocks[index] = StreamActiveBlock("thinking", "", "", UUID.randomUUID().toString())

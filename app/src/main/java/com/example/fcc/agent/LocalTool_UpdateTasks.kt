@@ -12,7 +12,12 @@ internal fun LocalToolExecutor.executeUpdateTasks(args: JsonObject): ToolExecuti
         if (!file.baseFile.exists()) JsonArray(emptyList())
         else Json.parseToJsonElement(file.readFully().toString(Charsets.UTF_8)).jsonArray
     } else {
-        val next = validateAgentTasks(supplied as? JsonArray ?: error("tasks deve ser uma lista."))
+        val validated = validateAgentTasks(supplied as? JsonArray ?: error("tasks deve ser uma lista."))
+        val redact = secretRedactor.snapshot()
+        val next = validateAgentTasks(JsonArray(validated.map { element ->
+            val task = element.jsonObject
+            JsonObject(task + ("title" to JsonPrimitive(redact(task.getValue("title").jsonPrimitive.content))))
+        }))
         dir.mkdirs()
         val stream = file.startWrite()
         try {

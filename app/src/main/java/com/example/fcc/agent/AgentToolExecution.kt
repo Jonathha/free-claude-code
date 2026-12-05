@@ -1,5 +1,7 @@
 package com.example.fcc.agent
 
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -16,10 +18,25 @@ internal suspend fun AgentOrchestratorEngine.executeToolCalls(
         put("content", JsonArray(results.toList()))
     }
     state.checkpoint(conversation + resultMessage())
-    for ((index, toolCall) in toolCalls.withIndex()) {
-        throwIfTurnCancelled()
-        results[index] = executeSingleToolCall(toolCall, state)
+    suspend fun finish(index: Int, prepared: PreparedAgentToolCall, result: ToolExecutionResult) {
+        results[index] = finishToolCall(prepared, result, state)
         state.checkpoint(conversation + resultMessage())
+    }
+    if (toolCalls.size > 1 && toolCalls.all { it.name in PARALLEL_READ_TOOLS }) {
+        for (batch in toolCalls.indices.chunked(4)) coroutineScope {
+            throwIfTurnCancelled()
+            val prepared = batch.map { prepareToolCall(toolCalls[it], state) }
+            val work = prepared.map { item -> async { executePreparedTool(item.call) } }
+            for ((offset, index) in batch.withIndex()) {
+                finish(index, prepared[offset], work[offset].await())
+            }
+        }
+    } else {
+        for ((index, toolCall) in toolCalls.withIndex()) {
+            throwIfTurnCancelled()
+            val prepared = prepareToolCall(toolCall, state)
+            finish(index, prepared, executePreparedTool(toolCall))
+        }
     }
     conversation += resultMessage()
 }
@@ -32,3 +49,5 @@ internal fun pendingToolResult(call: ParsedToolCall): JsonObject = buildJsonObje
     put("content", PENDING_TOOL_RESULT)
     put("is_error", true)
 }
+
+private val PARALLEL_READ_TOOLS = setOf("read_file", "list_directory", "search_files", "web_search")

@@ -15,11 +15,12 @@ internal fun StreamAccumulator.handleBlockStop(evt: JsonObject) {
     val call = finished.toParsedToolCall()
     val parsedArgs = call.input
     val (title, detail, iconKind) = toolExecutor.describePendingStep(finished.name, parsedArgs)
+    val redact = toolExecutor.secretRedactor.snapshot()
     val idx = steps.indexOfFirst { it.id == finished.stepId }
     if (idx >= 0) {
         steps[idx] = steps[idx].copy(
-            title = title,
-            detail = detail,
+            title = redact(title),
+            detail = redact(detail),
             iconKind = iconKind,
         )
     }
