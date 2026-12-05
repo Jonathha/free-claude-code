@@ -20,14 +20,17 @@ internal fun LocalToolExecutor.executeWriteFile(args: JsonObject): ToolExecution
             )
 
         return runCatching {
-            synchronized(fileReadVersions) {
+            val diff = synchronized(fileReadVersions) {
                 val before = if (target.exists()) {
                     require(target.isFile && target.length() <= 512 * 1024) { "Arquivo existente inválido ou muito grande." }
                     target.readBytes().also { fileReadVersions.requireCurrent(target, it, complete = true) }
                 } else null
                 val bytes = content.toByteArray(Charsets.UTF_8)
+                val changes = if (bytes.size <= 512 * 1024) buildFileDiff(target.absolutePath,
+                    before?.let(::decodeEditableText).orEmpty(), content) else null
                 replaceWorkspaceBytes(target, bytes, before)
                 fileReadVersions.record(target, bytes, true)
+                changes
             }
             val bytes = target.length()
             ToolExecutionResult(
@@ -35,6 +38,7 @@ internal fun LocalToolExecutor.executeWriteFile(args: JsonObject): ToolExecution
                 output = "Arquivo gravado com sucesso: ${target.absolutePath} ($bytes bytes).",
                 stepTitle = "Arquivo salvo",
                 stepDetail = "${target.name} ($bytes B)",
+                fileDiff = diff,
             )
         }.getOrElse { err ->
             ToolExecutionResult(

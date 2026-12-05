@@ -18,8 +18,9 @@ internal suspend fun AgentOrchestratorEngine.runAgentTurn(
     cancelledFlag.set(false)
     val state = AgentRunState(
         onProgress,
-        saveTranscript = { messages -> if (store != null && anchor != null) store.save(anchor, messages) },
+        saveTranscript = { messages, covered -> if (store != null && anchor != null) store.save(anchor, messages, covered) },
         saveArchive = { messages -> if (store != null && anchor != null) store.archive(anchor, messages) },
+        saveActivity = { detail -> if (store != null && anchor != null) store.saveActivity(anchor, detail) else null },
     )
     try {
         val saved = store?.load(previousAnchor)

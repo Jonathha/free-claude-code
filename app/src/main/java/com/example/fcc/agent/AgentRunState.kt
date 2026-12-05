@@ -2,10 +2,13 @@ package com.example.fcc.agent
 
 internal class AgentRunState(
     private val onProgress: (AgentProgressSnapshot) -> Unit,
-    private val saveTranscript: (List<kotlinx.serialization.json.JsonObject>) -> Unit = {},
+    private val saveTranscript: (List<kotlinx.serialization.json.JsonObject>, Set<String>) -> Unit = { _, _ -> },
     private val saveArchive: (List<kotlinx.serialization.json.JsonObject>) -> Unit = {},
+    private val saveActivity: (AgentActivityDetail) -> String? = { null },
 ) {
-    fun checkpoint(messages: List<kotlinx.serialization.json.JsonObject>) = saveTranscript(messages)
+    val completedToolIds = mutableSetOf<String>()
+    fun recordActivity(detail: AgentActivityDetail) = saveActivity(detail)
+    fun checkpoint(messages: List<kotlinx.serialization.json.JsonObject>) = saveTranscript(messages, completedToolIds)
     fun archive(messages: List<kotlinx.serialization.json.JsonObject>) = saveArchive(messages)
     val visibleText = StringBuilder()
     val thinkingText = StringBuilder()

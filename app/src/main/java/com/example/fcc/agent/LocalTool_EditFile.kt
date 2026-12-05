@@ -20,13 +20,15 @@ internal fun LocalToolExecutor.executeEditFile(args: JsonObject): ToolExecutionR
             require(target.isFile && target.length() <= 512 * 1024) { "Arquivo inexistente ou muito grande." }
             val before = target.readBytes()
             fileReadVersions.requireCurrent(target, before)
-            val after = exactEditWithLineEndings(decodeEditableText(before), old, replacement, all == true)
-                .toByteArray(Charsets.UTF_8)
+            val beforeText = decodeEditableText(before)
+            val afterText = exactEditWithLineEndings(beforeText, old, replacement, all == true)
+            val after = afterText.toByteArray(Charsets.UTF_8)
+            val diff = buildFileDiff(target.absolutePath, beforeText, afterText)
             if (!before.contentEquals(after)) replaceWorkspaceBytes(target, after, before)
             fileReadVersions.record(target, after, false)
             val detail = if (before.contentEquals(after)) "Nenhuma alteração necessária." else "Trecho substituído com sucesso."
             ToolExecutionResult(true, "${target.absolutePath}: $detail\nTrecho anterior:\n$old\nNovo trecho:\n$replacement",
-                stepTitle = "Arquivo editado", stepDetail = target.name)
+                stepTitle = "Arquivo editado", stepDetail = target.name, fileDiff = diff)
         }
     }.getOrElse { ToolExecutionResult(false, it.message ?: "Falha na edição.", stepTitle = "Erro ao editar arquivo", stepDetail = target.name) }
 }

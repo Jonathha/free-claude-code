@@ -25,9 +25,11 @@ internal suspend fun LocalToolExecutor.executeTool(toolName: String, args: JsonO
                 stepDetail = toolName,
             )
         }
+        val redact = secretRedactor.snapshot()
         result.copy(
-            output = secretRedactor.redact(result.output),
-            stepTitle = secretRedactor.redact(result.stepTitle),
-            stepDetail = secretRedactor.redact(result.stepDetail),
+            output = redact(result.output),
+            stepTitle = redact(result.stepTitle),
+            stepDetail = redact(result.stepDetail),
+            fileDiff = result.fileDiff?.redact(redact),
         )
 }

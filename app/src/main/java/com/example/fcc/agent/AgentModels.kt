@@ -48,6 +48,9 @@ data class AgentStepRecord(
     val textOffset: Int = 0,
     val requestDetail: String = "",
     val resultDetail: String = "",
+    val filePath: String = "",
+    val activityPath: String = "",
+    val diffPreview: AgentFileDiff? = null,
 )
 
 @Serializable
@@ -84,4 +87,5 @@ data class ToolExecutionResult(
     val stepTitle: String,
     val stepDetail: String = "",
     val previewArtifact: PreviewArtifactRecord? = null,
+    val fileDiff: AgentFileDiff? = null,
 )
