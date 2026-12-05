@@ -28,8 +28,9 @@ internal fun ChatScreenComposer(
 ) {
     var draft by rememberSaveable { mutableStateOf("") }
     var draftBeforeVoice by rememberSaveable { mutableStateOf("") }
+    var ignoreLateVoiceText by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(externalVoiceText) {
-        if (externalVoiceText != null) draft = externalVoiceText
+        if (externalVoiceText != null && !ignoreLateVoiceText) draft = externalVoiceText
     }
     FluidChatComposer(
         draft = draft,
@@ -43,14 +44,19 @@ internal fun ChatScreenComposer(
         isVoiceListening = isVoiceListening,
         voiceLevel = voiceLevel,
         onToggleVoice = {
-            if (!isVoiceListening) draftBeforeVoice = draft
+            if (!isVoiceListening) {
+                draftBeforeVoice = draft
+                ignoreLateVoiceText = false
+            }
             onToggleVoice(draft)
         },
         onCancelVoice = {
+            ignoreLateVoiceText = true
             if (isVoiceListening) onManualDraftEditDuringVoice(draftBeforeVoice)
             draft = draftBeforeVoice
         },
         onSendVoice = {
+            ignoreLateVoiceText = true
             if (isVoiceListening) onManualDraftEditDuringVoice(draft)
             if ((draft.isNotBlank() || pendingAttachment != null) && !isStreaming && !isPreparingImage) {
                 val prompt = draft
