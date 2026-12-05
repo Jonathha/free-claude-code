@@ -20,7 +20,7 @@ internal fun ComposerTextField(
     minHeight: Dp = 48.dp,
     topPadding: Dp = 4.dp,
     onFocusChanged: (Boolean) -> Unit,
-    onWrappedLinesChanged: (Boolean) -> Unit = {},
+    onNeedsExpandedSpace: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
     contentAlignment: Alignment = Alignment.CenterStart,
 ) {
@@ -42,7 +42,7 @@ internal fun ComposerTextField(
             isStreaming = isStreaming,
             onSend = onSend,
             onFocusChanged = onFocusChanged,
-            onWrappedLinesChanged = onWrappedLinesChanged,
+            onNeedsExpandedSpace = onNeedsExpandedSpace,
         )
     }
 }
