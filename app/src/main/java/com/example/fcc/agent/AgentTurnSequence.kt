@@ -59,8 +59,8 @@ internal suspend fun AgentOrchestratorEngine.runTurnSequence(
 
     appendMaxTurnsFallback(state)
     return state.emit(
-        phase = AgentPhase.COMPLETED,
-        label = AgentPhase.COMPLETED.defaultLabel,
+        phase = AgentPhase.FAILED,
         finished = true,
+        error = "O limite de etapas foi atingido; o trabalho pode estar incompleto.",
     )
 }

@@ -1,5 +1,6 @@
 package com.example.fcc.agent
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 
@@ -10,7 +11,8 @@ internal suspend fun AgentOrchestratorEngine.compactActiveConversation(
     val budget = contextBudget(cfg, maxEstimatedContextTokens)
     val estimated = estimateAnthropicTokens(system, tools, conversation) +
         if (budget.deepSeekWeb) conversation.count { it["role"]?.toString() == "\"user\"" } * 250 else 0
-    if (estimated <= budget.inputLimit) return
+    val trigger = budget.inputLimit - minOf(4_000, budget.inputLimit / 12)
+    if (estimated <= trigger) return
 
     // Keep a recent suffix and never separate a tool result from its assistant call.
     var split = conversation.size - 1
@@ -22,16 +24,32 @@ internal suspend fun AgentOrchestratorEngine.compactActiveConversation(
         if (candidate == 0 || estimateAnthropicTokens("", JsonArray(emptyList()), conversation.drop(candidate)) > retain) break
         split = candidate
     }
+    if (split <= 0 && estimated <= budget.inputLimit) return
     check(split > 0) { "Uma única entrada excede o contexto disponível; reduza ou divida o conteúdo." }
     val recent = conversation.drop(split)
     val prefix = conversation.take(split)
-    val summary = if (budget.deepSeekWeb) {
-        // The existing remote session receives only its new turns and this private request.
-        requestContextSummary(cfg, system, conversation + agentUserMessage(COMPACTION_INSTRUCTION))
-    } else summarizeStateless(cfg, prefix, budget.inputLimit)
-    val next = listOf(compactedMemoryMessage(summary)) + recent
-    check(estimateAnthropicTokens(system, tools, next) <= budget.inputLimit) {
-        "A memória compactada ainda excede o limite do modelo."
+    val next = try {
+        val summary = if (budget.deepSeekWeb) {
+            try {
+                requestContextSummary(cfg, system, conversation + agentUserMessage(COMPACTION_INSTRUCTION))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logBuffer.warn("Agent", "Compactação remota indisponível; tentando resumo independente.")
+                summarizeStateless(cfg, prefix, budget.inputLimit)
+            }
+        } else summarizeStateless(cfg, prefix, budget.inputLimit)
+        val replacement = listOf(compactedMemoryMessage(summary)) + recent
+        check(estimateAnthropicTokens(system, tools, replacement) <= budget.inputLimit) {
+            "A memória compactada ainda excede o limite do modelo."
+        }
+        replacement
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        if (estimated > budget.inputLimit) throw e
+        logBuffer.warn("Agent", "Compactação antecipada falhou; contexto original preservado.")
+        return
     }
     // Persist the unmodified original before replacing the active context.
     state.archive(conversation)
