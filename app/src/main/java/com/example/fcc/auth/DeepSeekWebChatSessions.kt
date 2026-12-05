@@ -42,10 +42,13 @@ internal fun deepSeekChatUrl(baseUrl: String, chatId: String): String =
 
 /**
  * Lembra qual chat do DeepSeek Web corresponde a cada conversa já enviada.
- * Uma entrada é consumida ao ser usada: só um turno concluído com sucesso grava a próxima,
- * então edição, regeneração ou falha caem no comportamento antigo (chat novo com histórico).
+ * A associação é persistida no aparelho e a consulta não a consome, permitindo
+ * retomar o mesmo chat após a recriação do aplicativo ou uma falha de rede.
  */
-internal class DeepSeekWebChatSessions(private val maxEntries: Int = 64) {
+internal class DeepSeekWebChatSessions(
+    private val maxEntries: Int = 2048,
+    private val disk: DeepSeekWebSessionDisk? = null,
+) {
 
     data class Entry(val chatId: String, val modelId: String, val accountKey: String)
 
@@ -56,39 +59,65 @@ internal class DeepSeekWebChatSessions(private val maxEntries: Int = 64) {
             size > maxEntries
     }
 
+    init {
+        disk?.load(maxEntries)?.forEach { (key, entry) -> entries[key] = entry }
+    }
+
     /**
      * [hashes] vem de [DeepSeekWebFingerprint.chain] para [turns].
      * Procura o maior prefixo do histórico que seja exatamente uma requisição já concluída.
      * Devolve só os turnos que o DeepSeek ainda não viu, ou null se não for continuação segura.
      */
     @Synchronized
+    fun find(
+        hashes: List<String>,
+        turns: List<DeepSeekTurn>,
+        modelId: String,
+        accountKey: String,
+    ): Continuation? = lookup(hashes, turns, modelId, accountKey, consume = false)
+
+    @Synchronized
     fun take(
         hashes: List<String>,
         turns: List<DeepSeekTurn>,
         modelId: String,
         accountKey: String,
+    ): Continuation? = lookup(hashes, turns, modelId, accountKey, consume = true)
+
+    private fun lookup(
+        hashes: List<String>,
+        turns: List<DeepSeekTurn>,
+        modelId: String,
+        accountKey: String,
+        consume: Boolean,
     ): Continuation? {
         if (turns.size < 2 || hashes.size != turns.size + 1) return null
         if (turns.last().first != "user") return null
         for (k in turns.size - 1 downTo 1) {
-            val entry = entries.remove(hashes[k]) ?: continue
+            val entry = entries[hashes[k]] ?: continue
             if (entry.modelId != modelId || entry.accountKey != accountKey) return null
             val start = if (turns[k].first == "assistant") k + 1 else k
             val fresh = turns.subList(start, turns.size)
             if (fresh.isEmpty()) return null
+            if (consume) {
+                entries.remove(hashes[k])
+                disk?.save(entries)
+            }
             return Continuation(entry.chatId, fresh.toList())
         }
         return null
     }
 
     @Synchronized
-    fun put(key: String, entry: Entry) {
+    fun put(key: String, entry: Entry): Boolean {
         entries[key] = entry
+        return disk?.save(entries) ?: true
     }
 
     @Synchronized
     fun clear() {
         entries.clear()
+        disk?.save(entries)
     }
 
     @Synchronized
