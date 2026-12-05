@@ -119,7 +119,7 @@ private fun extractMessageText(el: kotlinx.serialization.json.JsonElement?): Str
                 "text" -> obj["text"]?.jsonPrimitiveOrNull()?.contentOrNull
                 "tool_result" -> {
                     val result = extractMessageText(obj["content"]) ?: return@mapNotNull null
-                    "[Resultado da ferramenta] " + kotlinx.serialization.json.JsonPrimitive(result)
+                    "[Resultado da ferramenta]\n" + result
                 }
                 "tool_use" -> {
                     val name = obj["name"]?.jsonPrimitiveOrNull()?.contentOrNull ?: "tool"
