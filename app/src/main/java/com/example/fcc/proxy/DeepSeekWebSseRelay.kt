@@ -1,6 +1,7 @@
 package com.example.fcc.proxy
 
 import com.example.fcc.auth.DeepSeekWebTerminal
+import com.example.fcc.auth.DeepSeekTerminalScanner
 import com.example.fcc.auth.DeepSeekWebSearch
 import com.example.fcc.proxy.WireTranslators.jsonPrimitiveOrNull
 import kotlinx.serialization.json.JsonArray
@@ -30,8 +31,7 @@ internal class DeepSeekWebSseRelay(
     private var started = false
     private var finished = false
     private var estimatedOutTokens = 0
-    private var terminalFrame = terminal?.let { StringBuilder() }
-    private var terminalFrameOpened = false
+    private val terminalScanner = terminal?.let { DeepSeekTerminalScanner(DeepSeekWebTerminal.MAX_FRAME_LENGTH) }
 
     var streamErrorMessage: String? = null
         private set
@@ -103,10 +103,15 @@ internal class DeepSeekWebSseRelay(
         finished = true
         if (allowTerminalCall && streamErrorMessage == null) onFinishedNormally?.invoke()
         if (!started) start()
-        val pendingText = terminalFrame?.toString().orEmpty()
-        terminalFrame = null
-        val terminalArgs = if (allowTerminalCall) terminal?.parse(pendingText.trim()) else null
-        if (terminalArgs == null && pendingText.isNotEmpty()) emitVisibleText(pendingText)
+        val scanner = terminalScanner
+        scanner?.finish()?.takeIf { it.isNotEmpty() }?.let { emitVisibleText(it) }
+        val frame = scanner?.completedFrame
+        val terminalArgs = if (allowTerminalCall && scanner?.invalidFrame == false) {
+            frame?.let { terminal?.parse(it) }
+        } else null
+        if ((frame != null || scanner?.invalidFrame == true) && terminalArgs == null) {
+            emitVisibleText("\n[Chamada de ferramenta inválida ou incompleta; não executada.]")
+        }
         if (activeKind != null && blockIdx >= 0) emitBlockStop()
         if (terminalArgs != null) emitTerminalCall(terminalArgs)
         val deltaJson = buildJsonObject {
@@ -290,38 +295,8 @@ internal class DeepSeekWebSseRelay(
     }
 
     private suspend fun emitText(chunk: String) {
-        val pending = terminalFrame
-        if (pending == null || terminal == null) {
-            emitVisibleText(chunk)
-            return
-        }
-        pending.append(chunk)
-        if (pending.length > DeepSeekWebTerminal.MAX_FRAME_LENGTH) {
-            terminalFrame = null
-            emitVisibleText(pending.toString())
-            return
-        }
-        if (terminalFrameOpened) return
-        // Texto comum antes do marcador segue para o chat; só o marcador (ou um possível
-        // início dele, ainda incompleto no streaming) fica retido até o fim da resposta.
-        val text = pending.toString()
-        val opening = terminal.opening
-        val markerAt = text.indexOf(opening)
-        val keepFrom = if (markerAt >= 0) markerAt else text.length - partialOpeningLength(text, opening)
-        if (markerAt >= 0) terminalFrameOpened = true
-        val visible = text.substring(0, keepFrom)
-        if (visible.isEmpty() || (visible.isBlank() && collectedText.isEmpty())) return
-        pending.setLength(0)
-        pending.append(text, keepFrom, text.length)
-        emitVisibleText(visible)
-    }
-
-    /** Tamanho do maior final de [text] que ainda pode ser o começo de [opening]. */
-    private fun partialOpeningLength(text: String, opening: String): Int {
-        for (k in minOf(text.length, opening.length - 1) downTo 1) {
-            if (text.regionMatches(text.length - k, opening, 0, k)) return k
-        }
-        return 0
+        val visible = terminalScanner?.accept(chunk) ?: chunk
+        if (visible.isNotEmpty()) emitVisibleText(visible)
     }
 
     private suspend fun emitTerminalCall(args: JsonObject) {
