@@ -52,7 +52,7 @@ internal class DeepSeekWebTerminal private constructor(
     """.trimIndent()
 
     private fun decodeFrame(text: String): JsonObject? {
-        if (!text.startsWith(opening)) return null
+        if (text.length > MAX_FRAME_LENGTH || !text.startsWith(opening)) return null
         val ending = when {
             text.endsWith(closing) -> closing
             text.endsWith(closingWithId) -> closingWithId
@@ -68,7 +68,6 @@ internal class DeepSeekWebTerminal private constructor(
     }
 
     fun parse(text: String): JsonObject? {
-        if (text.length > 8_192) return null
         val args = decodeFrame(text) ?: return null
         if (args.keys.any { it !in fields }) return null
         val command = args["command"] as? JsonPrimitive ?: return null
