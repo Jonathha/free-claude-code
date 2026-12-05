@@ -15,6 +15,15 @@ import com.example.ui.theme.MonoTextStyle
 @Composable
 internal fun AgentDetailText(label: String, body: String) {
     val colors = LocalFccColors.current
+    if (label == "Descrição") {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(label, style = MaterialTheme.typography.titleSmall, color = colors.textStrong,
+                modifier = Modifier.weight(0.4f))
+            Text(body, style = MaterialTheme.typography.bodyMedium, color = colors.muted,
+                modifier = Modifier.weight(0.6f))
+        }
+        return
+    }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(label, style = MaterialTheme.typography.titleSmall, color = if (label == "Erro") colors.error else colors.muted)
         Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(8.dp), color = colors.panel,
