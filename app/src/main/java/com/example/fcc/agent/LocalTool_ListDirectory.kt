@@ -23,7 +23,7 @@ internal fun LocalToolExecutor.executeListDirectory(args: JsonObject): ToolExecu
             if (lines.size >= 250) return
             val children = current.listFiles()?.sortedWith(compareBy({ !it.isDirectory }, { it.name.lowercase() })).orEmpty()
             for (child in children) {
-                if (terminalBridge.isSensitivePath(child)) continue
+                if (terminalBridge.isSensitivePath(child) || !terminalBridge.allowsWorkspacePath(child)) continue
                 if (lines.size >= 250) {
                     lines += "... [listagem truncada em 250 itens]"
                     return

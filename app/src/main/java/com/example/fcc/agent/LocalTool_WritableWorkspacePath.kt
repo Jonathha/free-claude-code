@@ -9,6 +9,6 @@ internal fun LocalToolExecutor.resolveWritableWorkspacePath(rawPath: String): Fi
             File(terminalBridge.currentWorkingDirectory(), rawPath)
         }
         val canonical = runCatching { candidate.canonicalFile }.getOrNull() ?: return null
-        if (terminalBridge.isSensitivePath(canonical)) return null
+        if (terminalBridge.isSensitivePath(canonical) || !terminalBridge.allowsWorkspacePath(canonical)) return null
         return canonical
     }

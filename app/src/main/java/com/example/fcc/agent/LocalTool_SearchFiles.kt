@@ -12,7 +12,7 @@ internal fun LocalToolExecutor.executeSearchFiles(args: JsonObject): ToolExecuti
             return ToolExecutionResult(false, "Erro de validação: argumento 'query' é obrigatório.", stepTitle = "Busca inválida")
         }
         val root = resolveReadablePath(args["path"]?.jsonPrimitiveOrNull()?.contentOrNull)
-            ?: assetExtractor.workspaceDir
+            ?: return ToolExecutionResult(false, "Diretório de busca inválido ou restrito.", stepTitle = "Diretório inválido")
         if (!root.exists() || !root.isDirectory) {
             return ToolExecutionResult(false, "Diretório de busca inválido: ${root.absolutePath}", stepTitle = "Diretório inválido")
         }
@@ -24,7 +24,7 @@ internal fun LocalToolExecutor.executeSearchFiles(args: JsonObject): ToolExecuti
             val children = dir.listFiles().orEmpty()
             for (child in children) {
                 if (matches.size >= 80 || filesVisited >= 400) return
-                if (terminalBridge.isSensitivePath(child)) continue
+                if (terminalBridge.isSensitivePath(child) || !terminalBridge.allowsWorkspacePath(child)) continue
                 if (child.isDirectory) {
                     visit(child)
                 } else {

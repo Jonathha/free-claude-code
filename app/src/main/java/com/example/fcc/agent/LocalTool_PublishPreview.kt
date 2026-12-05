@@ -20,8 +20,11 @@ internal fun LocalToolExecutor.executePublishPreview(args: JsonObject): ToolExec
             .replace(Regex("[^a-zA-Z0-9._-]"), "_")
         val safeName = if (rawName.endsWith(".html", ignoreCase = true)) rawName else "$rawName.html"
 
-        val previewDir = File(assetExtractor.workspaceDir, "previews").apply { mkdirs() }
+        val previewDir = File(terminalBridge.workspaceDir, "previews").apply { mkdirs() }
         val outFile = File(previewDir, safeName)
+        if (!terminalBridge.allowsWorkspacePath(outFile) || terminalBridge.isSensitivePath(outFile)) {
+            return ToolExecutionResult(false, "Caminho da prévia inválido.", stepTitle = "Prévia inválida")
+        }
         return runCatching {
             outFile.writeText(html, Charsets.UTF_8)
             val artifact = PreviewArtifactRecord(

@@ -127,6 +127,19 @@ class FccRuntime private constructor(appContext: Context) {
         )
     }
 
+    private val conversationAgents = mutableMapOf<String, AgentOrchestrator>()
+
+    @Synchronized
+    fun agentForConversation(id: String): AgentOrchestrator =
+        conversationAgents.getOrPut(id) {
+            createConversationAgent(id, context, localAgentHttp)
+        }
+
+    @Synchronized
+    fun cancelConversationAgent(id: String) {
+        conversationAgents[id]?.cancelActiveRun()
+    }
+
     fun startServer() {
         proxyServer.start()
         ProxyServerService.startService(context)

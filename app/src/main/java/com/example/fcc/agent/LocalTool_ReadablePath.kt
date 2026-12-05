@@ -8,13 +8,13 @@ internal fun LocalToolExecutor.resolveReadablePath(rawPath: String?): File? {
             base
         } else {
             val expanded = if (rawPath == "~" || rawPath.startsWith("~/")) {
-                assetExtractor.workspaceDir.absolutePath + rawPath.removePrefix("~")
+                terminalBridge.workspaceDir.absolutePath + rawPath.removePrefix("~")
             } else {
                 rawPath
             }
             if (expanded.startsWith("/")) File(expanded) else File(base, expanded)
         }
         val canonical = runCatching { candidate.canonicalFile }.getOrNull() ?: return null
-        if (terminalBridge.isSensitivePath(canonical)) return null
+        if (terminalBridge.isSensitivePath(canonical) || !terminalBridge.allowsWorkspacePath(canonical)) return null
         return canonical
     }

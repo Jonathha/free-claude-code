@@ -38,8 +38,10 @@ class AgentTerminalBridge(
     private val proxyServer: FccProxyServer,
     private val shizukuManager: ShizukuManager,
     private val logBuffer: ProxyLogBuffer,
+    internal val workspaceDir: File = assetExtractor.workspaceDir,
+    private val workspaceStateFile: File? = null,
 ) {
-    private val cwdRef = AtomicReference(assetExtractor.workspaceDir.absolutePath)
+    private val cwdRef = AtomicReference(restoreWorkspaceCwd(workspaceDir, workspaceStateFile))
     private val activeProcess = AtomicReference<Process?>(null)
     private val protectedSecretDirectory = context.noBackupFilesDir.absolutePath
         .trimEnd(File.separatorChar)
@@ -55,16 +57,24 @@ class AgentTerminalBridge(
 
     fun currentWorkingDirectory(): String {
         val cur = File(cwdRef.get())
-        if (!cur.exists() || !cur.isDirectory) {
-            assetExtractor.workspaceDir.mkdirs()
-            cwdRef.set(assetExtractor.workspaceDir.absolutePath)
+        if (!cur.exists() || !cur.isDirectory || !allowsWorkspacePath(cur)) {
+            workspaceDir.mkdirs()
+            setWorkingDirectory(workspaceDir)
         }
         return cwdRef.get()
     }
 
     fun resetWorkingDirectory() {
-        assetExtractor.workspaceDir.mkdirs()
-        cwdRef.set(assetExtractor.workspaceDir.absolutePath)
+        workspaceDir.mkdirs()
+        setWorkingDirectory(workspaceDir)
+    }
+
+    internal fun allowsWorkspacePath(file: File): Boolean =
+        workspaceStateFile == null || isWithinWorkspace(workspaceDir, file)
+
+    private fun setWorkingDirectory(file: File) {
+        cwdRef.set(file.absolutePath)
+        persistWorkspaceCwd(workspaceStateFile, file)
     }
 
     internal suspend fun verifyArm64BinaryExecution(): AgentBinaryExecutionProofResult =
@@ -84,12 +94,12 @@ class AgentTerminalBridge(
         val binaries = cachedBinaries ?: detectAvailableBinaries().also { cachedBinaries = it }
 
         val freeMb = runCatching {
-            val stat = StatFs(assetExtractor.workspaceDir.absolutePath)
+            val stat = StatFs(workspaceDir.absolutePath)
             (stat.availableBytes / (1024L * 1024L))
         }.getOrDefault(0L)
 
         AgentCapabilitiesSnapshot(
-            workspacePath = assetExtractor.workspaceDir.absolutePath,
+            workspacePath = workspaceDir.absolutePath,
             filesDirPath = context.filesDir.absolutePath,
             currentWorkingDir = currentWorkingDirectory(),
             shizukuStatusLabel = shizuku.label,
@@ -154,8 +164,8 @@ class AgentTerminalBridge(
         val pureCd = parsePureCd(trimmed)
         if (pureCd != null) {
             val nextDir = resolveCandidateDir(targetDir, pureCd)
-            return@withContext if (nextDir != null && nextDir.isDirectory && !isSensitivePath(nextDir)) {
-                cwdRef.set(nextDir.absolutePath)
+            return@withContext if (nextDir != null && nextDir.isDirectory && !isSensitivePath(nextDir) && allowsWorkspacePath(nextDir)) {
+                setWorkingDirectory(nextDir)
                 ShellExecutionOutput(
                     exitCode = 0,
                     stdout = nextDir.absolutePath,
@@ -228,9 +238,10 @@ class AgentTerminalBridge(
         return runCatching {
             val pb = ProcessBuilder("sh", "-c", command).directory(workDir)
             val env = pb.environment()
-            env["HOME"] = assetExtractor.workspaceDir.absolutePath
-            env["TMPDIR"] = context.cacheDir.absolutePath
-            env["FCC_WORKSPACE"] = assetExtractor.workspaceDir.absolutePath
+            env["HOME"] = workspaceDir.absolutePath
+            env["TMPDIR"] = if (workspaceStateFile == null) context.cacheDir.absolutePath
+            else File(workspaceDir, ".fcc-tmp").apply { mkdirs() }.absolutePath
+            env["FCC_WORKSPACE"] = workspaceDir.absolutePath
 
             val process = pb.start()
             activeProcess.set(process)
@@ -315,7 +326,7 @@ class AgentTerminalBridge(
                 "command -v $bin >/dev/null 2>&1 && echo $bin"
             }
             val proc = ProcessBuilder("sh", "-c", script)
-                .directory(assetExtractor.workspaceDir)
+                .directory(workspaceDir)
                 .start()
             val out = proc.inputStream.bufferedReader().readText()
             waitForProcessCompat(proc, 3_000L)
@@ -359,13 +370,13 @@ class AgentTerminalBridge(
         val base = File(currentWorkingDirectory())
         val resolved = if (override.isNullOrBlank()) base else resolveCandidateDir(base, override)
         if (resolved == null || !resolved.exists() || !resolved.isDirectory) return null
-        if (isSensitivePath(resolved)) return null
+        if (isSensitivePath(resolved) || !allowsWorkspacePath(resolved)) return null
         return resolved
     }
 
     private fun resolveCandidateDir(base: File, rawPath: String): File? {
         val expanded = if (rawPath == "~" || rawPath.startsWith("~/")) {
-            assetExtractor.workspaceDir.absolutePath + rawPath.removePrefix("~")
+            workspaceDir.absolutePath + rawPath.removePrefix("~")
         } else {
             rawPath
         }
@@ -375,7 +386,7 @@ class AgentTerminalBridge(
 
     private fun parsePureCd(command: String): String? {
         if (!command.startsWith("cd")) return null
-        if (command == "cd") return assetExtractor.workspaceDir.absolutePath
+        if (command == "cd") return workspaceDir.absolutePath
         if (!command.startsWith("cd ")) return null
         val arg = command.removePrefix("cd").trim()
         if (arg.contains("&&") || arg.contains(";") || arg.contains("|")) return null

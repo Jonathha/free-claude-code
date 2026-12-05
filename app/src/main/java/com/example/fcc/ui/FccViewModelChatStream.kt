@@ -7,7 +7,7 @@ import com.example.fcc.agent.AgentProgressSnapshot
 open class FccViewModelChatStream(application: Application) : FccViewModelChatImages(application) {
 
     fun stopChatGeneration() {
-        runtime.agentOrchestrator.cancelActiveRun()
+        _activeConversationId.value?.let { runtime.cancelConversationAgent(it) }
         chatJob?.cancel()
         _isChatStreaming.value = false
         val finalized = _chatMessages.value.map {
