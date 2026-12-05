@@ -12,6 +12,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.serialization.json.JsonObject
+import java.io.File
 import java.lang.ref.WeakReference
 import java.util.concurrent.ConcurrentHashMap
 
@@ -38,7 +39,9 @@ class DeepSeekWebBridge(
     @Volatile
     internal var authReloadedOnce = false
 
-    internal val chatSessions = DeepSeekWebChatSessions()
+    internal val chatSessions = DeepSeekWebChatSessions(
+        disk = DeepSeekWebSessionDisk(File(context.filesDir, "deepseek_web_chat_sessions.bin"))
+    )
 
     @Volatile
     internal var pendingTurn: DeepSeekWebPendingTurn? = null
