@@ -23,7 +23,7 @@ private fun inputBudget(cfg: FccConfig, target: ModelTarget): Int {
         configured != null -> configured
         target.providerId == "anthropic" && model.startsWith("claude-") -> 200_000
         target.providerId == "gemini" && (model.startsWith("gemini-2.") || model.startsWith("gemini-3")) -> 1_000_000
-        else -> return 26_000
+        else -> 26_000
     }
     return (total - 8_192).coerceAtLeast(8_192)
 }
