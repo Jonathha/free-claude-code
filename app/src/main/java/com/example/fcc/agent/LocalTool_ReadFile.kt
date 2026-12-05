@@ -26,7 +26,11 @@ internal fun LocalToolExecutor.executeReadFile(args: JsonObject): ToolExecutionR
         val startLine = (args["start_line"]?.jsonPrimitiveOrNull()?.intOrNull ?: 1).coerceAtLeast(1)
         val endLine = (args["end_line"]?.jsonPrimitiveOrNull()?.intOrNull ?: (startLine + 249)).coerceAtLeast(startLine)
 
-        val allLines = file.readLines(Charsets.UTF_8)
+        val bytes = file.readBytes()
+        val text = runCatching { decodeEditableText(bytes) }.getOrElse {
+            return ToolExecutionResult(false, "Arquivo não é texto UTF-8 válido.", stepTitle = "Falha ao ler arquivo")
+        }
+        val allLines = text.reader().buffered().readLines()
         val fromIdx = (startLine - 1).coerceAtMost(allLines.size)
         val toIdx = endLine.coerceAtMost(allLines.size)
         val slice = allLines.subList(fromIdx, toIdx)
@@ -35,11 +39,14 @@ internal fun LocalToolExecutor.executeReadFile(args: JsonObject): ToolExecutionR
             slice.forEachIndexed { idx, line ->
                 appendLine("${startLine + idx}: $line")
             }
-        }.trimEnd().take(16_000)
+        }.trimEnd()
+        val complete = fromIdx == 0 && toIdx == allLines.size && formatted.length <= 16_000
+        if (slice.isNotEmpty() || allLines.isEmpty()) fileReadVersions.record(file, bytes, complete)
+        val bounded = formatted.take(16_000) + if (formatted.length > 16_000) "\n[Saída truncada; leia um intervalo menor.]" else if (toIdx < allLines.size) "\n[Continue em start_line=${toIdx + 1}.]" else ""
 
         return ToolExecutionResult(
             ok = true,
-            output = formatted,
+            output = bounded,
             stepTitle = "Arquivo lido",
             stepDetail = file.name,
         )

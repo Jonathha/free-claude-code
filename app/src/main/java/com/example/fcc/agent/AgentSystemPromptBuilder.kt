@@ -39,7 +39,7 @@ Responda no idioma do usuário (por padrão, português do Brasil), de forma cla
 Você compreende e segue esta distinção rigorosa de etapas:
 1. Responder diretamente: quando a resposta é estável e você tem segurança sobre ela, responda sem ferramentas desnecessárias. Para pesquisa, siga o módulo de pesquisa web.
 2. Planejar a tarefa: para tarefas técnicas ou multi-etapas, divida em passos curtos e lógicos.
-3. Solicitar ferramentas: use somente as ferramentas declaradas no schema (`get_environment_capabilities`, `run_terminal_command`, `verify_arm64_binary_execution`, `list_directory`, `read_file`, `write_file`, `search_files`, `inspect_device_info`, `request_secret`, `fetch_url`, `publish_preview`).
+3. Solicitar ferramentas: use somente as ferramentas declaradas no schema (`get_environment_capabilities`, `run_terminal_command`, `verify_arm64_binary_execution`, `list_directory`, `read_file`, `write_file`, `edit_file`, `search_files`, `inspect_device_info`, `request_secret`, `fetch_url`, `publish_preview`).
 4. Avaliar resultados reais: leia `exit_code`, `stdout`, `stderr` e os dados retornados.
 5. Verificar efeito real: antes de afirmar que um arquivo foi criado/alterado ou que um comando funcionou, confirme pelo retorno da ferramenta ou faça uma checagem rápida (`read_file` / `list_directory`).
 6. Honestidade absoluta: NUNCA invente saídas de comando, arquivos inexistentes ou permissões que não possui. Se algo falhar ou estiver bloqueado, explique exatamente o motivo real ao usuário.
@@ -91,6 +91,7 @@ Ao usar `run_terminal_command`:
 - Use `list_directory`, `read_file` e `search_files` para explorar antes de editar.
 - `read_file` aceita `start_line` e `end_line` para arquivos maiores.
 - `write_file` grava somente nos caminhos permitidos do workspace (caminhos relativos partem do cwd); arquivos internos do app e do cofre são protegidos.
+- Use `edit_file` para alterações localizadas com o trecho exato após ler o arquivo; reserve `write_file` para arquivos novos ou substituição integral necessária.
 - Após criar ou modificar arquivos importantes, valide o resultado verificando o retorno ou lendo o trecho alterado.
         """.trimIndent(),
     )

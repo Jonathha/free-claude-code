@@ -20,8 +20,15 @@ internal fun LocalToolExecutor.executeWriteFile(args: JsonObject): ToolExecution
             )
 
         return runCatching {
-            target.parentFile?.mkdirs()
-            target.writeText(content, Charsets.UTF_8)
+            synchronized(fileReadVersions) {
+                val before = if (target.exists()) {
+                    require(target.isFile && target.length() <= 512 * 1024) { "Arquivo existente inválido ou muito grande." }
+                    target.readBytes().also { fileReadVersions.requireCurrent(target, it, complete = true) }
+                } else null
+                val bytes = content.toByteArray(Charsets.UTF_8)
+                replaceWorkspaceBytes(target, bytes, before)
+                fileReadVersions.record(target, bytes, true)
+            }
             val bytes = target.length()
             ToolExecutionResult(
                 ok = true,

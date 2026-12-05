@@ -134,6 +134,8 @@ object LocalToolRegistry {
             })
         })
 
+        add(editFileSchema())
+
         add(buildJsonObject {
             put("name", "search_files")
             put(

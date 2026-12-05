@@ -15,6 +15,7 @@ class LocalToolExecutor(
     internal val secretInjector: SecretInjector,
     internal val secretRedactor: SecretRedactor,
 ) {
+    internal val fileReadVersions = FileReadVersions()
     internal val http = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)

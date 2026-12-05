@@ -40,6 +40,10 @@ internal fun describePendingStepImpl(toolName: String, args: JsonObject): Triple
         val path = args["path"]?.jsonPrimitiveOrNull()?.contentOrNull.orEmpty()
         Triple("Escrevendo ${File(path).name.ifBlank { "arquivo" }}", path, AgentStepIconKind.FILE)
     }
+    "edit_file" -> {
+        val path = args["path"]?.jsonPrimitiveOrNull()?.contentOrNull.orEmpty()
+        Triple("Editando arquivo", File(path).name, AgentStepIconKind.FILE)
+    }
     "search_files" -> {
         val q = args["query"]?.jsonPrimitiveOrNull()?.contentOrNull.orEmpty()
         Triple("Buscando no workspace", q.take(40), AgentStepIconKind.SEARCH)
