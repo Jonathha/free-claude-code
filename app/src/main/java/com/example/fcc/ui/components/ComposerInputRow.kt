@@ -1,19 +1,20 @@
 package com.example.fcc.ui.components
 
-import androidx.compose.animation.core.FastOutLinearInEasing
-import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imeAnimationTarget
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,7 +51,7 @@ internal fun ComposerInputRow(
     onOpenModelPicker: () -> Unit = {},
 ) {
     var focused by remember { mutableStateOf(false) }
-    var hasWrappedText by remember { mutableStateOf(false) }
+    var needsExpandedSpace by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
     LaunchedEffect(isVoiceListening) {
         if (isVoiceListening) {
@@ -58,34 +59,33 @@ internal fun ComposerInputRow(
             focusManager.clearFocus(force = true)
         }
     }
-    val isImeVisible = WindowInsets.isImeVisible
+    // O destino do IME muda no início da animação de ocultação, sem aguardar o fim.
+    val density = LocalDensity.current
+    val imeTargetVisible = WindowInsets.imeAnimationTarget.getBottom(density) > 0
     var wasImeVisible by remember { mutableStateOf(false) }
-    // Texto com múltiplas linhas continua visível sem teclado, como no Claude.
-    // O seletor de modelos depende apenas do foco e desaparece imediatamente.
-    val keyboardDismissed = focused && wasImeVisible && !isImeVisible
+    val keyboardDismissed = focused && wasImeVisible && !imeTargetVisible
     val showModelPicker = focused && !keyboardDismissed && !isVoiceListening
-    val expanded = !isVoiceListening && (showModelPicker || (draft.isNotEmpty() && hasWrappedText))
-    LaunchedEffect(focused, isImeVisible) {
+    val expanded = !isVoiceListening && (showModelPicker || (draft.isNotEmpty() && needsExpandedSpace))
+    LaunchedEffect(focused, imeTargetVisible) {
         if (!focused) {
             wasImeVisible = false
-        } else if (isImeVisible) {
+        } else if (imeTargetVisible) {
             wasImeVisible = true
         } else if (wasImeVisible) {
             focusManager.clearFocus(force = true)
         }
     }
     val bodyLineHeight = MaterialTheme.typography.bodyLarge.lineHeight
-    val lineHeightDp = with(LocalDensity.current) {
+    val lineHeightDp = with(density) {
         if (bodyLineHeight.isSpecified) bodyLineHeight.toDp() else 22.dp
     }
+    // Uma mola sem overshoot mantém a velocidade ao inverter a animação.
     val expandProgress = animateFloatAsState(
         targetValue = if (expanded) 1f else 0f,
-        animationSpec = tween(
-            durationMillis = if (expanded) 100 else 55,
-            easing = if (expanded) LinearOutSlowInEasing else FastOutLinearInEasing,
-        ),
+        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 1600f),
         label = "composer_expand_progress",
     )
+    val chipReady by remember { derivedStateOf { expandProgress.value > 0.6f } }
 
     if (isVoiceListening && !isStreaming) {
         ComposerVoiceCaptureRow(
@@ -112,8 +112,8 @@ internal fun ComposerInputRow(
                 minHeight = 36.dp,
                 topPadding = 8.dp,
                 onFocusChanged = { focused = it },
-                onWrappedLinesChanged = { wrapped ->
-                    if (hasWrappedText != wrapped) hasWrappedText = wrapped
+                onNeedsExpandedSpace = { needed ->
+                    if (needsExpandedSpace != needed) needsExpandedSpace = needed
                 },
                 contentAlignment = Alignment.TopStart,
                 modifier = Modifier.drawWithContent {
@@ -134,7 +134,7 @@ internal fun ComposerInputRow(
                 onSend = onSend,
                 onStop = onStop,
                 modelLabel = modelLabel,
-                showModelPicker = showModelPicker,
+                showModelPicker = showModelPicker && chipReady,
                 onOpenModelPicker = onOpenModelPicker,
             )
         },
@@ -185,7 +185,7 @@ private fun ComposerControlsRow(
     modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().heightIn(min = 49.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ComposerPlusButton(
