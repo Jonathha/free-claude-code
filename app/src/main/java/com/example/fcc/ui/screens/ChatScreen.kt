@@ -139,6 +139,7 @@ fun ChatScreen(
     val listState = rememberLazyListState()
     var bottomOverlayHeightPx by remember { mutableIntStateOf(0) }
     var summaryTargetMessageId by remember { mutableStateOf<String?>(null) }
+    var selectedMessageText by remember { mutableStateOf<String?>(null) }
     var showSecretRequestDialog by remember { mutableStateOf(false) }
     var showSecretManagementDialog by remember { mutableStateOf(false) }
 
@@ -194,6 +195,7 @@ fun ChatScreen(
                     onOpenSummary = { summaryTargetMessageId = it },
                     onOpenPreview = onOpenPreview,
                     bottomOverlayHeightPx = { bottomOverlayHeightPx },
+                    onSelectText = { selectedMessageText = it },
                 )
             }
         }
@@ -280,6 +282,10 @@ fun ChatScreen(
             onDismiss = { showSecretManagementDialog = false },
             onDelete = onDeleteSavedSecret,
         )
+    }
+
+    selectedMessageText?.let { text ->
+        ChatTextSelectionDialog(text = text, onDismiss = { selectedMessageText = null })
     }
 
     ChatScreenSummarySheet(

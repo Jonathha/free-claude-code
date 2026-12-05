@@ -129,6 +129,7 @@ internal fun AssistantChatBubble(
     onConnectAccount: () -> Unit,
     onOpenSummary: () -> Unit,
     onOpenPreview: (PreviewArtifactRecord) -> Unit,
+    onSelectText: (() -> Unit)? = null,
 ) {
     val clipboard = LocalClipboardManager.current
     var showThinking by remember(message.id) { mutableStateOf(false) }
@@ -173,6 +174,7 @@ internal fun AssistantChatBubble(
                         copiedResponse = true
                     },
                     onToggleSpeech = onToggleSpeech,
+                    onSelectText = onSelectText,
                 )
             }
         }

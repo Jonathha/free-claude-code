@@ -7,6 +7,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -25,6 +26,7 @@ internal fun AssistantResponseActions(
     isSpeaking: Boolean,
     onCopy: () -> Unit,
     onToggleSpeech: () -> Unit,
+    onSelectText: (() -> Unit)? = null,
 ) {
     val colors = LocalFccColors.current
 
@@ -44,6 +46,19 @@ internal fun AssistantResponseActions(
                 tint = if (copiedResponse) colors.accent else colors.muted,
                 modifier = Modifier.size(16.dp),
             )
+        }
+        if (onSelectText != null) {
+            IconButton(
+                onClick = onSelectText,
+                modifier = Modifier.size(34.dp).testTag("assistant_select_text_button"),
+            ) {
+                Icon(
+                    imageVector = Icons.Default.TextFields,
+                    contentDescription = "Selecionar texto",
+                    tint = colors.muted,
+                    modifier = Modifier.size(17.dp),
+                )
+            }
         }
         IconButton(
             onClick = {
