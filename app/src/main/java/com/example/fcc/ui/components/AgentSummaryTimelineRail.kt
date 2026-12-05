@@ -22,7 +22,12 @@ internal fun AgentSummaryTimelineRail(step: AgentStepRecord, showBottomLine: Boo
     val colors = LocalFccColors.current
     Column(Modifier.width(28.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
         if (step.iconKind == AgentStepIconKind.THINKING) {
-            Box(Modifier.padding(vertical = 8.dp).size(8.dp).clip(CircleShape).background(stepStatusColor(step.status, true)))
+            if (step.status == AgentStepStatus.DONE) {
+                Icon(Icons.Default.History, "Análise concluída", tint = colors.muted,
+                    modifier = Modifier.padding(vertical = 4.dp).size(20.dp))
+            } else {
+                Box(Modifier.padding(vertical = 8.dp).size(8.dp).clip(CircleShape).background(stepStatusColor(step.status, true)))
+            }
         } else {
             Surface(
                 shape = RoundedCornerShape(7.dp), color = colors.panelStrong,
