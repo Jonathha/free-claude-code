@@ -20,6 +20,7 @@ internal fun ComposerTextField(
     minHeight: Dp = 48.dp,
     topPadding: Dp = 4.dp,
     onFocusChanged: (Boolean) -> Unit,
+    onWrappedLinesChanged: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
     contentAlignment: Alignment = Alignment.CenterStart,
 ) {
@@ -27,7 +28,7 @@ internal fun ComposerTextField(
     // cursor sempre visível enquanto se digita ou dita.
     Box(
         modifier = modifier
-            .heightIn(min = minHeight, max = 152.dp)
+            .heightIn(min = minHeight, max = 236.dp)
             .padding(start = 4.dp, end = 4.dp, top = topPadding, bottom = 4.dp),
         contentAlignment = contentAlignment,
     ) {
@@ -41,6 +42,7 @@ internal fun ComposerTextField(
             isStreaming = isStreaming,
             onSend = onSend,
             onFocusChanged = onFocusChanged,
+            onWrappedLinesChanged = onWrappedLinesChanged,
         )
     }
 }
