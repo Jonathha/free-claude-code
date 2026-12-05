@@ -10,7 +10,7 @@ class DeepSeekTerminalScannerTest {
     private val frame = "<fcc-terminal:abc123>{\"command\":\"pwd\"}</fcc-terminal>"
 
     @Test fun recognizesEveryFragmentBoundary() {
-        val input = "Texto antes\\n".replace("\\n", "\n") + frame + "\nTexto depois"
+        val input = "Texto antes\n" + frame + "\nTexto depois"
         for (size in 1..input.length + 1) {
             val scanner = DeepSeekTerminalScanner(8_192)
             val output = StringBuilder()
