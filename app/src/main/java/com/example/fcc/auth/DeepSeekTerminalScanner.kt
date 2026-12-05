@@ -9,6 +9,7 @@ internal class DeepSeekTerminalScanner(private val maxFrameLength: Int) {
     private val tail = StringBuilder()
     private var collecting = false
     private var discarding = false
+    private var malformedPrefix = false
     private var afterFrameOnLine = false
     private var fenced = false
     private var ticks = 0
@@ -21,6 +22,12 @@ internal class DeepSeekTerminalScanner(private val maxFrameLength: Int) {
     fun accept(chunk: String): String = buildString {
         for (char in chunk) {
             when {
+                malformedPrefix -> {
+                    if (char == '>' || char == '\n') {
+                        malformedPrefix = false
+                        if (char == '\n') { append(char); lineWhitespace = true }
+                    }
+                }
                 discarding -> {
                     tail.append(char)
                     if (tail.length > closing.length) tail.deleteCharAt(0)
@@ -55,7 +62,11 @@ internal class DeepSeekTerminalScanner(private val maxFrameLength: Int) {
                         frame.append(prefix)
                         prefix.clear()
                     } else if (!opening.startsWith(prefix.toString())) {
-                        append(prefix)
+                        if (prefix.startsWith("<fcc-")) {
+                            invalidFrame = true
+                            malformedPrefix = prefix.lastOrNull() != '>' && prefix.lastOrNull() != '\n'
+                            if (prefix.lastOrNull() == '\n') append('\n')
+                        } else append(prefix)
                         lineWhitespace = prefix.lastOrNull() == '\n'
                         ticks = 0
                         prefix.clear()
