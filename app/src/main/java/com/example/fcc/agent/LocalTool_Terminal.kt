@@ -20,7 +20,9 @@ internal suspend fun LocalToolExecutor.executeTerminal(args: JsonObject): ToolEx
         }
         val cwd = args["cwd"]?.jsonPrimitiveOrNull()?.contentOrNull
         val useShizuku = args["use_shizuku"]?.jsonPrimitiveOrNull()?.booleanOrNull ?: false
-        val timeoutMs = args["timeout_ms"]?.jsonPrimitiveOrNull()?.longOrNull ?: 15_000L
+        val timeoutMs = args["timeout_ms"]?.jsonPrimitiveOrNull()?.longOrNull ?: 120_000L
+
+        val description = args["description"]?.jsonPrimitiveOrNull()?.contentOrNull?.trim()?.take(160).orEmpty()
 
         val hasStoredSecrets = runCatching { secretBroker.hasStoredSecrets() }.getOrDefault(true)
         if (hasStoredSecrets) {
@@ -51,7 +53,9 @@ internal suspend fun LocalToolExecutor.executeTerminal(args: JsonObject): ToolEx
             ok = ok,
             output = payload.toString(),
             isError = !ok,
-            stepTitle = if (ok) "Comando concluído" else "Comando retornou código ${res.exitCode}",
+            stepTitle = if (description.isBlank()) {
+                if (ok) "Comando concluído" else "Comando retornou código ${res.exitCode}"
+            } else if (ok) description else "Falhou: $description",
             stepDetail = cmd.lineSequence().firstOrNull().orEmpty().take(60),
         )
     }

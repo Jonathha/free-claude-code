@@ -33,6 +33,10 @@ object LocalToolRegistry {
                         put("type", "string")
                         put("description", "Comando shell a executar.")
                     })
+                    put("description", buildJsonObject {
+                        put("type", "string")
+                        put("description", "Descrição curta da finalidade do comando.")
+                    })
                     put("cwd", buildJsonObject {
                         put("type", "string")
                         put("description", "Diretório de trabalho opcional para esta execução.")
@@ -43,7 +47,7 @@ object LocalToolRegistry {
                     })
                     put("timeout_ms", buildJsonObject {
                         put("type", "integer")
-                        put("description", "Tempo máximo em milissegundos (1000 a 600000). Padrão: 15000.")
+                        put("description", "Tempo máximo em milissegundos (1000 a 600000). Padrão: 120000.")
                     })
                 })
                 put("required", buildJsonArray { add(kotlinx.serialization.json.JsonPrimitive("command")) })

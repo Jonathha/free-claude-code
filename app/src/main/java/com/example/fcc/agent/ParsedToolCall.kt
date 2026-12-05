@@ -8,14 +8,17 @@ internal data class ParsedToolCall(
     val name: String,
     val input: JsonObject,
     val stepId: String,
+    val validationError: String? = null,
 )
 
-internal fun StreamActiveBlock.toParsedToolCall(): ParsedToolCall {
+internal fun StreamActiveBlock.toParsedToolCall(unfinished: Boolean = false): ParsedToolCall {
     val rawJson = buffer.toString().trim()
-    val parsedArgs = if (rawJson.isBlank()) {
-        JsonObject(emptyMap())
-    } else {
-        runCatching { WireTranslators.parseObject(rawJson) }.getOrElse { JsonObject(emptyMap()) }
+    val parsedArgs = if (rawJson.isBlank()) JsonObject(emptyMap())
+        else runCatching { WireTranslators.parseObject(rawJson) }.getOrNull()
+    val error = when {
+        unfinished -> "Chamada de ferramenta interrompida antes de concluir os argumentos."
+        parsedArgs == null -> "Argumentos JSON inválidos. Envie um objeto JSON válido."
+        else -> null
     }
-    return ParsedToolCall(id = id, name = name, input = parsedArgs, stepId = stepId)
+    return ParsedToolCall(id, name, parsedArgs ?: JsonObject(emptyMap()), stepId, error)
 }

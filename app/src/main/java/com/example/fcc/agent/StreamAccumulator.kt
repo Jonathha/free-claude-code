@@ -47,7 +47,7 @@ internal class StreamAccumulator(
 
     fun flushUnfinished() {
         activeBlocks.values.filter { it.type == "tool_use" }.forEach { unfinished ->
-            toolCalls += unfinished.toParsedToolCall()
+            toolCalls += unfinished.toParsedToolCall(unfinished = true)
         }
     }
 

@@ -107,13 +107,13 @@ internal class DeepSeekWebSseRelay(
         scanner?.finish()?.takeIf { it.isNotEmpty() }?.let { emitVisibleText(it) }
         val frame = scanner?.completedFrame
         val terminalArgs = if (allowTerminalCall && scanner?.invalidFrame == false) {
-            frame?.let { terminal?.parse(it) }
+            frame?.let { terminal?.parseCall(it) }
         } else null
         if ((frame != null || scanner?.invalidFrame == true) && terminalArgs == null) {
             emitVisibleText("\n[Chamada de ferramenta inválida ou incompleta; não executada.]")
         }
         if (activeKind != null && blockIdx >= 0) emitBlockStop()
-        if (terminalArgs != null) emitTerminalCall(terminalArgs)
+        if (terminalArgs != null) emitTerminalCall(terminalArgs.name, terminalArgs.arguments)
         val deltaJson = buildJsonObject {
             put("type", "message_delta")
             put("delta", buildJsonObject {
@@ -299,7 +299,7 @@ internal class DeepSeekWebSseRelay(
         if (visible.isNotEmpty()) emitVisibleText(visible)
     }
 
-    private suspend fun emitTerminalCall(args: JsonObject) {
+    private suspend fun emitTerminalCall(name: String, args: JsonObject) {
         blockIdx++
         activeKind = "tool_use"
         val startJson = buildJsonObject {
@@ -308,7 +308,7 @@ internal class DeepSeekWebSseRelay(
             put("content_block", buildJsonObject {
                 put("type", "tool_use")
                 put("id", "toolu_${UUID.randomUUID()}")
-                put("name", DeepSeekWebTerminal.NAME)
+                put("name", name)
                 put("input", buildJsonObject {})
             })
         }

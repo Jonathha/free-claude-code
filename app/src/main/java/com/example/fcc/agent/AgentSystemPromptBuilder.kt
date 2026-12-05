@@ -75,7 +75,7 @@ Ao usar `run_terminal_command`:
 - O `cwd` persiste entre chamadas (você pode usar `cd` ou passar `cwd`).
 - Execute apenas comandos não-interativos. NUNCA execute comandos que ficam abertos aguardando teclado (`vim`, `nano`, `top`, `watch`, `less`, REPLs interativos).
 - Limite saídas grandes com `head`, `tail`, `grep` ou flags compactas; saídas acima de 14 KB são truncadas.
-- Timeout padrão: 15000 ms (máximo 600000 ms).
+- Timeout padrão: 120000 ms (máximo 600000 ms). Informe uma descrição breve da finalidade do comando.
 - O app bloqueia `run_terminal_command` enquanto existir qualquer credencial no cofre, porque o terminal local compartilha o UID do app. Nesse período, use somente as ferramentas de arquivo e `fetch_url`; não tente executar shell por caminhos alternativos.
 - O app também bloqueia o acesso do agente ao diretório interno do cofre. Nunca tente ler, listar, copiar, sobrescrever ou remover esses arquivos.
 - Você tem acesso à internet: use `fetch_url` para requisições HTTP/HTTPS a qualquer URL.

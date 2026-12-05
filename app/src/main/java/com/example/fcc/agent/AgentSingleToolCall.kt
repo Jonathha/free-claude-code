@@ -24,7 +24,9 @@ internal suspend fun AgentOrchestratorEngine.executeSingleToolCall(
     runningStep.upsertInto(state.steps)
     state.emit(AgentPhase.EXECUTING_TOOLS, pendingTitle)
 
-    val execResult = toolExecutor.execute(toolCall.name, toolCall.input)
+    val execResult = toolCall.validationError?.let {
+        ToolExecutionResult(false, it, stepTitle = "Argumentos inválidos")
+    } ?: toolExecutor.execute(toolCall.name, toolCall.input)
     val finishedStep = runningStep.copy(
         title = execResult.stepTitle,
         detail = execResult.stepDetail,

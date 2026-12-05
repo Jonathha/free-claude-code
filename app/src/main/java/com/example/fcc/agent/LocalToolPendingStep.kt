@@ -16,9 +16,10 @@ internal fun describePendingStepImpl(toolName: String, args: JsonObject): Triple
     "run_terminal_command" -> {
         val cmd = args["command"]?.jsonPrimitiveOrNull()?.contentOrNull.orEmpty().trim()
         val preview = cmd.lineSequence().firstOrNull().orEmpty().take(48)
+        val description = args["description"]?.jsonPrimitiveOrNull()?.contentOrNull?.trim()?.take(160).orEmpty()
         val viaShizuku = args["use_shizuku"]?.jsonPrimitiveOrNull()?.booleanOrNull == true
         Triple(
-            if (viaShizuku) "Executando via Shizuku" else "Executando comando local",
+            description.ifBlank { if (viaShizuku) "Executando via Shizuku" else "Executando comando local" },
             preview,
             AgentStepIconKind.TERMINAL,
         )
