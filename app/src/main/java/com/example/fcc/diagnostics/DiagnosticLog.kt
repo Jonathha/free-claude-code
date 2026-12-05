@@ -3,6 +3,7 @@ package com.example.fcc.diagnostics
 import android.content.Context
 import java.io.File
 import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.FutureTask
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 
@@ -53,10 +54,25 @@ internal object DiagnosticLog {
 
     fun snapshot(): List<String> = directory?.let { DiagnosticFiles.read(it) }.orEmpty()
 
+    fun clear(): Boolean {
+        val root = directory ?: return true
+        val task = FutureTask<Boolean> { DiagnosticFiles.clear(root) }
+        return try {
+            writer.prestartCoreThread()
+            writer.queue.put(task)
+            task.get()
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+            false
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     fun proxyEvent(level: String, tag: String, message: String) {
         if (directory == null || level == "DEBUG") return
         runCatching {
-            val category = diagnosticCategory(message)
+            val category = diagnosticCategory(message, tag)
             if (level == "INFO" && category == null) return
             val source = tag.take(64).filter { it.isLetterOrDigit() || it in "_-." }
             record(level, source.ifBlank { "Proxy" }, category ?: "Aviso/falha registrada pelo componente")

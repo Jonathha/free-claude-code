@@ -49,6 +49,11 @@ internal object DiagnosticFiles {
         .filter { it.isFile && it.name.startsWith("fatal-") && it.name.endsWith(".log") }
         .sortedByDescending { it.lastModified() }
 
+    fun clear(root: File): Boolean {
+        val files = listOf(File(root, "events.previous.log"), File(root, "events.log")) + fatalFiles(root)
+        return files.map { !it.exists() || it.delete() }.all { it }
+    }
+
     fun read(root: File): List<String> {
         val files = listOf(File(root, "events.previous.log"), File(root, "events.log")) + fatalFiles(root).take(6)
         return files.flatMap { file ->
