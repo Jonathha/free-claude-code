@@ -6,6 +6,26 @@ import java.util.UUID
 
 open class FccViewModelChatSend(application: Application) : FccViewModelChatTurn(application) {
 
+    fun editChatMessage(messageId: String, rawPrompt: String): Boolean {
+        if (_isChatStreaming.value || _isPreparingImage.value || pendingChatEdit != null) return false
+        val convId = _activeConversationId.value ?: return false
+        val original = _chatMessages.value
+        val plan = buildChatEditPlan(original, messageId, rawPrompt, UUID.randomUUID().toString()) ?: return false
+        val assistant = ChatUiMessage(
+            role = "assistant",
+            text = "",
+            modelLabel = config.value.model.substringAfter('/'),
+            isStreaming = true,
+            activePhase = AgentPhase.RECEIVING_REQUEST,
+            activePhaseLabel = AgentPhase.RECEIVING_REQUEST.defaultLabel,
+        )
+        pendingChatEdit = PendingChatEdit(convId, assistant.id, original)
+        _chatMessages.value = plan.prefix + plan.user + assistant
+        _isChatStreaming.value = true
+        launchAgentTurn(convId, assistant.id, plan.prefix, plan.user, null)
+        return true
+    }
+
     fun sendChatMessage(rawPrompt: String) {
         val prompt = rawPrompt.trim()
         val attachment = _pendingAttachment.value

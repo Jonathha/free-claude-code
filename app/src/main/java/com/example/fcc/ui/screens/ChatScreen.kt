@@ -129,6 +129,8 @@ fun ChatScreen(
     voiceLevel: Float = 0f,
     onToggleVoice: (String) -> Unit = {},
     onManualDraftEditDuringVoice: (String) -> Unit = {},
+    conversationId: String? = null,
+    onEditMessage: ((String, String) -> Boolean)? = null,
 ) {
     val colors = LocalFccColors.current
     val context = LocalContext.current
@@ -139,7 +141,12 @@ fun ChatScreen(
     val listState = rememberLazyListState()
     var bottomOverlayHeightPx by remember { mutableIntStateOf(0) }
     var summaryTargetMessageId by remember { mutableStateOf<String?>(null) }
-    var selectedMessageText by remember { mutableStateOf<String?>(null) }
+    var selectedMessageText by remember(conversationId) { mutableStateOf<String?>(null) }
+    var editingMessageId by rememberSaveable(conversationId) { mutableStateOf<String?>(null) }
+    val editingMessage = editingMessageId?.let { id -> messages.firstOrNull { it.id == id && it.role == "user" } }
+    LaunchedEffect(editingMessageId, editingMessage?.id) {
+        if (editingMessageId != null && editingMessage == null) editingMessageId = null
+    }
     var showSecretRequestDialog by remember { mutableStateOf(false) }
     var showSecretManagementDialog by remember { mutableStateOf(false) }
 
@@ -196,6 +203,9 @@ fun ChatScreen(
                     onOpenPreview = onOpenPreview,
                     bottomOverlayHeightPx = { bottomOverlayHeightPx },
                     onSelectText = { selectedMessageText = it },
+                    onEditMessage = if (onEditMessage != null && !isStreaming && !isPreparingImage && !isVoiceListening) {
+                        { id -> editingMessageId = id }
+                    } else null,
                 )
             }
         }
@@ -256,6 +266,11 @@ fun ChatScreen(
             onStop = onStopStreaming,
             modelLabel = formatModelFriendly(config.model),
             onOpenModelPicker = onOpenModelPicker,
+            editingMessage = editingMessage,
+            onCancelEdit = { editingMessageId = null },
+            onConfirmEdit = { id, text ->
+                if (onEditMessage?.invoke(id, text) == true) editingMessageId = null
+            },
         )
         }
     }

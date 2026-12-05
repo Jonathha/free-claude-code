@@ -49,8 +49,16 @@ class AgentOrchestrator(
         fallbackInitialMessages: () -> List<JsonObject>,
         previousPrefix: String? = null,
         currentPrefix: String? = null,
+        conversationScopeOverride: String? = null,
         onProgress: (AgentProgressSnapshot) -> Unit,
-    ): AgentProgressSnapshot = engine.runAgentTurn(listOf(currentMessage), onProgress, transcriptStore, previousAnchor, anchor, fallbackInitialMessages, previousPrefix, currentPrefix)
+    ): AgentProgressSnapshot {
+        val store = if (conversationScopeOverride == null) transcriptStore
+            else transcriptStore?.forEditScope(conversationScopeOverride)
+        return engine.runAgentTurn(
+            listOf(currentMessage), onProgress, store, previousAnchor, anchor,
+            fallbackInitialMessages, previousPrefix, currentPrefix, conversationScopeOverride,
+        )
+    }
 
     suspend fun runTurn(
         initialMessages: List<JsonObject>,

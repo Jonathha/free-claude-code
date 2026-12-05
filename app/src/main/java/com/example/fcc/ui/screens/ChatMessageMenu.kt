@@ -1,6 +1,16 @@
 package com.example.fcc.ui.screens
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -28,8 +38,8 @@ internal object ChatMessageMenuPosition : PopupPositionProvider {
         val below = anchorBounds.bottom
         val above = anchorBounds.top - popupContentSize.height
         val y = when {
-            below <= maxY -> below
-            above >= 0 -> above
+            below in 0..maxY -> below
+            above in 0..maxY -> above
             else -> below.coerceIn(0, maxY)
         }
         return IntOffset(x, y)
@@ -37,18 +47,51 @@ internal object ChatMessageMenuPosition : PopupPositionProvider {
 }
 
 @Composable
-internal fun ChatMessageMenu(onDismiss: () -> Unit, onCopy: () -> Unit, onSelect: () -> Unit) {
+internal fun ChatMessageMenu(
+    hasText: Boolean,
+    onDismiss: () -> Unit,
+    onCopy: () -> Unit,
+    onSelect: () -> Unit,
+    onEdit: (() -> Unit)?,
+) {
     val colors = LocalFccColors.current
-    val html = remember(colors) { chatMenuHtml(colors.panelStrong, colors.textStrong, colors.card, colors.lineStrong) }
+    val canEdit = onEdit != null
+    val rows = (if (hasText) 2 else 0) + (if (canEdit) 1 else 0)
+    if (rows == 0) {
+        LaunchedEffect(Unit) { onDismiss() }
+        return
+    }
+    val html = remember(colors, hasText, canEdit) {
+        chatMenuHtml(colors.panelStrong, colors.textStrong, colors.card, colors.lineStrong, hasText, canEdit)
+    }
+    val opacity = remember { Animatable(1f) }
+    val scope = rememberCoroutineScope()
+    var closing by remember { mutableStateOf(false) }
+    fun close(action: (() -> Unit)? = null) {
+        if (closing) return
+        closing = true
+        scope.launch {
+            opacity.animateTo(0f, tween(120))
+            action?.invoke()
+            onDismiss()
+        }
+    }
     Popup(
         popupPositionProvider = ChatMessageMenuPosition,
-        onDismissRequest = onDismiss,
+        onDismissRequest = { close() },
         properties = PopupProperties(focusable = true, dismissOnBackPress = true, dismissOnClickOutside = true),
     ) {
-        ChatMessageLocalWebView(html, Modifier.width(210.dp).height(108.dp)) { action ->
-            when (action) {
-                "copy" -> { onDismiss(); onCopy() }
-                "select" -> { onDismiss(); onSelect() }
+        Box(Modifier.graphicsLayer {
+            alpha = opacity.value
+            scaleX = 0.96f + 0.04f * opacity.value
+            scaleY = 0.96f + 0.04f * opacity.value
+        }) {
+            ChatMessageLocalWebView(html, Modifier.width(210.dp).height((12 + 48 * rows).dp)) { action ->
+                when (action) {
+                    "copy" -> if (hasText) close(onCopy) else Unit
+                    "select" -> if (hasText) close(onSelect) else Unit
+                    "edit" -> if (onEdit != null) close(onEdit) else Unit
+                }
             }
         }
     }

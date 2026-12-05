@@ -23,6 +23,9 @@ fun FluidChatComposer(
     modifier: Modifier = Modifier,
     modelLabel: String = "",
     onOpenModelPicker: () -> Unit = {},
+    editFocusKey: String? = null,
+    editHasImage: Boolean = false,
+    editHeader: (@Composable () -> Unit)? = null,
 ) {
     ComposerShell(
         draft = draft,
@@ -42,5 +45,8 @@ fun FluidChatComposer(
         modifier = modifier,
         modelLabel = modelLabel,
         onOpenModelPicker = onOpenModelPicker,
+        editFocusKey = editFocusKey,
+        editHasImage = editHasImage,
+        editHeader = editHeader,
     )
 }

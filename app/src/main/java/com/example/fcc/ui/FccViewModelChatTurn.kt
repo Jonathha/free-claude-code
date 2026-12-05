@@ -3,6 +3,7 @@ package com.example.fcc.ui
 import android.app.Application
 import androidx.lifecycle.viewModelScope
 import com.example.fcc.config.PreparedImageAttachment
+import com.example.fcc.agent.AgentPhase
 import com.example.fcc.ui.components.cachedChatMarkdown
 import com.example.fcc.ui.screens.AssistantTimelineItem
 import com.example.fcc.ui.screens.buildAssistantTimeline
@@ -22,6 +23,8 @@ open class FccViewModelChatTurn(application: Application) : FccViewModelChatApiM
         attachment: PreparedImageAttachment?,
     ) {
         chatJob = viewModelScope.launch {
+            var editSucceeded = false
+            var editError: String? = null
             try {
                 if (!runtime.proxyServer.isRunning()) {
                     runtime.startServer()
@@ -51,6 +54,7 @@ open class FccViewModelChatTurn(application: Application) : FccViewModelChatApiM
                     },
                     previousPrefix = prefixes.first,
                     currentPrefix = prefixes.second,
+                    conversationScopeOverride = editBranchScope(historyBefore, userMsg),
                 ) { snap ->
                     updateAssistantMessage(convId, assistantId) { prev -> prev.withSnapshot(snap) }
                 }
@@ -67,14 +71,25 @@ open class FccViewModelChatTurn(application: Application) : FccViewModelChatApiM
                 updateAssistantMessage(convId, assistantId) { prev ->
                     prev.withSnapshot(finalSnap, streaming = false)
                 }
+                editSucceeded = !finalSnap.isError && finalSnap.phase == AgentPhase.COMPLETED
+                editError = finalSnap.errorMessage
             } catch (e: Exception) {
+                editError = e.message
                 applyChatFailure(convId, assistantId, e)
             } finally {
                 if (chatJob === coroutineContext[Job]) {
-                    _isChatStreaming.value = false
+                    val edit = pendingChatEdit?.takeIf { it.assistantId == assistantId && it.conversationId == convId }
+                    if (edit != null) pendingChatEdit = null
                     if (_activeConversationId.value == convId) {
-                        persistActiveConversation(convId, _chatMessages.value)
+                        if (edit != null && !editSucceeded) {
+                            _chatMessages.value = edit.originalMessages
+                            _statusBanner.value = editError?.takeIf { it.isNotBlank() }
+                                ?: "Não foi possível concluir a edição. A conversa original foi preservada."
+                        } else {
+                            persistActiveConversation(convId, _chatMessages.value)
+                        }
                     }
+                    _isChatStreaming.value = false
                 }
             }
         }

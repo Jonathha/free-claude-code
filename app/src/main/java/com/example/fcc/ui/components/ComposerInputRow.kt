@@ -1,5 +1,6 @@
 package com.example.fcc.ui.components
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -50,6 +51,7 @@ internal fun ComposerInputRow(
     onStop: () -> Unit,
     modelLabel: String = "",
     onOpenModelPicker: () -> Unit = {},
+    editFocusKey: String? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
     var needsExpandedSpace by remember { mutableStateOf(false) }
@@ -66,7 +68,7 @@ internal fun ComposerInputRow(
     var wasImeVisible by remember { mutableStateOf(false) }
     val keyboardDismissed = focused && wasImeVisible && !imeTargetVisible
     val showModelPicker = focused && !keyboardDismissed && !isVoiceListening
-    val expanded = !isVoiceListening && (showModelPicker || (draft.isNotEmpty() && needsExpandedSpace))
+    val expanded = !isVoiceListening && (editFocusKey != null || showModelPicker || (draft.isNotEmpty() && needsExpandedSpace))
     LaunchedEffect(focused, imeTargetVisible) {
         if (!focused) {
             wasImeVisible = false
@@ -101,7 +103,12 @@ internal fun ComposerInputRow(
 
     // Largura estável durante o foco: evita o salto de medida do BasicTextField.
     Layout(
-        modifier = Modifier.fillMaxWidth().clipToBounds().testTag("composer_input_row"),
+        modifier = Modifier.fillMaxWidth().then(
+            if (editFocusKey != null) Modifier.animateContentSize(
+                animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 1600f),
+                alignment = Alignment.BottomCenter,
+            ) else Modifier,
+        ).clipToBounds().testTag("composer_input_row"),
         content = {
             ComposerTextField(
                 draft = draft,
@@ -117,6 +124,7 @@ internal fun ComposerInputRow(
                     if (needsExpandedSpace != needed) needsExpandedSpace = needed
                 },
                 contentAlignment = Alignment.TopStart,
+                editFocusKey = editFocusKey,
                 modifier = Modifier.drawWithContent {
                     // O campo mantém sua medida, mas não desenha sob os botões
                     // enquanto os controles ainda dividem a mesma linha.
@@ -137,6 +145,7 @@ internal fun ComposerInputRow(
                 modelLabel = modelLabel,
                 showModelPicker = showModelPicker && chipReady,
                 onOpenModelPicker = onOpenModelPicker,
+                editing = editFocusKey != null,
             )
         },
     ) { measurables, constraints ->
@@ -184,13 +193,14 @@ private fun ComposerControlsRow(
     showModelPicker: Boolean,
     onOpenModelPicker: () -> Unit,
     modifier: Modifier = Modifier,
+    editing: Boolean = false,
 ) {
     Row(
         modifier = modifier.fillMaxWidth().heightIn(min = 49.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ComposerPlusButton(
-            isStreaming = isStreaming,
+            isStreaming = isStreaming || editing,
             isPreparingImage = isPreparingImage,
             onPickImage = onPickImage,
         )
@@ -208,7 +218,7 @@ private fun ComposerControlsRow(
         ComposerSendOrStopButton(
             isStreaming = isStreaming,
             canSend = canSend,
-            isPreparingImage = isPreparingImage,
+            isPreparingImage = isPreparingImage || editing,
             onToggleVoice = onToggleVoice,
             onSend = onSend,
             onStop = onStop,

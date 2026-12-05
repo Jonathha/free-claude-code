@@ -7,7 +7,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -15,6 +14,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import com.example.R
 import androidx.compose.ui.unit.dp
 import com.example.fcc.ui.ChatUiMessage
 import com.example.ui.theme.LocalFccColors
@@ -53,7 +54,7 @@ internal fun AssistantResponseActions(
                 modifier = Modifier.size(34.dp).testTag("assistant_select_text_button"),
             ) {
                 Icon(
-                    imageVector = Icons.Default.TextFields,
+                    painter = painterResource(R.drawable.fcc_chat_select_text),
                     contentDescription = "Selecionar texto",
                     tint = colors.muted,
                     modifier = Modifier.size(17.dp),

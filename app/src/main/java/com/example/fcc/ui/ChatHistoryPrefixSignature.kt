@@ -17,6 +17,7 @@ internal fun chatHistoryPrefixSignature(messages: List<ChatUiMessage>): String {
         add(msg.imagePath.orEmpty())
         add(msg.imageMimeType.orEmpty())
         add(msg.isError.toString())
+        msg.editScope?.let { add("editScope:$it") }
     }
     return digest.digest().joinToString("") { "%02x".format(it) }
 }

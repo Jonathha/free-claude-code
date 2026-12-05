@@ -9,6 +9,14 @@ open class FccViewModelChatStream(application: Application) : FccViewModelChatIm
     fun stopChatGeneration() {
         _activeConversationId.value?.let { runtime.cancelConversationAgent(it) }
         chatJob?.cancel()
+        val edit = pendingChatEdit
+        if (edit != null && _activeConversationId.value == edit.conversationId) {
+            pendingChatEdit = null
+            chatJob = null
+            _chatMessages.value = edit.originalMessages
+            _isChatStreaming.value = false
+            return
+        }
         _isChatStreaming.value = false
         val finalized = _chatMessages.value.map {
             if (it.isStreaming) {

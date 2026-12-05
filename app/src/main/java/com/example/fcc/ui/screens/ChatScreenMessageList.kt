@@ -41,6 +41,7 @@ internal fun ColumnScope.ChatScreenMessageList(
     onOpenPreview: (PreviewArtifactRecord) -> Unit,
     bottomOverlayHeightPx: () -> Int,
     onSelectText: (String) -> Unit = {},
+    onEditMessage: ((String) -> Unit)? = null,
 ) {
     // Parse finished answers off the main thread so scrolling them back into view is only cache lookups.
     // Keyed on what changes when answers finish or the conversation switches, not on every streamed token.
@@ -113,7 +114,11 @@ internal fun ColumnScope.ChatScreenMessageList(
             ) {
                 if (msg.role == "user") {
                     recentPrompts.RetainItem(msg.id)
-                    UserChatBubble(message = msg, onSelectText = onSelectText)
+                    UserChatBubble(
+                        message = msg,
+                        onSelectText = onSelectText,
+                        onEdit = onEditMessage?.let { edit -> { edit(msg.id) } },
+                    )
                 } else {
                     AssistantChatBubble(
                         message = msg,

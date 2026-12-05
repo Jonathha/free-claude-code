@@ -35,6 +35,7 @@ open class FccViewModelChatState(application: Application) : FccViewModelTermina
     val isChatStreaming: StateFlow<Boolean> = _isChatStreaming.asStateFlow()
 
     internal var chatJob: Job? = null
+    internal var pendingChatEdit: PendingChatEdit? = null
 
     // Escrita única e ordenada no armazenamento permanente, para todos os provedores.
     private val historyWriteQueue = Channel<ChatHistorySnapshot>(Channel.CONFLATED)

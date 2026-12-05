@@ -26,4 +26,8 @@ class ChatMessageMenuPositionTest {
         assertEquals(IntOffset(0, 0), ChatMessageMenuPosition.calculatePosition(
             IntRect(-40, -200, 100, -20), viewport, LayoutDirection.Ltr, menu))
     }
+    @Test fun clampsOversizedMenuToWindow() {
+        assertEquals(IntOffset(0, 0), ChatMessageMenuPosition.calculatePosition(
+            IntRect(40, 30, 100, 80), IntSize(100, 90), LayoutDirection.Ltr, menu))
+    }
 }

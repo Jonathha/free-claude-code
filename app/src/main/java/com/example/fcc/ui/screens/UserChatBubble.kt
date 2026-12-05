@@ -38,6 +38,7 @@ import com.example.ui.theme.LocalFccColors
 internal fun UserChatBubble(
     message: ChatUiMessage,
     onSelectText: (String) -> Unit = {},
+    onEdit: (() -> Unit)? = null,
 ) {
     val clipboard = LocalClipboardManager.current
     var menuOpen by remember(message.id) { mutableStateOf(false) }
@@ -46,6 +47,7 @@ internal fun UserChatBubble(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.End,
     ) {
+        Box {
         Column(
             horizontalAlignment = Alignment.End,
             verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -58,6 +60,13 @@ internal fun UserChatBubble(
         ) {
             if (!message.imagePath.isNullOrBlank()) {
                 Surface(
+                    modifier = if (message.text.isBlank() && onEdit != null) {
+                        Modifier.combinedClickable(
+                            onClick = {},
+                            onLongClickLabel = "Opções da mensagem",
+                            onLongClick = { menuOpen = true },
+                        )
+                    } else Modifier,
                     shape = RoundedCornerShape(16.dp),
                     color = colors.panelStrong,
                     border = BorderStroke(1.dp, colors.lineStrong),
@@ -89,14 +98,17 @@ internal fun UserChatBubble(
                             modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
                         )
                     }
-                    if (menuOpen) {
-                        ChatMessageMenu(
-                            onDismiss = { menuOpen = false },
-                            onCopy = { clipboard.setText(AnnotatedString(message.text)) },
-                            onSelect = { onSelectText(message.text) },
-                        )
-                    }
                 }
+            }
+        }
+            if (menuOpen) {
+                ChatMessageMenu(
+                    hasText = message.text.isNotBlank(),
+                    onDismiss = { menuOpen = false },
+                    onCopy = { clipboard.setText(AnnotatedString(message.text)) },
+                    onSelect = { onSelectText(message.text) },
+                    onEdit = onEdit,
+                )
             }
         }
     }

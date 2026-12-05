@@ -15,6 +15,7 @@ internal suspend fun AgentOrchestratorEngine.runAgentTurn(
     fallbackInitialMessages: (() -> List<JsonObject>)? = null,
     previousPrefix: String? = null,
     currentPrefix: String? = null,
+    conversationScopeOverride: String? = null,
 ): AgentProgressSnapshot = withContext(Dispatchers.IO) {
     runMutex.withLock {
     cancelledFlag.set(false)
@@ -28,7 +29,7 @@ internal suspend fun AgentOrchestratorEngine.runAgentTurn(
         val saved = store?.load(previousAnchor, previousPrefix)
         val initial = if (saved != null && initialMessages.isNotEmpty()) saved + initialMessages.last() else fallbackInitialMessages?.invoke() ?: initialMessages
         state.checkpoint(initial)
-        runTurnSequence(initial, state)
+        runTurnSequence(initial, state, conversationScopeOverride)
     } catch (ce: CancellationException) {
         emitTurnCancelled(state)
     } catch (err: Exception) {

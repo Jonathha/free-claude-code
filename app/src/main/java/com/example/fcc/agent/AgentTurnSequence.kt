@@ -5,10 +5,13 @@ import kotlinx.serialization.json.JsonObject
 internal suspend fun AgentOrchestratorEngine.runTurnSequence(
     initialMessages: List<JsonObject>,
     state: AgentRunState,
+    conversationScopeOverride: String? = null,
 ): AgentProgressSnapshot {
     state.emit(AgentPhase.ANALYZING_TASK)
     val capabilities = terminalBridge.probeCapabilities()
-    val systemPrompt = AgentSystemPromptBuilder.build(capabilities)
+    val systemPrompt = AgentSystemPromptBuilder.build(
+        if (conversationScopeOverride == null) capabilities else capabilities.copy(conversationScope = conversationScopeOverride),
+    )
     val baseTools = LocalToolRegistry.buildAnthropicToolsSchema()
     val toolsSchema = if (terminalBridge.agentInternalDir != null)
         kotlinx.serialization.json.JsonArray(baseTools + agentSubagentSchema()) else baseTools

@@ -28,13 +28,17 @@ internal fun ComposerShell(
     modifier: Modifier,
     modelLabel: String = "",
     onOpenModelPicker: () -> Unit = {},
+    editFocusKey: String? = null,
+    editHasImage: Boolean = false,
+    editHeader: (@Composable () -> Unit)? = null,
 ) {
-    val canSend = (draft.isNotBlank() || pendingAttachment != null) && !isPreparingImage
+    val canSend = (draft.isNotBlank() || pendingAttachment != null || editHasImage) && !isPreparingImage
     Box(
         modifier = modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
         contentAlignment = Alignment.BottomCenter,
     ) {
         ComposerSurface {
+            editHeader?.invoke()
             ComposerAttachmentPreview(
                 pendingAttachment = pendingAttachment,
                 isPreparingImage = isPreparingImage,
@@ -56,6 +60,7 @@ internal fun ComposerShell(
                 onStop = onStop,
                 modelLabel = modelLabel,
                 onOpenModelPicker = onOpenModelPicker,
+                editFocusKey = editFocusKey,
             )
         }
     }

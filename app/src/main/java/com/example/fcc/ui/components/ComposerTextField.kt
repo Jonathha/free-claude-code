@@ -23,6 +23,7 @@ internal fun ComposerTextField(
     onNeedsExpandedSpace: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
     contentAlignment: Alignment = Alignment.CenterStart,
+    editFocusKey: String? = null,
 ) {
     // A rolagem de textos longos fica por conta do próprio campo (maxLines), que mantém o
     // cursor sempre visível enquanto se digita ou dita.
@@ -43,6 +44,7 @@ internal fun ComposerTextField(
             onSend = onSend,
             onFocusChanged = onFocusChanged,
             onNeedsExpandedSpace = onNeedsExpandedSpace,
+            editFocusKey = editFocusKey,
         )
     }
 }

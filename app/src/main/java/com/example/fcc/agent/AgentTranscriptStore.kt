@@ -9,6 +9,12 @@ import com.example.fcc.secrets.SecretRedactor
 class AgentTranscriptStore(private val file: File, private val redactor: SecretRedactor) {
     private val activities = AgentActivityStore(File(file.parentFile, "activities"))
 
+    internal fun forEditScope(scope: String): AgentTranscriptStore {
+        val id = java.util.UUID.fromString(scope).toString()
+        require(id == scope)
+        return AgentTranscriptStore(File(file.parentFile, "transcript-edit-$id.json"), redactor)
+    }
+
     internal fun saveActivity(anchor: String, detail: AgentActivityDetail): String = activities.save(anchor, detail)
 
     internal fun load(anchor: String?, expectedPrefix: String? = null): List<JsonObject>? {

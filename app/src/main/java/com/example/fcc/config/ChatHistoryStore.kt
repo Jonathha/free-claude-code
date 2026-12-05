@@ -31,6 +31,7 @@ data class ChatMessageRecord(
     val isError: Boolean = false,
     val agentSteps: List<AgentStepRecord> = emptyList(),
     val previewArtifacts: List<PreviewArtifactRecord> = emptyList(),
+    val editScope: String? = null,
 )
 
 @Serializable

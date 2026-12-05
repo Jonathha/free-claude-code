@@ -21,6 +21,7 @@ data class ChatUiMessage(
     val previewArtifacts: List<PreviewArtifactRecord> = emptyList(),
     val activePhase: AgentPhase = AgentPhase.IDLE,
     val activePhaseLabel: String = "",
+    val editScope: String? = null,
 )
 
 data class ChatConversationSummary(

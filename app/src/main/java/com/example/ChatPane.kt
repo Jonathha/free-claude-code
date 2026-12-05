@@ -20,6 +20,7 @@ internal fun ChatPane(
     innerPadding: PaddingValues,
 ) {
     val chatMessages by viewModel.chatMessages.collectAsStateWithLifecycle()
+    val conversationId by viewModel.activeConversationId.collectAsStateWithLifecycle()
     val pendingAttachment by viewModel.pendingAttachment.collectAsStateWithLifecycle()
     val isPreparingImage by viewModel.isPreparingImage.collectAsStateWithLifecycle()
     val isChatStreaming by viewModel.isChatStreaming.collectAsStateWithLifecycle()
@@ -61,6 +62,8 @@ internal fun ChatPane(
             voiceLevel = voice.voiceLevel,
             onToggleVoice = voice.onToggle,
             onManualDraftEditDuringVoice = voice.onManualEdit,
+            conversationId = conversationId,
+            onEditMessage = viewModel::editChatMessage,
         )
     }
 }
