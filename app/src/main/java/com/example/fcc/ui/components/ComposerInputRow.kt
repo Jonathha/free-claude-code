@@ -80,7 +80,7 @@ internal fun ComposerInputRow(
         label = "composer_expand_progress",
     )
 
-    if (isVoiceListening) {
+    if (isVoiceListening && !isStreaming) {
         ComposerVoiceCaptureRow(
             voiceLevel = voiceLevel,
             canSend = canSend && !isStreaming,
