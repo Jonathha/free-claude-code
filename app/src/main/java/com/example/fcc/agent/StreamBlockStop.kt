@@ -7,6 +7,10 @@ import kotlinx.serialization.json.contentOrNull
 internal fun StreamAccumulator.handleBlockStop(evt: JsonObject) {
     val index = evt["index"]?.jsonPrimitiveOrNull()?.contentOrNull?.toIntOrNull() ?: 0
     val finished = activeBlocks.remove(index) ?: return
+    if (finished.type == "thinking") {
+        finishThinkingStep(finished)
+        return
+    }
     if (finished.type != "tool_use") return
     val call = finished.toParsedToolCall()
     val parsedArgs = call.input

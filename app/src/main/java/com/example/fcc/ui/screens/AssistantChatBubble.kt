@@ -145,11 +145,13 @@ internal fun AssistantChatBubble(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        AssistantThinkingSection(
-            message = message,
-            showThinking = showThinking,
-            onToggleThinking = { showThinking = !showThinking },
-        )
+        if (message.agentSteps.none { it.iconKind == com.example.fcc.agent.AgentStepIconKind.THINKING }) {
+            AssistantThinkingSection(
+                message = message,
+                showThinking = showThinking,
+                onToggleThinking = { showThinking = !showThinking },
+            )
+        }
         if (message.isError) {
             AssistantErrorSection(message = message, onConnectAccount = onConnectAccount)
         } else {

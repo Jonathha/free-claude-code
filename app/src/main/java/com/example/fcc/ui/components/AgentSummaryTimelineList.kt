@@ -12,11 +12,12 @@ import com.example.fcc.agent.AgentStepRecord
 @Composable
 internal fun AgentSummaryTimelineList(
     steps: List<AgentStepRecord>, isStreaming: Boolean, activePhase: AgentPhase, activePhaseLabel: String,
+    onOpen: (AgentStepRecord) -> Unit,
 ) {
     LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
         itemsIndexed(steps, key = { _, item -> item.id }) { idx, step ->
             val isLastItem = idx == steps.lastIndex && !isStreaming
-            AgentSummaryTimelineRow(step, !isLastItem, isStreaming && idx == steps.lastIndex)
+            AgentSummaryTimelineRow(step, !isLastItem, isStreaming && idx == steps.lastIndex, onOpen)
         }
         if (isStreaming) item(key = "active_tail") { AgentSummaryActiveTail(activePhase, activePhaseLabel) }
     }

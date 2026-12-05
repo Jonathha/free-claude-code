@@ -30,7 +30,7 @@ internal fun AgentSummaryTimelineRail(step: AgentStepRecord, showBottomLine: Boo
                 modifier = Modifier.size(28.dp),
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(stepIcon(step.iconKind), null, tint = stepStatusColor(step.status, false), modifier = Modifier.size(15.dp))
+                    Icon(stepIcon(step), null, tint = stepStatusColor(step.status, false), modifier = Modifier.size(15.dp))
                 }
             }
         }
@@ -51,10 +51,14 @@ private fun stepStatusColor(status: AgentStepStatus, thinking: Boolean): android
     }
 }
 
-private fun stepIcon(kind: AgentStepIconKind): ImageVector = when (kind) {
+private fun stepIcon(step: AgentStepRecord): ImageVector = when (step.iconKind) {
     AgentStepIconKind.THINKING -> Icons.Default.Psychology
     AgentStepIconKind.TERMINAL -> Icons.Default.Terminal
-    AgentStepIconKind.FILE -> Icons.Default.FolderOpen
+    AgentStepIconKind.FILE -> when (step.toolName) {
+        "read_file" -> Icons.Default.MenuBook
+        "edit_file", "write_file" -> Icons.Default.Edit
+        else -> Icons.Default.FolderOpen
+    }
     AgentStepIconKind.SEARCH -> Icons.Default.Search
     AgentStepIconKind.DEVICE -> Icons.Default.PhoneAndroid
     AgentStepIconKind.PREVIEW -> Icons.Default.Description

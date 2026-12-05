@@ -44,7 +44,7 @@ internal fun StreamAccumulator.handleBlockStart(evt: JsonObject) {
             emitProgress(AgentPhase.PLANNING_STEP, title)
         }
         "thinking" -> {
-            activeBlocks[index] = StreamActiveBlock("thinking", "", "", "")
+            activeBlocks[index] = StreamActiveBlock("thinking", "", "", UUID.randomUUID().toString())
         }
         else -> {
             activeBlocks[index] = StreamActiveBlock("text", "", "", "")
