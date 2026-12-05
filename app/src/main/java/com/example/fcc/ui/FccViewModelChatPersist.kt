@@ -1,11 +1,8 @@
 package com.example.fcc.ui
 
 import android.app.Application
-import androidx.lifecycle.viewModelScope
 import com.example.fcc.config.ChatConversationRecord
 import com.example.fcc.config.ChatHistorySnapshot
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 
 open class FccViewModelChatPersist(application: Application) : FccViewModelChatHistory(application) {
 
@@ -38,8 +35,6 @@ open class FccViewModelChatPersist(application: Application) : FccViewModelChatH
             activeConversationId = _activeConversationId.value,
             conversations = existingList,
         )
-        viewModelScope.launch(Dispatchers.IO) {
-            runtime.chatHistoryStore.save(snapshot)
-        }
+        saveChatSnapshot(snapshot)
     }
 }
