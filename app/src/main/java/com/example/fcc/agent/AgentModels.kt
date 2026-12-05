@@ -74,6 +74,7 @@ data class AgentCapabilitiesSnapshot(
     val proxyRunning: Boolean,
     val proxyPort: Int,
     val activeModelRef: String,
+    val conversationScope: String? = null,
 )
 
 data class ToolExecutionResult(

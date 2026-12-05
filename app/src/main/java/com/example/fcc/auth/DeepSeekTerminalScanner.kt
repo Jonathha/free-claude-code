@@ -37,7 +37,7 @@ internal class DeepSeekTerminalScanner(private val maxFrameLength: Int) {
                 collecting -> {
                     frame.append(char)
                     if (frame.endsWith(closing) ||
-                        (char == '>' && taggedClosing.containsMatchIn(frame))
+                        (char == '>' && taggedClosing.containsMatchIn(frame.takeLast(160)))
                     ) {
                         if (completedFrame == null && !invalidFrame) completedFrame = frame.toString()
                         else invalidFrame = true

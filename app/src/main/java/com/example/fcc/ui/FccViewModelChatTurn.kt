@@ -7,6 +7,7 @@ import com.example.fcc.ui.components.cachedChatMarkdown
 import com.example.fcc.ui.screens.AssistantTimelineItem
 import com.example.fcc.ui.screens.buildAssistantTimeline
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -31,18 +32,20 @@ open class FccViewModelChatTurn(application: Application) : FccViewModelChatApiM
                     }
                 }
 
-                val initialApiMessages = withContext(Dispatchers.IO) {
-                    buildList {
-                        for (msg in historyBefore) {
-                            if (msg.isError || (msg.role == "assistant" && msg.text.isBlank() && msg.previewArtifacts.isEmpty())) continue
-                            add(buildApiMessageJson(msg, preloadedBase64 = null))
-                        }
-                        add(buildApiMessageJson(userMsg, preloadedBase64 = attachment?.base64Data))
-                    }
-                }
-
                 val agent = withContext(Dispatchers.IO) { runtime.agentForConversation(convId) }
-                val finalSnap = agent.runConversationTurn(initialApiMessages, historyBefore.lastOrNull()?.id, assistantId) { snap ->
+                val currentMessage = withContext(Dispatchers.IO) { buildApiMessageJson(userMsg, attachment?.base64Data) }
+                val finalSnap = agent.runConversationTurn(
+                    currentMessage, historyBefore.lastOrNull()?.id, assistantId,
+                    fallbackInitialMessages = {
+                        buildList {
+                            for (msg in historyBefore) {
+                                if (msg.isError || (msg.role == "assistant" && msg.text.isBlank() && msg.previewArtifacts.isEmpty())) continue
+                                add(buildApiMessageJson(msg, preloadedBase64 = null))
+                            }
+                            add(currentMessage)
+                        }
+                    },
+                ) { snap ->
                     updateAssistantMessage(convId, assistantId) { prev -> prev.withSnapshot(snap) }
                 }
 
@@ -61,9 +64,11 @@ open class FccViewModelChatTurn(application: Application) : FccViewModelChatApiM
             } catch (e: Exception) {
                 applyChatFailure(convId, assistantId, e)
             } finally {
-                _isChatStreaming.value = false
-                if (_activeConversationId.value == convId) {
-                    persistActiveConversation(convId, _chatMessages.value)
+                if (chatJob === coroutineContext[Job]) {
+                    _isChatStreaming.value = false
+                    if (_activeConversationId.value == convId) {
+                        persistActiveConversation(convId, _chatMessages.value)
+                    }
                 }
             }
         }

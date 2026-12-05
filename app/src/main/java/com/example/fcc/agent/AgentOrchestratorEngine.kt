@@ -18,6 +18,7 @@ internal class AgentOrchestratorEngine(
     val maxAgentTurns: Int,
     val maxEstimatedContextTokens: Int,
 ) {
+    val runMutex = kotlinx.coroutines.sync.Mutex()
     val activeCallRef = AtomicReference<Call?>(null)
     val cancelledFlag = AtomicBoolean(false)
 

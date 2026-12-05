@@ -26,7 +26,7 @@ class AgentTranscriptStore(private val file: File, private val redactor: SecretR
         target.parentFile?.mkdirs()
         val payload = buildJsonObject {
             put("anchor", anchor)
-            put("messages", redactElement(JsonArray(messages), redactor))
+            put("messages", redactElement(JsonArray(messages), redactor.snapshot()))
         }.toString().toByteArray(Charsets.UTF_8)
         val atomic = AtomicFile(target)
         val stream = atomic.startWrite()
@@ -40,8 +40,8 @@ class AgentTranscriptStore(private val file: File, private val redactor: SecretR
     }
 }
 
-private fun redactElement(element: JsonElement, redactor: SecretRedactor): JsonElement = when (element) {
+private fun redactElement(element: JsonElement, redactor: (String) -> String): JsonElement = when (element) {
     is JsonObject -> JsonObject(element.mapValues { redactElement(it.value, redactor) })
     is JsonArray -> JsonArray(element.map { redactElement(it, redactor) })
-    is JsonPrimitive -> if (element.isString) JsonPrimitive(redactor.redact(element.content)) else element
+    is JsonPrimitive -> if (element.isString) JsonPrimitive(redactor(element.content)) else element
 }

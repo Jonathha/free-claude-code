@@ -73,7 +73,9 @@ private const val DEEPSEEK_BUILT_IN_AGENT_KEY = "[agente-embutido]"
  */
 internal fun deepSeekWebSystemKey(sourceAsAnthropic: JsonObject): String {
     val systemRaw = extractSystemString(sourceAsAnthropic["system"]).trim()
-    return if (systemRaw.contains("[IDENTIDADE E FLUXO DO AGENTE]")) DEEPSEEK_BUILT_IN_AGENT_KEY else systemRaw
+    if (!systemRaw.contains("[IDENTIDADE E FLUXO DO AGENTE]")) return systemRaw
+    val scope = Regex("""\[FCC_SESSION_SCOPE:([0-9a-fA-F-]{36})]""").find(systemRaw)?.groupValues?.get(1)
+    return scope?.let { "$DEEPSEEK_BUILT_IN_AGENT_KEY:$it" } ?: DEEPSEEK_BUILT_IN_AGENT_KEY
 }
 
 /** Mensagem para um chat do DeepSeek que já tem o histórico: só os turnos novos. */

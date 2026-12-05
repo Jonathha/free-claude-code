@@ -3,8 +3,9 @@ package com.example.fcc.secrets
 import java.net.URLEncoder
 
 class SecretRedactor(private val store: SecretStore) {
-    fun redact(text: String): String {
-        var result = text
+    fun redact(text: String): String = snapshot()(text)
+
+    internal fun snapshot(): (String) -> String {
         val variants = store.secretValues().flatMap { (_, value) ->
             if (value.isEmpty()) emptyList()
             else {
@@ -21,10 +22,13 @@ class SecretRedactor(private val store: SecretStore) {
             }
         }.distinct().sortedByDescending { it.length }
 
-        variants.forEach { value ->
-            if (value.isNotEmpty()) result = result.replace(value, REDACTED)
+        return { text ->
+            var result = text
+            variants.forEach { value ->
+                if (value.isNotEmpty()) result = result.replace(value, REDACTED)
+            }
+            result
         }
-        return result
     }
 
     companion object {

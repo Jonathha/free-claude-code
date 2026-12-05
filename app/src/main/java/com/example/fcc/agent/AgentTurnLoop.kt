@@ -3,6 +3,7 @@ package com.example.fcc.agent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonObject
 
 internal suspend fun AgentOrchestratorEngine.runAgentTurn(
@@ -11,7 +12,9 @@ internal suspend fun AgentOrchestratorEngine.runAgentTurn(
     store: AgentTranscriptStore? = null,
     previousAnchor: String? = null,
     anchor: String? = null,
+    fallbackInitialMessages: (() -> List<JsonObject>)? = null,
 ): AgentProgressSnapshot = withContext(Dispatchers.IO) {
+    runMutex.withLock {
     cancelledFlag.set(false)
     val state = AgentRunState(
         onProgress,
@@ -20,7 +23,7 @@ internal suspend fun AgentOrchestratorEngine.runAgentTurn(
     )
     try {
         val saved = store?.load(previousAnchor)
-        val initial = if (saved != null && initialMessages.isNotEmpty()) saved + initialMessages.last() else initialMessages
+        val initial = if (saved != null && initialMessages.isNotEmpty()) saved + initialMessages.last() else fallbackInitialMessages?.invoke() ?: initialMessages
         state.checkpoint(initial)
         runTurnSequence(initial, state)
     } catch (ce: CancellationException) {
@@ -30,4 +33,5 @@ internal suspend fun AgentOrchestratorEngine.runAgentTurn(
     } finally {
         activeCallRef.set(null)
     }
+}
 }

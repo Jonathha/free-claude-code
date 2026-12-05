@@ -113,6 +113,7 @@ class AgentTerminalBridge(
             proxyRunning = proxyServer.isRunning(),
             proxyPort = cfg.port,
             activeModelRef = cfg.model,
+            conversationScope = if (workspaceStateFile != null) workspaceDir.parentFile?.name else null,
         )
     }
 
