@@ -22,10 +22,11 @@ internal fun LocalToolExecutor.executeWriteFile(args: JsonObject): ToolExecution
         return runCatching {
             val diff = synchronized(fileReadVersions) {
                 val before = if (target.exists()) {
-                    require(target.isFile && target.length() <= 512 * 1024) { "Arquivo existente inválido ou muito grande." }
+                    require(target.isFile && target.length() <= MAX_EDITABLE_FILE_BYTES) { "Arquivo existente inválido ou muito grande." }
                     target.readBytes().also { fileReadVersions.requireCurrent(target, it, complete = true) }
                 } else null
                 val bytes = content.toByteArray(Charsets.UTF_8)
+                require(bytes.size <= MAX_EDITABLE_FILE_BYTES) { "Conteúdo acima do limite de escrita de 2 MB." }
                 val changes = if (bytes.size <= 512 * 1024) buildFileDiff(target.absolutePath,
                     before?.let(::decodeEditableText).orEmpty(), content) else null
                 replaceWorkspaceBytes(target, bytes, before)

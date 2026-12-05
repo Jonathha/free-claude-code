@@ -7,13 +7,25 @@ import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 
 internal class FileReadVersions {
-    private data class Version(val hash: String, val complete: Boolean)
+    private data class Version(val hash: String, val complete: Boolean, val ranges: List<IntRange> = emptyList())
     private val versions = ConcurrentHashMap<String, Version>()
 
     fun record(file: File, bytes: ByteArray, complete: Boolean) {
         val hash = hash(bytes)
         versions.compute(file.canonicalPath) { _, previous ->
-            Version(hash, complete || (previous != null && previous.hash == hash && previous.complete))
+            val same = previous?.takeIf { it.hash == hash }
+            Version(hash, complete || same?.complete == true, same?.ranges.orEmpty())
+        }
+    }
+
+    fun recordRead(file: File, bytes: ByteArray, first: Int, last: Int, total: Int) {
+        if (total > 0 && first > last) return
+        val hash = hash(bytes)
+        versions.compute(file.canonicalPath) { _, previous ->
+            val same = previous?.takeIf { it.hash == hash }
+            val ranges = mergeReadRanges(same?.ranges.orEmpty() + listOf(first..last))
+            val complete = total == 0 || (ranges.size == 1 && ranges.first().first == 1 && ranges.first().last >= total)
+            Version(hash, complete || same?.complete == true, ranges)
         }
     }
 

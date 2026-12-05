@@ -8,6 +8,8 @@ internal fun LocalToolExecutor.executeWebSearch(args: JsonObject): ToolExecution
     val query = (args["query"] as? JsonPrimitive)?.takeIf { it.isString }?.content.orEmpty().trim()
     if (query.isBlank() || query.length > 600 || query.split(Regex("\\s+")).size > 75)
         return ToolExecutionResult(false, "Consulta vazia ou acima do limite de pesquisa.", stepTitle = "Pesquisa inválida")
+    if (secretRedactor.redact(query) != query || LOCAL_TOOL_SECRET_PLACEHOLDER_PATTERN.containsMatchIn(query))
+        return ToolExecutionResult(false, "Não envie credenciais em consultas públicas.", stepTitle = "Pesquisa bloqueada")
     val url = "https://api.search.brave.com/res/v1/web/search".toHttpUrl().newBuilder()
         .addQueryParameter("q", query).addQueryParameter("count", "8").build().toString()
     val auth = secretInjector.resolveHttp(url, mapOf("X-Subscription-Token" to "{{secret:BRAVE_SEARCH_API_KEY}}"), null)

@@ -114,7 +114,7 @@ O Shizuku NÃO está autorizado/ativo no momento (`${cap.shizukuStatusLabel}`).
         id = "task_communication",
         title = "COMUNICAÇÃO DURANTE A TAREFA",
         content = """
-Em conversas comuns, responda diretamente. Em tarefas longas, comunique apenas mudanças de plano, descobertas relevantes ou impedimentos reais. A interface agrupa automaticamente ferramentas e resultados; não descreva cada chamada no texto. Preserve o foco na solicitação atual.
+Em conversas comuns, responda diretamente. Quando update_tasks estiver disponível, use tarefas persistentes para planos com várias etapas; só conclua tarefas verificadas e respeite dependências. Use recall_execution para conferir resultados de etapas anteriores e run_subagent somente para análises independentes de leitura. Agrupe chamadas de leitura independentes; mantenha escritas, comandos e etapas dependentes em ordem. Em tarefas longas, comunique apenas mudanças de plano, descobertas relevantes ou impedimentos reais. A interface agrupa automaticamente ferramentas e resultados; não descreva cada chamada no texto. Preserve o foco na solicitação atual.
         """.trimIndent(),
     )
 

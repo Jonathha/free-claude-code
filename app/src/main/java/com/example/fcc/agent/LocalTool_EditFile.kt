@@ -17,17 +17,18 @@ internal fun LocalToolExecutor.executeEditFile(args: JsonObject): ToolExecutionR
         ?: return ToolExecutionResult(false, "Caminho de escrita inválido: $path", stepTitle = "Caminho inválido")
     return runCatching {
         synchronized(fileReadVersions) {
-            require(target.isFile && target.length() <= 512 * 1024) { "Arquivo inexistente ou muito grande." }
+            require(target.isFile && target.length() <= MAX_EDITABLE_FILE_BYTES) { "Arquivo inexistente ou muito grande." }
             val before = target.readBytes()
             fileReadVersions.requireCurrent(target, before)
             val beforeText = decodeEditableText(before)
             val afterText = exactEditWithLineEndings(beforeText, old, replacement, all == true)
             val after = afterText.toByteArray(Charsets.UTF_8)
+            require(after.size <= MAX_EDITABLE_FILE_BYTES) { "Resultado acima do limite de edição de 2 MB." }
             val diff = buildFileDiff(target.absolutePath, beforeText, afterText)
             if (!before.contentEquals(after)) replaceWorkspaceBytes(target, after, before)
             fileReadVersions.record(target, after, false)
             val detail = if (before.contentEquals(after)) "Nenhuma alteração necessária." else "Trecho substituído com sucesso."
-            ToolExecutionResult(true, "${target.absolutePath}: $detail\nTrecho anterior:\n$old\nNovo trecho:\n$replacement",
+            ToolExecutionResult(true, "${target.absolutePath}: $detail",
                 stepTitle = "Arquivo editado", stepDetail = target.name, fileDiff = diff)
         }
     }.getOrElse { ToolExecutionResult(false, it.message ?: "Falha na edição.", stepTitle = "Erro ao editar arquivo", stepDetail = target.name) }
