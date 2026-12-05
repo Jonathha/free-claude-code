@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.util.lerp
@@ -100,7 +101,7 @@ internal fun ComposerInputRow(
 
     // Largura estável durante o foco: evita o salto de medida do BasicTextField.
     Layout(
-        modifier = Modifier.fillMaxWidth().clipToBounds(),
+        modifier = Modifier.fillMaxWidth().clipToBounds().testTag("composer_input_row"),
         content = {
             ComposerTextField(
                 draft = draft,
