@@ -95,7 +95,9 @@ class AgentTerminalBridge(
         val shizuku = shizukuManager.refreshStatus()
         val shizukuReady = shizuku is ShizukuStatus.Ready
         val shizukuUid = (shizuku as? ShizukuStatus.Ready)?.uid
-        val binaries = cachedBinaries ?: detectAvailableBinaries().also { cachedBinaries = it }
+        val binaries = cachedBinaries ?: detectAvailableBinaries().also {
+            if ("git" in it) cachedBinaries = it
+        }
 
         val freeMb = runCatching {
             val stat = StatFs(workspaceDir.absolutePath)
@@ -245,6 +247,7 @@ class AgentTerminalBridge(
         return try {
             val grouped = workspaceStateFile != null && AgentManagedShell.canGroup()
             val pb = ProcessBuilder(AgentManagedShell.arguments(command, grouped)).directory(workDir)
+            assetExtractor.gitRuntime.configure(pb)
             val env = pb.environment()
             env["HOME"] = workspaceDir.absolutePath
             env["TMPDIR"] = if (workspaceStateFile == null) context.cacheDir.absolutePath
@@ -336,6 +339,7 @@ class AgentTerminalBridge(
             }
             val proc = ProcessBuilder("sh", "-c", script)
                 .directory(workspaceDir)
+                .also { assetExtractor.gitRuntime.configure(it) }
                 .start()
             val out = proc.inputStream.bufferedReader().readText()
             waitForProcessCompat(proc, 3_000L)

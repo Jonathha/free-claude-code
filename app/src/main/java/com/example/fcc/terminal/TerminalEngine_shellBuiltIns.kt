@@ -19,6 +19,7 @@ internal suspend fun TerminalEngine.executeShellBuiltIn(sessionId: String, bin: 
         "fcc-server" -> handleFccServerCmd(sessionId, args)
         "fcc-doctor" -> handleFccDoctorCmd(sessionId)
         "curl" -> handleCurlCmd(sessionId, args)
+        "git" -> runViaShizukuOrFallback(sessionId, cmdLine, forceLocal = true)
         "shizuku" -> {
             val shellCmd = cmdLine.removePrefix("shizuku").trim()
             if (shellCmd.isBlank()) appendLine(

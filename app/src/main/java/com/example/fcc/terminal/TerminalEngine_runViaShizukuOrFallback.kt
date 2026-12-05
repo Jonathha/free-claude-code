@@ -7,9 +7,9 @@ import java.util.concurrent.TimeUnit
 import android.os.Build
 
 
-internal suspend fun TerminalEngine.runViaShizukuOrFallback(sessionId: String, shellCmd: String) {
+internal suspend fun TerminalEngine.runViaShizukuOrFallback(sessionId: String, shellCmd: String, forceLocal: Boolean = false) {
         val session = _sessions.value.firstOrNull { it.id == sessionId } ?: return
-        val status = shizukuManager.refreshStatus()
+        val status = if (forceLocal) null else shizukuManager.refreshStatus()
         if (status is ShizukuStatus.Ready) {
             val res = shizukuManager.executeShell(shellCmd, cwd = session.cwd, timeoutMs = 15_000L)
             if (res.stdout.isNotBlank()) appendLine(sessionId, res.stdout.trimEnd())
@@ -20,7 +20,11 @@ internal suspend fun TerminalEngine.runViaShizukuOrFallback(sessionId: String, s
         // Fallback to unprivileged app ProcessBuilder
         runCatching {
             val (out, err, code) = runInterruptible {
-                val proc = ProcessBuilder("sh", "-c", shellCmd).directory(File(session.cwd)).start()
+                val proc = ProcessBuilder("sh", "-c", shellCmd).directory(File(session.cwd))
+                    .also { builder ->
+                        assetExtractor.gitRuntime.configure(builder)
+                        if (forceLocal) builder.environment()["HOME"] = assetExtractor.workspaceDir.absolutePath
+                    }.start()
                 val stdout = BoundedProcessCapture(14_000)
                 val stderr = BoundedProcessCapture(14_000)
                 val readers = listOf(

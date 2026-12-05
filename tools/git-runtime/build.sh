@@ -61,10 +61,10 @@ tar -xf git.tar.xz
 )
 (
   cd git-2.56.1
-  # The host CI creates a /system/bin/sh link for generated build scripts.
+  # Build generators use the host shell; the C executable uses Android's shell.
   make -j"$(nproc)" git git-remote-http \
     CC="$CC" AR="$AR" RANLIB="$RANLIB" prefix=/fcc \
-    SHELL_PATH=/system/bin/sh NO_RUST=1 NO_PTHREADS=1 NO_GETTEXT=1 \
+    SHELL_PATH=/bin/sh SHELL_PATH_CQ='"/system/bin/sh"' NO_RUST=1 NO_PTHREADS= PTHREAD_LIBS= NO_GETTEXT=1 \
     NO_ICONV=1 NO_EXPAT=1 NO_REGEX=NeedsStartEnd NO_NSEC=1 \
     NO_PERL=1 NO_PYTHON=1 NO_TCLTK=1 HAVE_SYNC_FILE_RANGE= \
     CSPRNG_METHOD=openssl OPENSSLDIR="$prefix" CURLDIR="$prefix" \
