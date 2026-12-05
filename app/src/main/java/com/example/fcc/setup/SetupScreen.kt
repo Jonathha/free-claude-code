@@ -23,6 +23,7 @@ internal class SetupScreen(private val activity: ComponentActivity, private val 
             web = createSetupWebView(activity, onLoaded = {
                 loaded = true
                 render()
+                completeIfReady()
             }, onRetry = {
                 if (state.error.isNotEmpty()) start()
             }, onFailure = {
@@ -44,7 +45,7 @@ internal class SetupScreen(private val activity: ComponentActivity, private val 
                 EnvironmentInstaller.install(activity) { next ->
                     withContext(Dispatchers.Main.immediate) { state = next; render() }
                 }
-                if (!disposed && EnvironmentInstaller.isReady(activity)) onReady()
+                completeIfReady()
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
@@ -55,6 +56,10 @@ internal class SetupScreen(private val activity: ComponentActivity, private val 
         }
     }
 
+    private fun completeIfReady() {
+        if (loaded && !disposed && state.ready && EnvironmentInstaller.isReady(activity)) onReady()
+    }
+
     private fun render() {
         if (loaded && !disposed) web?.evaluateJavascript("window.renderSetup && window.renderSetup(${state.json()});", null)
     }
@@ -62,6 +67,7 @@ internal class SetupScreen(private val activity: ComponentActivity, private val 
     private fun showFailureFallback() {
         if (disposed) return
         job?.cancel()
+        job = null
         releaseWebView()
         activity.setContentView(setupFailureView(activity) { show() })
     }
