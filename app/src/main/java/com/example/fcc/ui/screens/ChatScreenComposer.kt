@@ -42,6 +42,18 @@ internal fun ChatScreenComposer(
         isVoiceListening = isVoiceListening,
         voiceLevel = voiceLevel,
         onToggleVoice = { onToggleVoice(draft) },
+        onCancelVoice = {
+            if (isVoiceListening) onManualDraftEditDuringVoice("")
+            draft = ""
+        },
+        onSendVoice = {
+            if (isVoiceListening) onManualDraftEditDuringVoice(draft)
+            if ((draft.isNotBlank() || pendingAttachment != null) && !isStreaming && !isPreparingImage) {
+                val prompt = draft
+                draft = ""
+                onSend(prompt)
+            }
+        },
         onPickImage = onPickImage,
         onRemoveImage = onRemoveImage,
         onSend = {
