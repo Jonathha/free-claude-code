@@ -15,6 +15,7 @@ internal class DeepSeekWebTerminal private constructor(
 ) {
     val opening = "<fcc-terminal:$requestId>"
     private val closing = "</fcc-terminal>"
+    private val closingWithId = "</fcc-terminal:$requestId>"
 
     val instructions = """
         Você é um assistente conversacional no Android. Responda normalmente e só pesquise quando
@@ -44,8 +45,13 @@ internal class DeepSeekWebTerminal private constructor(
     """.trimIndent()
 
     fun parse(text: String): JsonObject? {
-        if (!text.startsWith(opening) || !text.endsWith(closing)) return null
-        val raw = text.removePrefix(opening).removeSuffix(closing)
+        if (!text.startsWith(opening)) return null
+        val ending = when {
+            text.endsWith(closing) -> closing
+            text.endsWith(closingWithId) -> closingWithId
+            else -> return null
+        }
+        val raw = text.removePrefix(opening).removeSuffix(ending)
         val args = runCatching { WireTranslators.parseObject(raw) }.getOrNull() ?: return null
         if (args.keys.any { it !in fields }) return null
         val command = args["command"] as? JsonPrimitive ?: return null
