@@ -27,11 +27,11 @@ open class FccViewModelConversationDelete(application: Application) : FccViewMod
             activeConversationId = _activeConversationId.value,
             conversations = remaining,
         )
+        saveChatSnapshot(snapshot)
         viewModelScope.launch(Dispatchers.IO) {
             removed?.messages?.forEach { msg ->
                 runtime.chatHistoryStore.deleteImageFile(msg.imagePath)
             }
-            runtime.chatHistoryStore.save(snapshot)
         }
     }
 }
