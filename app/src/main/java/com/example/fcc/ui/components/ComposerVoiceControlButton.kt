@@ -5,11 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material3.Icon
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -30,11 +25,6 @@ internal fun ComposerVoiceControlButton(
 ) {
     val colors = LocalFccColors.current
     val send = action == "send"
-    val icon = when (action) {
-        "cancel" -> Icons.Default.Close
-        "send" -> Icons.Default.ArrowUpward
-        else -> Icons.Default.Stop
-    }
     val label = when (action) {
         "cancel" -> "Cancelar ditado"
         "send" -> "Enviar texto ditado"
@@ -49,8 +39,9 @@ internal fun ComposerVoiceControlButton(
             .testTag("composer_voice_$action"),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(imageVector = icon, contentDescription = null,
+        ComposerVoiceControlIcon(
+            action = action,
             tint = if (send) Color.White else colors.textStrong,
-            modifier = Modifier.size(if (send) 23.dp else 21.dp))
+        )
     }
 }
