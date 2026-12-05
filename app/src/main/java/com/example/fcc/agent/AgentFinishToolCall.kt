@@ -30,4 +30,5 @@ internal fun AgentOrchestratorEngine.finishToolCall(
 
 internal suspend fun AgentOrchestratorEngine.executePreparedTool(call: ParsedToolCall): ToolExecutionResult =
     call.validationError?.let { ToolExecutionResult(false, it, stepTitle = "Argumentos inválidos") }
-        ?: toolExecutor.execute(call.name, call.input)
+        ?: if (call.name == "run_subagent") executeSubagent(call.input)
+        else toolExecutor.execute(call.name, call.input)

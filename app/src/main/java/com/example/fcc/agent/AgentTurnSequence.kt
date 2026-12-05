@@ -9,7 +9,9 @@ internal suspend fun AgentOrchestratorEngine.runTurnSequence(
     state.emit(AgentPhase.ANALYZING_TASK)
     val capabilities = terminalBridge.probeCapabilities()
     val systemPrompt = AgentSystemPromptBuilder.build(capabilities)
-    val toolsSchema = LocalToolRegistry.buildAnthropicToolsSchema()
+    val baseTools = LocalToolRegistry.buildAnthropicToolsSchema()
+    val toolsSchema = if (terminalBridge.agentInternalDir != null)
+        kotlinx.serialization.json.JsonArray(baseTools + agentSubagentSchema()) else baseTools
     val conversation = initialMessages.toMutableList()
     var maxTokensContinuations = 0
     var turn = 0
