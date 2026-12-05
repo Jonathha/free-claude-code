@@ -9,13 +9,15 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 
+private const val ENABLE_SETUP_SCREEN = false
+
 class MainActivity : ComponentActivity() {
     private var setupScreen: SetupScreen? = null
     private var setupBack: OnBackPressedCallback? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (EnvironmentInstaller.isReady(this)) {
+        if (!ENABLE_SETUP_SCREEN || EnvironmentInstaller.isReady(this)) {
             openApp()
         } else {
             WindowCompat.setDecorFitsSystemWindows(window, true)
@@ -33,7 +35,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun openApp() {
-        if (isFinishing || isDestroyed || !EnvironmentInstaller.isReady(this)) return
+        if (isFinishing || isDestroyed || (ENABLE_SETUP_SCREEN && !EnvironmentInstaller.isReady(this))) return
         setupBack?.remove()
         setupBack = null
         setupScreen?.dispose()
