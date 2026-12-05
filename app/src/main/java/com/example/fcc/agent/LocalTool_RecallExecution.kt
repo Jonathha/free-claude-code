@@ -20,8 +20,8 @@ internal fun LocalToolExecutor.executeRecallExecution(args: JsonObject): ToolExe
         else if (step.isNotEmpty()) listOf(File(dir, "$step.json"))
         else dir.listFiles().orEmpty().filter { it.name.endsWith(".json") }.sortedByDescending { it.lastModified() }.take(40)
     }.filter { it.isFile && isWithinWorkspace(root, it) }.sortedByDescending { it.lastModified() }
-        .take(200).mapNotNull { file -> readAgentActivity(file)?.let { file.parentFile?.name.orEmpty() to it } }
-        .filter { (_, detail) -> tool.isEmpty() || detail.toolName == tool }.take(if (step.isNotEmpty()) 1 else 20)
+        .take(200).asSequence().mapNotNull { file -> readAgentActivity(file)?.let { file.parentFile?.name.orEmpty() to it } }
+        .filter { (_, detail) -> tool.isEmpty() || detail.toolName == tool }.take(if (step.isNotEmpty()) 1 else 20).toList()
     val result = items.map { (anchorId, detail) -> buildJsonObject {
         put("anchor", anchorId); put("step_id", detail.stepId); put("tool", detail.toolName)
         put("status", detail.status.name); put("title", detail.title)

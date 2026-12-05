@@ -4,6 +4,7 @@ import com.example.fcc.shizuku.ShizukuStatus
 import java.io.File
 import kotlinx.coroutines.runInterruptible
 import java.util.concurrent.TimeUnit
+import android.os.Build
 
 
 internal suspend fun TerminalEngine.runViaShizukuOrFallback(sessionId: String, shellCmd: String) {
@@ -28,12 +29,12 @@ internal suspend fun TerminalEngine.runViaShizukuOrFallback(sessionId: String, s
                 )
                 try {
                     readers.forEach { it.isDaemon = true; it.start() }
-                    val finished = proc.waitFor(15, TimeUnit.SECONDS)
-                    if (!finished) proc.destroyForcibly()
+                    val finished = waitForTerminalProcess(proc)
+                    if (!finished) stopTerminalProcess(proc)
                     readers.forEach { it.join(500) }
                     Triple(stdout.snapshot(), stderr.snapshot(), if (finished) proc.exitValue() else 124)
                 } finally {
-                    proc.destroyForcibly()
+                    stopTerminalProcess(proc)
                     runCatching { proc.outputStream.close() }
                     runCatching { proc.inputStream.close() }
                     runCatching { proc.errorStream.close() }
@@ -48,3 +49,19 @@ internal suspend fun TerminalEngine.runViaShizukuOrFallback(sessionId: String, s
             appendLine(sessionId, "Command error: ${err.message}", TerminalLineKind.ERROR)
         }
     }
+
+private fun waitForTerminalProcess(process: Process): Boolean {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) return process.waitFor(15, TimeUnit.SECONDS)
+    val deadline = android.os.SystemClock.elapsedRealtime() + 15_000
+    while (android.os.SystemClock.elapsedRealtime() < deadline) {
+        try { process.exitValue(); return true } catch (_: IllegalThreadStateException) { Thread.sleep(25) }
+    }
+    return false
+}
+
+private fun stopTerminalProcess(process: Process) {
+    runCatching {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) process.destroyForcibly()
+        else process.destroy()
+    }
+}

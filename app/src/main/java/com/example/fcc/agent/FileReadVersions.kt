@@ -19,8 +19,11 @@ internal class FileReadVersions {
     }
 
     fun recordRead(file: File, bytes: ByteArray, first: Int, last: Int, total: Int) {
+        recordReadDigest(file, hash(bytes), first, last, total)
+    }
+
+    fun recordReadDigest(file: File, hash: String, first: Int, last: Int, total: Int) {
         if (total > 0 && first > last) return
-        val hash = hash(bytes)
         versions.compute(file.canonicalPath) { _, previous ->
             val same = previous?.takeIf { it.hash == hash }
             val ranges = mergeReadRanges(same?.ranges.orEmpty() + listOf(first..last))

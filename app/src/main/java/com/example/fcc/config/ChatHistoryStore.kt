@@ -12,6 +12,9 @@ import com.example.fcc.agent.PreviewArtifactRecord
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.ByteArrayOutputStream
+import android.util.AtomicFile
+import kotlinx.serialization.json.decodeFromStream
+import kotlinx.serialization.json.encodeToStream
 import java.io.File
 import java.util.UUID
 
@@ -52,6 +55,7 @@ data class PreparedImageAttachment(
     val height: Int,
 )
 
+@OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
 class ChatHistoryStore(private val context: Context) {
 
     private val json = Json {
@@ -66,9 +70,8 @@ class ChatHistoryStore(private val context: Context) {
 
     fun load(): ChatHistorySnapshot {
         synchronized(lock) {
-            if (!historyFile.exists()) return ChatHistorySnapshot()
             val raw = runCatching {
-                val parsed = json.decodeFromString<ChatHistorySnapshot>(historyFile.readText(Charsets.UTF_8))
+                val parsed = AtomicFile(historyFile).openRead().use { json.decodeFromStream(ChatHistorySnapshot.serializer(), it) }
                 // Normalize any interrupted streaming state from prior app exit
                 val sanitized = parsed.conversations.map { conv ->
                     conv.copy(
@@ -122,12 +125,14 @@ class ChatHistoryStore(private val context: Context) {
                     )
                 }
             )
-            val encoded = json.encodeToString(ChatHistorySnapshot.serializer(), clean)
-            val tmp = File(context.filesDir, "fcc_chat_history.json.tmp")
-            tmp.writeText(encoded, Charsets.UTF_8)
-            if (!tmp.renameTo(historyFile)) {
-                historyFile.writeText(encoded, Charsets.UTF_8)
-                tmp.delete()
+            val atomic = AtomicFile(historyFile)
+            val stream = atomic.startWrite()
+            try {
+                json.encodeToStream(ChatHistorySnapshot.serializer(), clean, stream)
+                atomic.finishWrite(stream)
+            } catch (error: Exception) {
+                atomic.failWrite(stream)
+                throw error
             }
         }
     }

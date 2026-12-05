@@ -5,6 +5,7 @@ import java.io.File
 import kotlinx.serialization.json.*
 import com.example.fcc.secrets.SecretRedactor
 
+@OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
 class AgentTranscriptStore(private val file: File, private val redactor: SecretRedactor) {
     private val activities = AgentActivityStore(File(file.parentFile, "activities"))
 
@@ -13,7 +14,7 @@ class AgentTranscriptStore(private val file: File, private val redactor: SecretR
     internal fun load(anchor: String?, expectedPrefix: String? = null): List<JsonObject>? {
         if (anchor == null) return null
         return runCatching {
-            val root = Json.parseToJsonElement(AtomicFile(file).readFully().toString(Charsets.UTF_8)).jsonObject
+            val root = AtomicFile(file).openRead().use { Json.decodeFromStream(JsonElement.serializer(), it) }.jsonObject
             if (root["anchor"]?.jsonPrimitive?.contentOrNull != anchor) return null
             val savedPrefix = root["history_prefix"]?.jsonPrimitive?.contentOrNull
             if (expectedPrefix != null && savedPrefix != null && expectedPrefix != savedPrefix) return null
@@ -42,11 +43,11 @@ class AgentTranscriptStore(private val file: File, private val redactor: SecretR
             if (prefix != null) put("history_prefix", prefix)
             put("covered_tool_ids", JsonArray(covered.map { JsonPrimitive(it) }))
             put("messages", redactElement(JsonArray(messages), redactor.snapshot()))
-        }.toString().toByteArray(Charsets.UTF_8)
+        }
         val atomic = AtomicFile(target)
         val stream = atomic.startWrite()
         try {
-            stream.write(payload)
+            Json.encodeToStream(JsonObject.serializer(), payload, stream)
             atomic.finishWrite(stream)
         } catch (e: Exception) {
             atomic.failWrite(stream)

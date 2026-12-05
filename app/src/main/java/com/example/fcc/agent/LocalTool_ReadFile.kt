@@ -21,20 +21,9 @@ internal fun LocalToolExecutor.executeReadFile(args: JsonObject): ToolExecutionR
     val defaultEnd = (startLine.toLong() + 249).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
     val endLine = (args["end_line"]?.jsonPrimitiveOrNull()?.intOrNull ?: defaultEnd).coerceAtLeast(startLine)
     return runCatching {
-        val bytes = file.inputStream().use { input ->
-            val buffer = java.io.ByteArrayOutputStream()
-            val chunk = ByteArray(8192)
-            while (true) {
-                val count = input.read(chunk)
-                if (count < 0) break
-                require(buffer.size() + count <= MAX_READ_FILE_BYTES) { "Arquivo excedeu o limite durante a leitura." }
-                buffer.write(chunk, 0, count)
-            }
-            buffer.toByteArray()
-        }
-        val text = decodeEditableText(bytes)
-        val page = readAgentTextPage(text, startLine, endLine)
-        fileReadVersions.recordRead(file, bytes, startLine, page.lastFullLine, page.totalLines)
+        val read = readAgentFilePage(file, startLine, endLine, MAX_READ_FILE_BYTES.toLong())
+        val page = read.page
+        fileReadVersions.recordReadDigest(file, read.hash, startLine, page.lastFullLine, page.totalLines)
         val first = if (page.lastFullLine < startLine) 0 else startLine
         val out = buildString {
             appendLine("Arquivo: ${file.absolutePath} (linhas $first..${if (first == 0) 0 else page.lastFullLine} de ${page.totalLines})")

@@ -16,16 +16,8 @@ class LocalToolExecutor(
     internal val secretRedactor: SecretRedactor,
 ) {
     internal val fileReadVersions = FileReadVersions()
-    internal val http = OkHttpClient.Builder()
-        .connectTimeout(20, TimeUnit.SECONDS)
-        .readTimeout(60, TimeUnit.SECONDS)
-        .callTimeout(120, TimeUnit.SECONDS)
-        .build()
-
-    internal val secretHttp = http.newBuilder()
-        .followRedirects(false)
-        .followSslRedirects(false)
-        .build()
+    internal val http get() = SharedToolHttp.publicClient
+    internal val secretHttp get() = SharedToolHttp.secretClient
 
     fun describePendingStep(toolName: String, args: JsonObject): Triple<String, String, AgentStepIconKind> =
         describePendingStepImpl(toolName, args)
@@ -35,4 +27,21 @@ class LocalToolExecutor(
 
 
 
+}
+
+private object SharedToolHttp {
+    val publicClient: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .connectTimeout(20, TimeUnit.SECONDS)
+            .readTimeout(60, TimeUnit.SECONDS)
+            .callTimeout(120, TimeUnit.SECONDS)
+            .build()
+    }
+
+    val secretClient: OkHttpClient by lazy {
+        publicClient.newBuilder()
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .build()
+    }
 }
