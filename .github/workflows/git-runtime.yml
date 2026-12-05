@@ -8,6 +8,9 @@ on:
       - 'tools/git-runtime/**'
       - '.github/workflows/git-runtime.yml'
       - 'app/build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle.properties'
+      - 'gradle/libs.versions.toml'
       - 'app/src/main/java/com/example/fcc/terminal/BundledGitRuntime.kt'
       - 'app/src/androidTest/java/com/example/fcc/BundledGitRuntimeDeviceTest.kt'
 
@@ -65,7 +68,6 @@ jobs:
           arch: x86_64
           target: google_apis
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -dns-server 8.8.8.8,1.1.1.1
           script: bash tools/git-runtime/smoke.sh runtime
 
   apk:
@@ -95,7 +97,7 @@ jobs:
             sdkmanager="$(find "$ANDROID_HOME/cmdline-tools" -type f -path '*/bin/sdkmanager' | sort -V | tail -n 1)"
           fi
           test -x "$sdkmanager"
-          "$sdkmanager" --sdk_root="$ANDROID_HOME" --install 'platforms;android-36.1'
+          "$sdkmanager" --sdk_root="$ANDROID_HOME" --install 'platforms;android-36.1' 'ndk;27.2.12479018'
           gradle :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace
           apk=app/build/outputs/apk/debug/app-debug.apk
           unzip -Z1 "$apk" > apk-entries.txt

@@ -116,8 +116,13 @@ androidComponents.onVariants { variant ->
     buildScript.set(rootProject.layout.projectDirectory.file("tools/git-runtime/build.sh"))
     packageScript.set(rootProject.layout.projectDirectory.file("tools/git-runtime/package-apk.sh"))
     ndkRevision.set("27.2.12479018")
-    ndkDirectory.set(androidComponents.sdkComponents.ndkDirectory)
-    prebuiltDirectory.set(layout.dir(providers.environmentVariable("FCC_GIT_RUNTIME_PREBUILT_DIR").map { file(it) }))
+    val prebuilt = providers.environmentVariable("FCC_GIT_RUNTIME_PREBUILT_DIR")
+      .filter { it.isNotBlank() }
+    if (prebuilt.isPresent) {
+      prebuiltDirectory.set(layout.dir(prebuilt.map { file(it) }))
+    } else {
+      ndkDirectory.set(androidComponents.sdkComponents.ndkDirectory)
+    }
   }
   variant.sources.jniLibs?.addGeneratedSourceDirectory(prepare, PrepareFccGitRuntime::nativeOutput)
   variant.sources.assets?.addGeneratedSourceDirectory(prepare, PrepareFccGitRuntime::assetOutput)
