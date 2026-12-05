@@ -42,7 +42,7 @@ fun AgentSummaryBottomSheet(
     ) {
         Column(Modifier.fillMaxWidth().heightIn(max = maxHeight).padding(bottom = 16.dp)) {
             AgentSummarySheetHeader(
-                title = selected?.let { if (it.status == AgentStepStatus.ERROR) "Falhou: ${activityTitle(it)}" else activityTitle(it) } ?: agentActivityLabel(steps, activePhase, activePhaseLabel, false),
+                title = selected?.let { if (it.status == AgentStepStatus.ERROR && !activityTitle(it).startsWith("Falhou:")) "Falhou: ${activityTitle(it)}" else activityTitle(it) } ?: agentActivityLabel(steps, activePhase, activePhaseLabel, false),
                 onDismiss = onDismiss,
                 onBack = if (selectedId != null) ({ selectedId = null }) else null,
             )

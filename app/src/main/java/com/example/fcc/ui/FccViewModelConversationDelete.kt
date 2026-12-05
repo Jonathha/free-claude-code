@@ -9,6 +9,7 @@ import kotlinx.coroutines.launch
 open class FccViewModelConversationDelete(application: Application) : FccViewModelConversations(application) {
 
     fun deleteConversation(conversationId: String) {
+        val pending = if (_activeConversationId.value == conversationId) chatJob else null
         if (_activeConversationId.value == conversationId && _isChatStreaming.value) {
             stopChatGeneration()
         }
@@ -29,6 +30,8 @@ open class FccViewModelConversationDelete(application: Application) : FccViewMod
         )
         saveChatSnapshot(snapshot)
         viewModelScope.launch(Dispatchers.IO) {
+            pending?.join()
+            if (removed != null) runtime.deleteConversationAgent(conversationId)
             removed?.messages?.forEach { msg ->
                 runtime.chatHistoryStore.deleteImageFile(msg.imagePath)
             }

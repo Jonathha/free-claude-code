@@ -241,7 +241,7 @@ class AgentTerminalBridge(
             val env = pb.environment()
             env["HOME"] = workspaceDir.absolutePath
             env["TMPDIR"] = if (workspaceStateFile == null) context.cacheDir.absolutePath
-            else File(workspaceDir, ".fcc-tmp").apply { mkdirs() }.absolutePath
+            else File(workspaceStateFile.parentFile, "tmp").apply { mkdirs() }.absolutePath
             env["FCC_WORKSPACE"] = workspaceDir.absolutePath
 
             val process = pb.start()

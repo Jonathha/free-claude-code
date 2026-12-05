@@ -3,6 +3,7 @@ package com.example.fcc.agent
 import com.example.fcc.model.FccConfig
 import com.example.fcc.proxy.ProxyLogBuffer
 import kotlinx.serialization.json.JsonObject
+import kotlinx.coroutines.sync.withLock
 import okhttp3.OkHttpClient
 
 data class AgentProgressSnapshot(
@@ -40,6 +41,8 @@ class AgentOrchestrator(
     )
 
     fun cancelActiveRun() = engine.cancelActiveRun()
+
+    internal suspend fun awaitIdle() = engine.runMutex.withLock { Unit }
 
     internal suspend fun runConversationTurn(
         currentMessage: JsonObject, previousAnchor: String?, anchor: String,

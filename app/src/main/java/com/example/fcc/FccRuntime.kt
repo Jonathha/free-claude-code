@@ -140,6 +140,18 @@ class FccRuntime private constructor(appContext: Context) {
         conversationAgents[id]?.cancelActiveRun()
     }
 
+    internal suspend fun deleteConversationAgent(id: String) {
+        if (runCatching { java.util.UUID.fromString(id).toString() }.getOrNull() != id) return
+        val agent = synchronized(this) { conversationAgents.remove(id) }
+        agent?.cancelActiveRun()
+        agent?.awaitIdle()
+        val root = java.io.File(context.filesDir, "agent_workspaces").canonicalFile
+        val session = java.io.File(root, id)
+        if (!deleteAgentWorkspaceTree(session)) {
+            logBuffer.warn("Agent", "Não foi possível remover completamente o workspace da conversa.")
+        }
+    }
+
     fun startServer() {
         proxyServer.start()
         ProxyServerService.startService(context)
