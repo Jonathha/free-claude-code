@@ -1,0 +1,86 @@
+package com.example.fcc.auth
+
+/** Retém marcadores de ferramenta antes que apareçam na conversa. */
+internal class DeepSeekTerminalScanner(private val maxFrameLength: Int) {
+    private val opening = "<fcc-terminal:"
+    private val closing = "</fcc-terminal>"
+    private val prefix = StringBuilder()
+    private val frame = StringBuilder()
+    private val tail = StringBuilder()
+    private var collecting = false
+    private var discarding = false
+    private var afterFrameOnLine = false
+    private var fenced = false
+    private var ticks = 0
+    private var lineWhitespace = true
+    var completedFrame: String? = null
+        private set
+    var invalidFrame = false
+        private set
+
+    fun accept(chunk: String): String = buildString {
+        for (char in chunk) {
+            when {
+                discarding -> {
+                    tail.append(char)
+                    if (tail.length > closing.length) tail.deleteCharAt(0)
+                    if (tail.toString() == closing) { discarding = false; tail.clear() }
+                }
+                collecting -> {
+                    frame.append(char)
+                    if (frame.endsWith(closing)) {
+                        if (completedFrame == null && !invalidFrame) completedFrame = frame.toString()
+                        else invalidFrame = true
+                        frame.clear()
+                        collecting = false
+                        afterFrameOnLine = true
+                    } else if (frame.length > maxFrameLength) {
+                        invalidFrame = true
+                        frame.clear()
+                        collecting = false
+                        discarding = true
+                    }
+                }
+                afterFrameOnLine -> {
+                    if (char == '\n') {
+                        append(char)
+                        afterFrameOnLine = false
+                        lineWhitespace = true
+                    } else if (char != ' ' && char != '\t' && char != '\r') invalidFrame = true
+                }
+                prefix.isNotEmpty() -> {
+                    prefix.append(char)
+                    if (opening == prefix.toString()) {
+                        collecting = true
+                        frame.append(prefix)
+                        prefix.clear()
+                    } else if (!opening.startsWith(prefix.toString())) {
+                        append(prefix)
+                        lineWhitespace = prefix.lastOrNull() == '\n'
+                        ticks = 0
+                        prefix.clear()
+                    }
+                }
+                char == '<' && lineWhitespace && !fenced -> prefix.append(char)
+                else -> {
+                    append(char)
+                    if (char == '\n') { lineWhitespace = true; ticks = 0 }
+                    else if (lineWhitespace && char == '`') {
+                        if (++ticks == 3) { fenced = !fenced; lineWhitespace = false }
+                    } else if (ticks > 0 || (char != ' ' && char != '\t' && char != '\r')) {
+                        lineWhitespace = false
+                        ticks = 0
+                    }
+                }
+            }
+        }
+    }
+
+    fun finish(): String {
+        if (collecting || discarding || prefix.startsWith("<fcc")) invalidFrame = true
+        val visibleTail = if (invalidFrame) "" else prefix.toString()
+        frame.clear()
+        prefix.clear()
+        return visibleTail
+    }
+}
