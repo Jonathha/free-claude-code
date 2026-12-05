@@ -33,3 +33,10 @@ Standalone Android port of [`Jonathha/free-claude-code`](https://github.com/Jona
 - **GitHub Copilot (`github_copilot`)**: Upstream depends on the desktop `github-copilot-sdk` binary (not available for Android ARM64). Use **OpenRouter**, **NVIDIA NIM**, **Gemini**, or **Groq** on mobile.
 - **Google Vertex AI (`vertex`)**: Desktop `gcloud auth` ADC cannot run natively without desktop tools; supply an OAuth access token or use **Gemini** (`generativelanguage.googleapis.com`) with an AI Studio API key.
 - **OpenAI / ChatGPT Codex (`openai`)**: Browser OAuth callback CLI flow requires a desktop browser session; paste an access token or use **OpenAI API** / **OpenRouter** / **Groq**.
+
+## Conversation workspaces and execution limits
+
+- Each conversation has a separate workspace and internal transcript. File tools check canonical paths against their workspace. The local shell still shares the app UID: setting its cwd, HOME, or process group is **not** an OS-enforced filesystem sandbox. Do not run untrusted shell code. The existing credential-vault terminal block remains in force.
+- Conversation-local shell commands use a dedicated process session where supported. Cancellation and timeouts attempt to terminate the verified process group. This does not cover processes that create their own sessions, an unavailable group leader, or remote Shizuku execution. Full isolation and remote cancellation require a separate execution architecture and Android validation.
+- Successful transcript checkpoints retain up to 12 recent compaction backups within a target of 128 MiB per conversation (at least the newest backup is retained). Original chat messages, the live transcript and tool activity details are not pruned by this policy. Deleting a conversation removes its agent workspace.
+- File search supports literal text, optional RE2 expressions, filename glob and up to three surrounding lines. Results explicitly indicate scan limits; absence in a partial result is not proof of absence.
