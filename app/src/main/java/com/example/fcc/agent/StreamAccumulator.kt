@@ -2,6 +2,7 @@ package com.example.fcc.agent
 
 import com.example.fcc.proxy.WireTranslators.jsonPrimitiveOrNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
 internal class StreamAccumulator(
@@ -10,7 +11,11 @@ internal class StreamAccumulator(
     val thinkingText: StringBuilder,
     val steps: MutableList<AgentStepRecord>,
     val emitProgress: (AgentPhase, String) -> Unit,
+    private val publicActivityCarry: DeepSeekPublicActivityCarry? = null,
 ) {
+    private var receivedMessageStart = false
+    private var deepSeekPublicProgress = false
+    internal val canCarryDeepSeekActivity: Boolean get() = deepSeekPublicProgress && publicActivityCarry != null
     val initialStepCount = steps.size
     val publicActivityParser = AgentPublicActivityParser()
     var activePublicActivityId: String? = null
@@ -46,6 +51,11 @@ internal class StreamAccumulator(
 
     fun handle(evt: JsonObject) {
         when (evt["type"]?.jsonPrimitiveOrNull()?.contentOrNull) {
+            "message_start" -> if (!receivedMessageStart) {
+                receivedMessageStart = true
+                deepSeekPublicProgress = evt[DEEPSEEK_PUBLIC_PROGRESS_STREAM] == JsonPrimitive(true)
+                activePublicActivityId = publicActivityCarry?.start(deepSeekPublicProgress, steps)
+            }
             "content_block_start" -> handleBlockStart(evt)
             "content_block_delta" -> handleBlockDelta(evt)
             "content_block_stop" -> handleBlockStop(evt)
@@ -65,7 +75,11 @@ internal class StreamAccumulator(
             activeBlocks.values.none { it.type == "tool_use" } && errorMessage == null) {
             stopReason = "incomplete_work"
         }
-        finishPublicActivity()
+        if (!receivedMessageStart) publicActivityCarry?.start(isDeepSeek = false, steps)
+        val completeToolBoundary = stopReason == "tool_use" && errorMessage == null &&
+            toolCalls.any { it.validationError == null } && activeBlocks.values.none { it.type == "tool_use" }
+        if (publicActivityCarry?.hold(activePublicActivityId, deepSeekPublicProgress, completeToolBoundary) != true)
+            finishPublicActivity()
         activeBlocks.values.filter { it.type == "tool_use" }.forEach { unfinished ->
             toolCalls += unfinished.toParsedToolCall(unfinished = true)
         }

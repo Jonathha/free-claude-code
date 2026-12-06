@@ -18,6 +18,7 @@ internal class AgentRunState(
         saveCompletedTranscript(safe, completedToolIds)
     }
     fun archive(messages: List<kotlinx.serialization.json.JsonObject>) = saveArchive(withoutProjectMemoryTools(messages))
+    val publicActivityCarry = DeepSeekPublicActivityCarry()
     val visibleText = StringBuilder()
     val thinkingText = StringBuilder()
     val steps = mutableListOf<AgentStepRecord>()

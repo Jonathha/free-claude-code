@@ -39,6 +39,7 @@ internal suspend fun AgentOrchestratorEngine.runSingleAgentTurn(
         visibleText = state.visibleText,
         thinkingText = state.thinkingText,
         steps = state.steps,
+        publicActivityCarry = state.publicActivityCarry,
         emitProgress = { phase, label -> state.emit(phase, label) },
     )
     if (turnOutcome.errorMessage != null) {

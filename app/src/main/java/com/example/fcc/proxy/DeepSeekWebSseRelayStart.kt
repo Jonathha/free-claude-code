@@ -1,5 +1,6 @@
 package com.example.fcc.proxy
 
+import com.example.fcc.agent.DEEPSEEK_PUBLIC_PROGRESS_STREAM
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -12,6 +13,7 @@ internal suspend fun DeepSeekWebSseRelayState.start() {
 
 private fun DeepSeekWebSseRelayState.messageStartJson(): String = buildJsonObject {
     put("type", "message_start")
+    if (hideNativeThinking) put(DEEPSEEK_PUBLIC_PROGRESS_STREAM, true)
     put("message", buildJsonObject {
         put("id", msgId)
         put("type", "message")

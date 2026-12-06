@@ -12,7 +12,7 @@ internal fun StreamAccumulator.handleBlockStart(evt: JsonObject) {
     when (blockType) {
         "tool_use" -> {
             flushPublicActivityText()
-            finishPublicActivity()
+            if (!canCarryDeepSeekActivity) finishPublicActivity()
             val toolId = block["id"]?.jsonPrimitiveOrNull()?.contentOrNull
                 ?.takeIf { it.isNotBlank() }
                 ?: "toolu_${UUID.randomUUID().toString().take(10)}"
