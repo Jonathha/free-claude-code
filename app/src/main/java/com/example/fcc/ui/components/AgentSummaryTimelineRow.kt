@@ -13,7 +13,7 @@ internal fun AgentSummaryTimelineRow(step: AgentStepRecord, showBottomLine: Bool
         .then(if (hasActivityDetails(step)) Modifier.clickable { onOpen(step) } else Modifier)) {
         AgentSummaryTimelineRail(step, showBottomLine, highlightLine)
         Spacer(Modifier.width(12.dp))
-        AgentSummaryStepContent(step, Modifier.weight(1f))
+        AgentSummaryStepContent(step, Modifier.weight(1f), running = highlightLine)
     }
 }
 

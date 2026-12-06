@@ -16,15 +16,17 @@ import com.example.fcc.agent.*
 import com.example.ui.theme.LocalFccColors
 
 @Composable
-internal fun AgentSummaryStepContent(step: AgentStepRecord, modifier: Modifier) {
+internal fun AgentSummaryStepContent(step: AgentStepRecord, modifier: Modifier, running: Boolean = false) {
     val colors = LocalFccColors.current
     Column(modifier.heightIn(min = 44.dp).padding(top = 2.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(activityTitle(step), style = MaterialTheme.typography.bodyLarge.copy(
                 fontSize = 16.sp, lineHeight = 24.sp, fontWeight = if (isSummaryNote(step)) FontWeight.Normal else FontWeight.SemiBold),
                 color = colors.textStrong,
-                maxLines = Int.MAX_VALUE,
-                overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                maxLines = if (isSummaryNote(step)) Int.MAX_VALUE else 2,
+                overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).then(
+                    if (running) Modifier.agentActivityShimmer(colors.muted, colors.textStrong) else Modifier,
+                ))
             if (step.status == AgentStepStatus.ERROR && !isSummaryNote(step)) Icon(Icons.Default.Warning, "Falhou", tint = colors.error, modifier = Modifier.size(15.dp))
             if (hasActivityDetails(step)) Icon(Icons.Default.ChevronRight, null, tint = colors.muted, modifier = Modifier.size(16.dp))
         }

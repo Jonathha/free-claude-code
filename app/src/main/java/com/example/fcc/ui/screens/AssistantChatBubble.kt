@@ -148,7 +148,7 @@ internal fun AssistantChatBubble(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (!message.isStreaming && message.agentSteps.isEmpty()) {
-            AssistantThinkingSection(message = message)
+            AssistantThinkingSection(message = message, onOpenSummary = onOpenSummary)
         }
         if (message.isError) {
             AssistantErrorSection(message = message, onConnectAccount = onConnectAccount)
