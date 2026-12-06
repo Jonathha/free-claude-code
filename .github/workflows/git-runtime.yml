@@ -7,18 +7,6 @@ on:
         description: Run the Android emulator tests
         type: boolean
         default: false
-  push:
-    branches: [main]
-    paths:
-      - 'tools/git-runtime/**'
-      - '.github/workflows/git-runtime.yml'
-      - 'app/build.gradle.kts'
-      - 'settings.gradle.kts'
-      - 'gradle.properties'
-      - 'gradle/libs.versions.toml'
-      - 'app/src/**'
-      - 'build.gradle.kts'
-      - 'gradle/wrapper/**'
 
 permissions:
   contents: read
