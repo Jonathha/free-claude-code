@@ -17,7 +17,9 @@ internal suspend fun AgentOrchestratorEngine.runSingleAgentTurn(
     allowTokenContinuation: Boolean,
 ): TurnStep {
     val cfg = configProvider()
-    val instructions = agentInstructionBlocks(cfg, state.hasInvestigationResult)
+    val instructions = withAgentEngineeringGuidance(
+        agentInstructionBlocks(cfg, state.hasInvestigationResult),
+    )
     compactActiveConversation(systemPrompt, toolsSchema, conversation, state, instructions)
     val requestPayload = buildAgentRequestPayload(
         model = cfg.model,

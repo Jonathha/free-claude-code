@@ -1,6 +1,8 @@
 package com.example.fcc.auth
 
 import com.example.fcc.agent.AGENT_CUSTOMIZATION_HEADER
+import com.example.fcc.agent.AGENT_ENGINEERING_GUIDANCE
+import com.example.fcc.agent.AGENT_ENGINEERING_HEADER
 import com.example.fcc.agent.AGENT_INVESTIGATION_HEADER
 import com.example.fcc.agent.AGENT_RESEARCH_HEADER
 import com.example.fcc.agent.projectMemoryToolCallIds
@@ -135,6 +137,7 @@ internal fun deepSeekAgentInstructionBlocks(
         if (obj["type"]?.jsonPrimitiveOrNull()?.contentOrNull != "text") return@mapNotNull null
         val text = obj["text"]?.jsonPrimitiveOrNull()?.contentOrNull ?: return@mapNotNull null
         when (text.substringBefore('\n')) {
+            AGENT_ENGINEERING_HEADER -> text.takeIf { it == AGENT_ENGINEERING_GUIDANCE }
             AGENT_CUSTOMIZATION_HEADER -> text
             AGENT_INVESTIGATION_HEADER -> text.takeIf { includeInvestigation }
             else -> null
