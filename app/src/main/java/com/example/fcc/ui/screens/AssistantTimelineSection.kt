@@ -70,7 +70,11 @@ internal fun AssistantTimelineSection(
         message.agentSteps.isNotEmpty() &&
         message.agentSteps.none { it.status == AgentStepStatus.RUNNING } &&
         message.activePhase != AgentPhase.IDLE &&
-        message.activePhase != AgentPhase.STREAMING_FINAL
+        message.activePhase != AgentPhase.STREAMING_FINAL &&
+        message.activePhase != AgentPhase.COMPLETED &&
+        message.activePhase != AgentPhase.FAILED &&
+        message.activePhase != AgentPhase.CANCELLED
+    val tailGrouped = showTail && items.lastOrNull() is AssistantTimelineItem.Activity
 
     if (items.isEmpty() && !showTail) return
 
@@ -78,26 +82,28 @@ internal fun AssistantTimelineSection(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        items.forEach { item ->
+        items.forEachIndexed { index, item ->
             when (item) {
                 is AssistantTimelineItem.Text -> ChatMarkdownContent(
                     text = item.text,
                     isStreaming = message.isStreaming,
                 )
                 is AssistantTimelineItem.Activity -> {
+                    val groupOwnsTail = tailGrouped && index == items.lastIndex
                     val running = message.isStreaming &&
-                        item.steps.any { it.status == AgentStepStatus.RUNNING }
+                        (groupOwnsTail || item.steps.any { it.status == AgentStepStatus.RUNNING })
                     AgentBackgroundStatusBar(
                         steps = item.steps,
                         activePhase = message.activePhase,
-                        activePhaseLabel = item.steps.lastOrNull { it.status == AgentStepStatus.RUNNING }?.let { com.example.fcc.ui.components.activityTitle(it) }.orEmpty(),
+                        activePhaseLabel = if (groupOwnsTail) message.activePhaseLabel else
+                            item.steps.lastOrNull { it.status == AgentStepStatus.RUNNING }?.let { com.example.fcc.ui.components.activityTitle(it) }.orEmpty(),
                         isStreaming = running,
                         onClick = onOpenSummary,
                     )
                 }
             }
         }
-        if (showTail) {
+        if (showTail && !tailGrouped) {
             AgentBackgroundStatusBar(
                 steps = emptyList(),
                 activePhase = message.activePhase,
