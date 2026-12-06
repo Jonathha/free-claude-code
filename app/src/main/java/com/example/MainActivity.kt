@@ -1,6 +1,9 @@
 package com.example
 
 import android.os.Bundle
+import android.os.SystemClock
+import android.view.MotionEvent
+import com.example.fcc.diagnostics.DiagnosticLog
 import androidx.activity.OnBackPressedCallback
 import androidx.core.view.WindowCompat
 import com.example.fcc.setup.EnvironmentInstaller
@@ -14,6 +17,7 @@ private const val ENABLE_SETUP_SCREEN = false
 class MainActivity : ComponentActivity() {
     private var setupScreen: SetupScreen? = null
     private var setupBack: OnBackPressedCallback? = null
+    private var lastSlowTouchLogAt: Long? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -42,6 +46,27 @@ class MainActivity : ComponentActivity() {
         setupScreen = null
         enableEdgeToEdge()
         setContent { FccAppRoot() }
+    }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        val start = SystemClock.uptimeMillis()
+        val action = event.actionMasked
+        val deliveryDelay = (start - event.eventTime).coerceAtLeast(0L)
+        val handled = super.dispatchTouchEvent(event)
+        val duration = SystemClock.uptimeMillis() - start
+        if (deliveryDelay >= 250L || duration >= 100L ||
+            (!handled && action == MotionEvent.ACTION_DOWN)) {
+            val now = SystemClock.uptimeMillis()
+            val last = lastSlowTouchLogAt
+            if (last == null || now - last >= 2000L) {
+                lastSlowTouchLogAt = now
+                DiagnosticLog.record("WARN", "UI", "Toque anormal | ação: " +
+                    MotionEvent.actionToString(action) + " | atraso: " + deliveryDelay +
+                    " ms | processamento: " + duration + " ms | tratado: " + handled +
+                    " | foco: " + hasWindowFocus())
+            }
+        }
+        return handled
     }
 
     override fun onDestroy() {
