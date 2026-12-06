@@ -6,10 +6,11 @@ import com.example.fcc.agent.AgentStepStatus
 
 internal fun summaryProgressSteps(text: String, steps: List<AgentStepRecord>): List<AgentStepRecord> {
     val result = mutableListOf<AgentStepRecord>()
+    val hasExplicitNotes = steps.any { it.toolName == "progress_note" }
     var cursor = 0
     for (step in steps) {
         val offset = step.textOffset.coerceIn(cursor, text.length)
-        if (!isSummaryNote(step)) {
+        if (!hasExplicitNotes && !isSummaryNote(step)) {
             val note = text.substring(cursor, offset).trim()
             if (note.length in 1..240 && !note.contains('`') && !note.contains('\n') && !note.contains('\r')) {
                 result += AgentStepRecord(
@@ -23,7 +24,7 @@ internal fun summaryProgressSteps(text: String, steps: List<AgentStepRecord>): L
             }
             cursor = offset
         }
-        if (!isSummaryNote(step)) result += step
+        result += step
     }
     return result.ifEmpty { steps.takeLast(1) }
 }

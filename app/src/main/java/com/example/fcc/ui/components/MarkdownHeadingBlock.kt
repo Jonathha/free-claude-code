@@ -8,23 +8,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.ui.theme.EditorialBodyStyle
+import com.example.ui.theme.AssistantBodyStyle
 import com.example.ui.theme.FccSemanticColors
 
 @Composable
 internal fun MarkdownHeadingBlock(level: Int, text: String, colors: FccSemanticColors) {
     val headingStyle = when (level) {
-        1 -> EditorialBodyStyle.copy(
-            fontSize = 20.sp,
-            lineHeight = 27.sp,
+        1 -> AssistantBodyStyle.copy(
+            fontSize = 19.sp,
+            lineHeight = 25.sp,
             fontWeight = FontWeight.Bold,
         )
-        2 -> EditorialBodyStyle.copy(
-            fontSize = 18.sp,
-            lineHeight = 25.sp,
+        2 -> AssistantBodyStyle.copy(
+            fontSize = 17.5.sp,
+            lineHeight = 24.sp,
             fontWeight = FontWeight.SemiBold,
         )
-        else -> EditorialBodyStyle.copy(
+        else -> AssistantBodyStyle.copy(
             fontSize = 16.5.sp,
             lineHeight = 23.sp,
             fontWeight = FontWeight.SemiBold,

@@ -11,7 +11,8 @@ internal fun agentActivityLabel(
     }
     if (steps.isEmpty()) return activePhaseLabel.ifBlank { "Tarefa local concluída" }
     val tools = steps.filterNot { isSummaryNote(it) }
-    if (tools.isEmpty()) return if (steps.last().status == AgentStepStatus.ERROR) "Análise interrompida" else "Análise concluída"
+    if (tools.isEmpty()) return if (steps.last().status == AgentStepStatus.ERROR) "Análise interrompida"
+        else steps.lastOrNull { it.toolName == "progress_note" }?.title ?: "Análise concluída"
     fun countFiles(names: Set<String>) = tools.filter { it.toolName in names && it.status == AgentStepStatus.DONE }
         .map { it.filePath.ifBlank { it.detail.ifBlank { it.id } } }.distinct().size
     val edited = countFiles(setOf("edit_file", "write_file"))

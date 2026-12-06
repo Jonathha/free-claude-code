@@ -191,7 +191,7 @@ class AgentSystemTest {
                         if (step == 1) {
                             write("event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"m1\",\"type\":\"message\",\"role\":\"assistant\",\"content\":[]}}\n\n")
                             write("event: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\n")
-                            write("event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"Vou salvar o arquivo solicitado.\"}}\n\n")
+                            write("event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"[[FCC_ACTIVITY: Preparando a operação]]\\nVou salvar o arquivo solicitado.\"}}\n\n")
                             write("event: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":0}\n\n")
                             write("event: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":1,\"content_block\":{\"type\":\"tool_use\",\"id\":\"toolu_write_1\",\"name\":\"write_file\",\"input\":{}}}\n\n")
                             write("event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":1,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\\\"path\\\":\\\"multi_step.txt\\\",\\\"content\\\":\\\"ok_multi_step\\\"}\"}}\n\n")
@@ -229,8 +229,12 @@ class AgentSystemTest {
                 }
             )
             val snapshots = mutableListOf<AgentPhase>()
+            var activitySeenWhileRunning = false
             val finalSnap = orchestrator.runTurn(initialMessages) { snap ->
                 snapshots += snap.phase
+                if (snap.steps.any { it.toolName == "progress_note" && it.status == AgentStepStatus.RUNNING }) {
+                    activitySeenWhileRunning = true
+                }
             }
 
             assertTrue(finalSnap.isFinished)
@@ -239,8 +243,13 @@ class AgentSystemTest {
             assertEquals(2, callCounter.get())
             assertTrue(finalSnap.text.contains("Vou salvar o arquivo solicitado."))
             assertTrue(finalSnap.text.contains("Arquivo salvo e verificado!"))
-            assertEquals(1, finalSnap.steps.size)
-            assertEquals(AgentStepStatus.DONE, finalSnap.steps.first().status)
+            assertEquals(2, finalSnap.steps.size)
+            assertEquals("progress_note", finalSnap.steps.first().toolName)
+            assertEquals("Preparando a operação", finalSnap.steps.first().title)
+            assertTrue(activitySeenWhileRunning)
+            assertTrue(finalSnap.steps.all { it.status == AgentStepStatus.DONE })
+            assertFalse(finalSnap.text.contains("FCC_ACTIVITY"))
+            assertFalse(receivedBodies[1].contains("Preparando a operação"))
             assertTrue(File(assets.workspaceDir, "multi_step.txt").readText() == "ok_multi_step")
             assertTrue(receivedBodies[1].contains("toolu_write_1"))
             assertTrue(receivedBodies[1].contains("tool_result"))

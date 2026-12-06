@@ -133,7 +133,7 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
                 sourceAsAnthropic,
                 includeInvestigation = follow?.investigationSeen != true,
                 clearCustomization = follow?.customizationApplied == true,
-                includeEffortGuide = follow?.effortGuideSeen != true,
+                includeEffortGuide = firstLocalRequest || follow?.effortGuideSeen != true,
             )
             val promptText = if (follow != null) {
                 logBuffer.info("DeepSeek-Web", "[$reqId] continuando chat existente (${follow.newTurns.size} mensagem(ns) nova(s)).")

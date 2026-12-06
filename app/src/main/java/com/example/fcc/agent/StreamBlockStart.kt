@@ -11,6 +11,8 @@ internal fun StreamAccumulator.handleBlockStart(evt: JsonObject) {
     val blockType = block["type"]?.jsonPrimitiveOrNull()?.contentOrNull ?: "text"
     when (blockType) {
         "tool_use" -> {
+            flushPublicActivityText()
+            finishPublicActivity()
             val toolId = block["id"]?.jsonPrimitiveOrNull()?.contentOrNull
                 ?.takeIf { it.isNotBlank() }
                 ?: "toolu_${UUID.randomUUID().toString().take(10)}"
@@ -45,6 +47,7 @@ internal fun StreamAccumulator.handleBlockStart(evt: JsonObject) {
             emitProgress(AgentPhase.PLANNING_STEP, redact(title))
         }
         "thinking" -> {
+            flushPublicActivityText()
             activeBlocks[index] = StreamActiveBlock("thinking", "", "", UUID.randomUUID().toString())
         }
         else -> {

@@ -8,6 +8,7 @@ import android.speech.tts.UtteranceProgressListener
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -21,6 +22,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import com.example.fcc.agent.PreviewArtifactRecord
 import com.example.fcc.ui.ChatUiMessage
+import com.example.fcc.ui.components.AgentBackgroundStatusBar
 import kotlinx.coroutines.delay
 import java.util.Locale
 
@@ -142,7 +144,7 @@ internal fun AssistantChatBubble(
     }
 
     Column(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (message.agentSteps.none { it.iconKind == com.example.fcc.agent.AgentStepIconKind.THINKING }) {
@@ -156,7 +158,13 @@ internal fun AssistantChatBubble(
                 message.thinking.isEmpty() &&
                 message.agentSteps.isEmpty() &&
                 message.previewArtifacts.isEmpty()
-            AssistantWaitingIndicator(waitingFirstToken = waitingFirstToken)
+            if (waitingFirstToken) {
+                AgentBackgroundStatusBar(
+                    steps = emptyList(), activePhase = message.activePhase,
+                    activePhaseLabel = message.activePhaseLabel.ifBlank { "Recebendo solicitação" },
+                    isStreaming = true, onClick = onOpenSummary,
+                )
+            }
             AssistantTimelineSection(message = message, onOpenSummary = onOpenSummary)
             AssistantPreviewSection(message = message, onOpenPreview = onOpenPreview)
             if (!message.isStreaming && message.text.isNotBlank()) {

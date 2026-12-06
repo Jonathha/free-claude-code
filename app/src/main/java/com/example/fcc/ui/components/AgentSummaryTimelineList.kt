@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.fcc.agent.AgentPhase
 import com.example.fcc.agent.AgentStepRecord
+import com.example.fcc.agent.AgentStepStatus
 
 @Composable
 internal fun AgentSummaryTimelineList(
@@ -19,6 +20,9 @@ internal fun AgentSummaryTimelineList(
             val isLastItem = idx == steps.lastIndex && !isStreaming
             AgentSummaryTimelineRow(step, !isLastItem, isStreaming && idx == steps.lastIndex, onOpen)
         }
-        if (isStreaming) item(key = "active_tail") { AgentSummaryActiveTail(activePhase, activePhaseLabel) }
+        if (isStreaming && steps.none { it.status == AgentStepStatus.RUNNING } &&
+            activePhase != AgentPhase.STREAMING_FINAL && activePhase != AgentPhase.COMPLETED &&
+            activePhase != AgentPhase.FAILED && activePhase != AgentPhase.CANCELLED
+        ) item(key = "active_tail") { AgentSummaryActiveTail(activePhase, activePhaseLabel) }
     }
 }

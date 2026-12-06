@@ -17,7 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
-import com.example.ui.theme.EditorialBodyStyle
+import com.example.ui.theme.AssistantBodyStyle
 import com.example.ui.theme.FccSemanticColors
 
 @Composable
@@ -39,7 +39,7 @@ internal fun MarkdownQuoteBlock(text: String, colors: FccSemanticColors) {
         Spacer(modifier = Modifier.width(12.dp))
         Text(
             text = styled,
-            style = EditorialBodyStyle.copy(fontStyle = FontStyle.Italic),
+            style = AssistantBodyStyle.copy(fontStyle = FontStyle.Italic),
             color = colors.textStrong.copy(alpha = 0.88f),
             modifier = Modifier.weight(1f),
         )

@@ -13,7 +13,7 @@ internal fun buildInlineMarkdownString(
     val len = raw.length
     while (i < len) {
         val next = appendInlineCode(raw, i, codeBg, codeFg)
-            ?: appendInlineBold(raw, i)
+            ?: appendInlineBold(raw, i, codeFg)
             ?: appendInlineItalic(raw, i)
         if (next != null) {
             i = next

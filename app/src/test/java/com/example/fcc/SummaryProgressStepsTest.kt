@@ -41,10 +41,20 @@ class SummaryProgressStepsTest {
         val raw = AgentStepRecord(title = "private", resultDetail = "private")
         val unknown = AgentStepRecord(id = "unknown", title = "Outra ferramenta",
             toolName = "custom_tool", detail = "resultado")
-        assertEquals(listOf(unknown), summaryProgressSteps("", listOf(raw, unknown)))
+        assertEquals(listOf(raw, unknown), summaryProgressSteps("", listOf(raw, unknown)))
         assertTrue(hasActivityDetails(unknown))
         assertEquals(unknown.title, activityTitle(unknown))
         assertEquals(listOf(raw), summaryProgressSteps("", listOf(raw)))
+    }
+
+    @Test fun explicitProgressKeepsRealStagesAndDoesNotReclassifyAnswer() {
+        val first = AgentStepRecord(id = "a", title = "Conferindo informações",
+            toolName = "progress_note", status = AgentStepStatus.DONE)
+        val second = tool("b", 9)
+        val rows = summaryProgressSteps("Resposta.", listOf(first, second))
+        assertEquals(listOf(first, second), rows)
+        assertEquals(first.title, activityTitle(first))
+        assertFalse(hasActivityDetails(first))
     }
 
     @Test fun repeatedAndInvalidOffsetsDoNotDuplicateNotes() {

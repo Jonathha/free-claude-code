@@ -33,12 +33,12 @@ internal fun AnnotatedString.Builder.appendInlineCode(
     return i + 1
 }
 
-internal fun AnnotatedString.Builder.appendInlineBold(raw: String, i: Int): Int? {
+internal fun AnnotatedString.Builder.appendInlineBold(raw: String, i: Int, strongFg: Color = Color.Unspecified): Int? {
     if (!raw.startsWith("**", i)) return null
     val close = raw.indexOf("**", i + 2)
     if (close > i + 1) {
         val inner = raw.substring(i + 2, close)
-        pushStyle(SpanStyle(fontWeight = FontWeight.Bold))
+        pushStyle(SpanStyle(fontWeight = FontWeight.Bold, color = strongFg))
         append(inner)
         pop()
         return close + 2

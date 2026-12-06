@@ -11,8 +11,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.example.ui.theme.EditorialBodyStyle
+import com.example.ui.theme.AssistantBodyStyle
 import com.example.ui.theme.FccSemanticColors
+import com.example.ui.theme.FccDarkText
+import com.example.ui.theme.FccLightText
 
 @Composable
 internal fun MarkdownNumberedBlock(items: List<Pair<Int, String>>, colors: FccSemanticColors) {
@@ -29,7 +31,7 @@ internal fun MarkdownNumberedBlock(items: List<Pair<Int, String>>, colors: FccSe
                 DisableSelection {
                     Text(
                         text = "$num.",
-                        style = EditorialBodyStyle,
+                        style = AssistantBodyStyle,
                         color = colors.muted,
                         modifier = Modifier.padding(start = 2.dp),
                     )
@@ -39,8 +41,8 @@ internal fun MarkdownNumberedBlock(items: List<Pair<Int, String>>, colors: FccSe
                         val styled = rememberInlineMarkdown(text, colors.panelStrong, colors.textStrong)
                         Text(
                             text = styled,
-                            style = EditorialBodyStyle,
-                            color = colors.textStrong,
+                            style = AssistantBodyStyle,
+                            color = if (colors.isDark) FccDarkText else FccLightText,
                         )
                     }
                 }

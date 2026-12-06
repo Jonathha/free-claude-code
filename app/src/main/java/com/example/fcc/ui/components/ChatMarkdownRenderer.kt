@@ -51,7 +51,7 @@ fun ChatMarkdownContent(
         SelectionContainer {
             Column(
                 modifier = modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 blocks.forEach { block ->
                     MarkdownBlockView(block = block, colors = colors)

@@ -7,6 +7,12 @@ import kotlinx.serialization.json.contentOrNull
 internal fun StreamAccumulator.applyTextDelta(delta: JsonObject) {
     val chunk = delta["text"]?.jsonPrimitiveOrNull()?.contentOrNull.orEmpty()
     if (chunk.isEmpty()) return
+    publicActivityParser.accept(chunk, { appendVisibleText(it) }, { reportPublicActivity(it) })
+}
+
+internal fun StreamAccumulator.appendVisibleText(chunk: String) {
+    if (chunk.isEmpty()) return
+    if (chunk.isNotBlank()) finishPublicActivity()
     if (!separatedParagraphForTurn && visibleText.isNotEmpty()) {
         val tail = visibleText.takeLast(2).toString()
         if (!tail.endsWith("\n\n") && !chunk.startsWith("\n")) {

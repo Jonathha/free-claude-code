@@ -10,7 +10,7 @@ internal fun StreamAccumulator.applyThinkingDelta(index: Int, delta: JsonObject)
     turnThinking.append(chunk)
     thinkingText.append(chunk)
     activeBlocks[index]?.takeIf { it.type == "thinking" }?.let { block ->
-        if (block.buffer.isEmpty()) steps += AgentStepRecord(id = block.stepId, title = "Analisando", textOffset = visibleText.length)
+        if (block.buffer.isEmpty() && activePublicActivityId == null) steps += AgentStepRecord(id = block.stepId, title = "Analisando", textOffset = visibleText.length)
         block.buffer.append(chunk)
     }
     publishDelta(AgentPhase.PLANNING_STEP, turnThinking.length)

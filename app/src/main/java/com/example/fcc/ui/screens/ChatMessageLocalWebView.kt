@@ -1,5 +1,6 @@
 package com.example.fcc.ui.screens
 
+import android.util.Base64
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -43,10 +44,11 @@ internal fun ChatMessageLocalWebView(
                             return true
                         }
 
-                        override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse =
-                            WebResourceResponse("text/plain", "UTF-8", ByteArrayInputStream(ByteArray(0)))
+                        override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
+                            if (request.isForMainFrame && request.url.scheme == "data") null
+                            else WebResourceResponse("text/plain", "UTF-8", ByteArrayInputStream(ByteArray(0)))
                     }
-                    loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
+                    loadData(Base64.encodeToString(html.toByteArray(Charsets.UTF_8), Base64.NO_WRAP), "text/html", "base64")
                 }
             },
             onReset = null,

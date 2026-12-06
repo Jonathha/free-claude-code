@@ -24,6 +24,7 @@ internal suspend fun AgentOrchestratorEngine.executeStreamAttempt(
             }
         }
     } catch (ioe: IOException) {
+        accumulator.finishPublicActivity(interrupted = true)
         if (cancelledFlag.get() || !currentCoroutineContext().isActive) {
             throw CancellationException("Execução cancelada", ioe)
         }

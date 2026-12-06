@@ -11,6 +11,8 @@ internal class StreamAccumulator(
     val steps: MutableList<AgentStepRecord>,
     val emitProgress: (AgentPhase, String) -> Unit,
 ) {
+    val publicActivityParser = AgentPublicActivityParser()
+    var activePublicActivityId: String? = null
     val turnText = StringBuilder()
     val turnThinking = StringBuilder()
     val toolCalls = mutableListOf<ParsedToolCall>()
@@ -41,11 +43,16 @@ internal class StreamAccumulator(
             "content_block_delta" -> handleBlockDelta(evt)
             "content_block_stop" -> handleBlockStop(evt)
             "message_delta" -> handleMessageDelta(evt)
-            "error" -> handleStreamError(evt)
+            "error" -> {
+                handleStreamError(evt)
+                finishPublicActivity()
+            }
         }
     }
 
     fun flushUnfinished() {
+        flushPublicActivityText()
+        finishPublicActivity()
         activeBlocks.values.filter { it.type == "thinking" }.forEach { finishThinkingStep(it) }
         activeBlocks.values.filter { it.type == "tool_use" }.forEach { unfinished ->
             toolCalls += unfinished.toParsedToolCall(unfinished = true)

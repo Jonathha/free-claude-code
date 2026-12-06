@@ -65,7 +65,7 @@ internal fun AssistantTimelineSection(
     val items = remember(message.text, message.agentSteps) {
         buildAssistantTimeline(message.text, message.agentSteps)
     }
-    // Indicador de atividade só existe quando a IA realmente usou ferramenta (há passos).
+    // O estado ativo só aparece quando existe atividade registrada.
     val showTail = message.isStreaming &&
         message.agentSteps.isNotEmpty() &&
         message.agentSteps.none { it.status == AgentStepStatus.RUNNING } &&
@@ -90,7 +90,7 @@ internal fun AssistantTimelineSection(
                     AgentBackgroundStatusBar(
                         steps = item.steps,
                         activePhase = message.activePhase,
-                        activePhaseLabel = item.steps.lastOrNull { it.status == AgentStepStatus.RUNNING }?.title.orEmpty(),
+                        activePhaseLabel = item.steps.lastOrNull { it.status == AgentStepStatus.RUNNING }?.let { com.example.fcc.ui.components.activityTitle(it) }.orEmpty(),
                         isStreaming = running,
                         onClick = onOpenSummary,
                     )

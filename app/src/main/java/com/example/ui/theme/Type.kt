@@ -36,6 +36,8 @@ val EditorialBodyStyle = TextStyle(
     letterSpacing = 0.1.sp,
 )
 
+internal val AssistantBodyStyle = EditorialBodyStyle.copy(fontSize = 16.5.sp, lineHeight = 23.sp)
+
 val Typography = Typography(
     headlineMedium = TextStyle(
         fontFamily = InterFontFamily,
