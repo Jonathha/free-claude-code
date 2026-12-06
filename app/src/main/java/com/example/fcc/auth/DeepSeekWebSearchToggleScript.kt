@@ -4,19 +4,28 @@ package com.example.fcc.auth
 internal val DEEPSEEK_SEARCH_GUARD_JS = """(function() {
   if (typeof window.__fccEnsureSearchOff === 'function') return;
   var clickedButton = null;
-  function findSearchToggle() {
-    var nodes = document.querySelectorAll('.ds-toggle-button[aria-pressed]');
+  function findSearchToggle(scope, selector) {
+    var nodes = scope.querySelectorAll(selector);
     var found = null;
     for (var i = 0; i < nodes.length; i++) {
-      var el = nodes[i], rect = el.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0 || (el.textContent || '').trim() !== 'Search') continue;
-      if (found) return null;
+      var el = nodes[i], rect = el.getBoundingClientRect(), style = getComputedStyle(el);
+      if (rect.width <= 0 || rect.height <= 0 || style.visibility === 'hidden' || style.display === 'none') continue;
+      var labels = [el.getAttribute('aria-label'), el.getAttribute('title'), el.textContent];
+      if (!labels.some(function(label) {
+        return /^(search|web search|pesquisa|pesquisar|buscar|pesquisa na web|buscar na web|搜索|联网搜索)$/i
+          .test((label || '').replace(/\s+/g, ' ').trim());
+      })) continue;
+      if (found) return false;
       found = el;
     }
     return found;
   }
-  window.__fccEnsureSearchOff = function() {
-    var button = findSearchToggle();
+  window.__fccEnsureSearchOff = function(composer) {
+    var legacySelector = '.ds-toggle-button[aria-pressed]';
+    var button = composer
+      ? findSearchToggle(composer, legacySelector + ',button[aria-pressed],[role="button"][aria-pressed]')
+      : null;
+    if (button === null) button = findSearchToggle(document, legacySelector);
     if (!button) return 'missing';
     var pressed = button.getAttribute('aria-pressed');
     if (pressed === 'false') { clickedButton = null; return 'off'; }

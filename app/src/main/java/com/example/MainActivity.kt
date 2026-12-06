@@ -54,8 +54,7 @@ class MainActivity : ComponentActivity() {
         val deliveryDelay = (start - event.eventTime).coerceAtLeast(0L)
         val handled = super.dispatchTouchEvent(event)
         val duration = SystemClock.uptimeMillis() - start
-        if (deliveryDelay >= 250L || duration >= 100L ||
-            (!handled && action == MotionEvent.ACTION_DOWN)) {
+        if (deliveryDelay >= 250L || duration >= 100L) {
             val now = SystemClock.uptimeMillis()
             val last = lastSlowTouchLogAt
             if (last == null || now - last >= 2000L) {

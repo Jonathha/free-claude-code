@@ -157,7 +157,11 @@ internal fun AssistantChatBubble(
                 message.agentSteps.isEmpty() &&
                 message.previewArtifacts.isEmpty()
             AssistantWaitingIndicator(waitingFirstToken = waitingFirstToken)
-            AssistantTimelineSection(message = message, onOpenSummary = onOpenSummary)
+            AssistantTimelineSection(
+                message = message,
+                onOpenSummary = onOpenSummary,
+                onSelectText = onSelectText,
+            )
             AssistantPreviewSection(message = message, onOpenPreview = onOpenPreview)
             if (!message.isStreaming && message.text.isNotBlank()) {
                 AssistantResponseActions(

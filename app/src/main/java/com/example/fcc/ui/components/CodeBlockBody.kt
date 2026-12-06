@@ -18,6 +18,7 @@ import com.example.ui.theme.MonoTextStyle
 
 @Composable
 internal fun CodeBlockBody(block: MarkdownBlock.CodeBlock, colors: FccSemanticColors) {
+    val chunker = remember { CodeBlockChunks() }
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -26,7 +27,7 @@ internal fun CodeBlockBody(block: MarkdownBlock.CodeBlock, colors: FccSemanticCo
     ) {
         SelectionContainer {
             val code = block.code.ifEmpty { if (block.isOpenStream) " " else "" }
-            val chunks = remember(code) { code.split('\n').chunked(32).map { it.joinToString("\n") } }
+            val chunks = remember(code) { chunker.update(code) }
             Column {
                 chunks.forEachIndexed { index, chunk ->
                     val trim = when {
@@ -59,4 +60,33 @@ private fun CodeBlockText(
         color = colors.textStrong.copy(alpha = 0.94f),
         softWrap = false,
     )
+}
+
+
+private class CodeBlockChunks {
+    private var previous = ""
+    private var tailStart = 0
+    private var chunks = listOf("")
+
+    fun update(code: String): List<String> {
+        if (code == previous) return chunks
+        val grows = code.startsWith(previous)
+        val next = if (grows) chunks.dropLast(1).toMutableList() else mutableListOf()
+        var start = if (grows) tailStart else 0
+        var lineCount = 0
+        var newline = code.indexOf('\n', start)
+        while (newline >= 0) {
+            if (++lineCount == 32) {
+                next.add(code.substring(start, newline))
+                start = newline + 1
+                lineCount = 0
+            }
+            newline = code.indexOf('\n', newline + 1)
+        }
+        next.add(code.substring(start))
+        previous = code
+        tailStart = start
+        chunks = next
+        return next
+    }
 }

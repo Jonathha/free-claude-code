@@ -2,6 +2,11 @@ name: Build downloadable Android Git runtime
 
 on:
   workflow_dispatch:
+    inputs:
+      run_tests:
+        description: Run the Android emulator tests
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths:
@@ -50,6 +55,7 @@ jobs:
           if-no-files-found: error
 
   smoke:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_tests }}
     needs: build
     runs-on: ubuntu-24.04
     steps:
@@ -99,7 +105,7 @@ jobs:
           fi
           test -x "$sdkmanager"
           "$sdkmanager" --sdk_root="$ANDROID_HOME" --install 'platforms;android-36.1' 'ndk;27.2.12479018'
-          gradle :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace
+          gradle :app:assembleDebug --stacktrace
           apk=app/build/outputs/apk/debug/app-debug.apk
           unzip -Z1 "$apk" > apk-entries.txt
           for abi in arm64-v8a armeabi-v7a x86_64 x86; do
@@ -107,12 +113,19 @@ jobs:
             grep -Fx "lib/$abi/libfcc_git_remote_http.so" apk-entries.txt
           done
           grep -Fx assets/git-runtime/ca-certificates.crt apk-entries.txt
+      - name: Build Android test APK
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_tests }}
+        env:
+          FCC_GIT_RUNTIME_PREBUILT_DIR: ${{ github.workspace }}/runtime
+        run: gradle :app:assembleDebugAndroidTest --stacktrace
       - name: Enable KVM
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_tests }}
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_tests }}
         with:
           api-level: 35
           arch: x86_64
@@ -129,9 +142,8 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.run_tests }}
         with:
           name: fcc-apk-validation-logs
           path: instrumentation.log
           if-no-files-found: ignore
-

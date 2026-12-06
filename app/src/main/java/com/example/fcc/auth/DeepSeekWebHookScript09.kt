@@ -18,7 +18,7 @@ internal val DEEPSEEK_HOOK_PART_9 = """      function check(expired) {
             return;
           }
           var searchState = typeof window.__fccEnsureSearchOff === 'function'
-            ? window.__fccEnsureSearchOff() : 'missing';
+            ? window.__fccEnsureSearchOff(findComposerBox(ta)) : 'missing';
           if (searchState !== 'off') {
             if (expired) fail('Não foi possível confirmar o modo Search desativado (' + searchState + ').');
             return;

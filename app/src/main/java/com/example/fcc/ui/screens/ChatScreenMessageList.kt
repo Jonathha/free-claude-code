@@ -28,6 +28,7 @@ import com.example.fcc.ui.components.ConnectInitialTarget
 import com.example.fcc.ui.components.prewarmChatMarkdown
 import com.example.ui.theme.LocalFccColors
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
@@ -56,9 +57,13 @@ internal fun ColumnScope.ChatScreenMessageList(
         val snapshot = messages
         withContext(Dispatchers.Default) {
             // Newest first: those are the ones on screen right after opening a conversation.
+            var warmed = 0
             for (msg in snapshot.asReversed()) {
+                ensureActive()
                 if (msg.role == "user" || msg.isStreaming || msg.isError) continue
+                if (warmed++ >= 12) break
                 buildAssistantTimeline(msg.text, msg.agentSteps).forEach { item ->
+                    ensureActive()
                     if (item is AssistantTimelineItem.Text) {
                         prewarmChatMarkdown(item.text, colors.panelStrong, colors.textStrong)
                     }
@@ -78,9 +83,16 @@ internal fun ColumnScope.ChatScreenMessageList(
         val target = messages.indexOfLast { it.role == "user" }
         if (target < 0) return@LaunchedEffect
         listState.scrollToItem(target)
+        val anchorIndex = listState.firstVisibleItemIndex
+        val anchorOffset = listState.firstVisibleItemScrollOffset
         // Com o último turno medido, o espaço final deixa a mensagem encostar no topo.
         snapshotFlow { viewportPx.intValue > 0 && pinIds.all { itemHeights.containsKey(it) } }.first { it }
-        listState.scrollToItem(target)
+        if (!listState.isScrollInProgress &&
+            listState.firstVisibleItemIndex == anchorIndex &&
+            listState.firstVisibleItemScrollOffset == anchorOffset
+        ) {
+            listState.scrollToItem(target)
+        }
     }
     LazyColumn(
         state = listState,
