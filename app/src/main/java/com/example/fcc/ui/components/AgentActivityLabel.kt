@@ -10,8 +10,8 @@ internal fun agentActivityLabel(
             ?: activePhase.defaultLabel.ifBlank { "Processando tarefa" }
     }
     if (steps.isEmpty()) return activePhaseLabel.ifBlank { "Tarefa local concluída" }
-    val tools = steps.filter { it.iconKind != AgentStepIconKind.THINKING }
-    if (tools.isEmpty()) return steps.last().title.ifBlank { "Análise concluída" }
+    val tools = steps.filterNot { isSummaryNote(it) }
+    if (tools.isEmpty()) return if (steps.last().status == AgentStepStatus.ERROR) "Análise interrompida" else "Análise concluída"
     fun countFiles(names: Set<String>) = tools.filter { it.toolName in names && it.status == AgentStepStatus.DONE }
         .map { it.filePath.ifBlank { it.detail.ifBlank { it.id } } }.distinct().size
     val edited = countFiles(setOf("edit_file", "write_file"))
@@ -31,7 +31,11 @@ internal fun agentActivityLabel(
         .replaceFirstChar { it.uppercase() }.ifBlank { tools.last().title }
 }
 
+internal fun isSummaryNote(step: AgentStepRecord): Boolean =
+    step.iconKind == AgentStepIconKind.THINKING && (step.toolName.isBlank() || step.toolName == "progress_note")
+
 internal fun activityTitle(step: AgentStepRecord): String {
+    if (isSummaryNote(step)) return if (step.toolName == "progress_note") step.title else if (step.status == AgentStepStatus.RUNNING) "Analisando" else if (step.status == AgentStepStatus.ERROR) "Análise interrompida" else "Análise concluída"
     if (step.status != AgentStepStatus.DONE || step.filePath.isBlank()) return step.title
     val name = java.io.File(step.filePath).name
     return when (step.toolName) {

@@ -16,7 +16,9 @@ internal fun ChatScreenSummarySheet(
     }
     if (summaryMessage != null) {
         AgentSummaryBottomSheet(
-            steps = summaryMessage.agentSteps,
+            steps = remember(summaryMessage.text, summaryMessage.agentSteps) {
+                summaryProgressSteps(summaryMessage.text, summaryMessage.agentSteps)
+            },
             activePhase = summaryMessage.activePhase,
             activePhaseLabel = summaryMessage.activePhaseLabel,
             isStreaming = summaryMessage.isStreaming,

@@ -132,7 +132,6 @@ internal fun AssistantChatBubble(
     onSelectText: (() -> Unit)? = null,
 ) {
     val clipboard = LocalClipboardManager.current
-    var showThinking by remember(message.id) { mutableStateOf(false) }
     var copiedResponse by remember(message.id) { mutableStateOf(false) }
 
     LaunchedEffect(copiedResponse) {
@@ -147,11 +146,7 @@ internal fun AssistantChatBubble(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (message.agentSteps.none { it.iconKind == com.example.fcc.agent.AgentStepIconKind.THINKING }) {
-            AssistantThinkingSection(
-                message = message,
-                showThinking = showThinking,
-                onToggleThinking = { showThinking = !showThinking },
-            )
+            AssistantThinkingSection(message = message)
         }
         if (message.isError) {
             AssistantErrorSection(message = message, onConnectAccount = onConnectAccount)

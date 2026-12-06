@@ -28,7 +28,7 @@ fun AgentSummaryBottomSheet(
     val colors = LocalFccColors.current
     val maxHeight = (LocalConfiguration.current.screenHeightDp * 0.90f).dp
     var selectedId by remember { mutableStateOf<String?>(null) }
-    val selected = steps.firstOrNull { it.id == selectedId }
+    val selected = steps.firstOrNull { it.id == selectedId && hasActivityDetails(it) }
     ModalBottomSheet(
         onDismissRequest = { if (selectedId != null) selectedId = null else onDismiss() },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -42,12 +42,12 @@ fun AgentSummaryBottomSheet(
     ) {
         Column(Modifier.fillMaxWidth().heightIn(max = maxHeight).padding(bottom = 16.dp)) {
             AgentSummarySheetHeader(
-                title = selected?.let { if (it.status == AgentStepStatus.ERROR && !activityTitle(it).startsWith("Falhou:")) "Falhou: ${activityTitle(it)}" else activityTitle(it) } ?: agentActivityLabel(steps, activePhase, activePhaseLabel, false),
+                title = selected?.let { if (it.status == AgentStepStatus.ERROR && !activityTitle(it).startsWith("Falhou:")) "Falhou: ${activityTitle(it)}" else activityTitle(it) } ?: "Resumo",
                 onDismiss = onDismiss,
                 onBack = if (selectedId != null) ({ selectedId = null }) else null,
             )
             AnimatedContent(targetState = selectedId, label = "agent_activity_navigation") { id ->
-                val step = steps.firstOrNull { it.id == id }
+                val step = steps.firstOrNull { it.id == id && hasActivityDetails(it) }
                 if (step == null) AgentSummaryTimelineList(steps, isStreaming, activePhase, activePhaseLabel) { selectedId = it.id }
                 else AgentSummaryDetail(step)
             }

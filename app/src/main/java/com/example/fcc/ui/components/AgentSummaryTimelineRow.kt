@@ -10,7 +10,7 @@ import com.example.fcc.agent.AgentStepRecord
 @Composable
 internal fun AgentSummaryTimelineRow(step: AgentStepRecord, showBottomLine: Boolean, highlightLine: Boolean, onOpen: (AgentStepRecord) -> Unit) {
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)
-        .clickable(enabled = hasActivityDetails(step)) { onOpen(step) }) {
+        .then(if (hasActivityDetails(step)) Modifier.clickable { onOpen(step) } else Modifier)) {
         AgentSummaryTimelineRail(step, showBottomLine, highlightLine)
         Spacer(Modifier.width(12.dp))
         AgentSummaryStepContent(step, Modifier.weight(1f))
@@ -18,5 +18,6 @@ internal fun AgentSummaryTimelineRow(step: AgentStepRecord, showBottomLine: Bool
 }
 
 internal fun hasActivityDetails(step: AgentStepRecord) =
-    step.detail.isNotBlank() || step.requestDetail.isNotBlank() || step.resultDetail.isNotBlank() ||
-        step.activityPath.isNotBlank() || step.diffPreview != null
+    !isSummaryNote(step) &&
+        (step.detail.isNotBlank() || step.requestDetail.isNotBlank() || step.resultDetail.isNotBlank() ||
+            step.activityPath.isNotBlank() || step.diffPreview != null)

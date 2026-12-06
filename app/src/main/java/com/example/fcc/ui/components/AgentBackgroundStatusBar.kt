@@ -33,8 +33,8 @@ fun AgentBackgroundStatusBar(
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (running) PulsingCoralDots()
-        else if (steps.isNotEmpty() && steps.all { it.iconKind == AgentStepIconKind.THINKING && it.status == AgentStepStatus.DONE }) {
-            Icon(Icons.Default.History, "Análise concluída", tint = colors.muted, modifier = Modifier.size(18.dp))
+        else {
+            Icon(Icons.Default.History, null, tint = colors.muted, modifier = Modifier.size(18.dp))
         }
         Text(
             displayLabel, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),

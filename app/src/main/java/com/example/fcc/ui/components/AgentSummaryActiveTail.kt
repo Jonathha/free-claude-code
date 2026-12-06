@@ -17,12 +17,12 @@ import com.example.ui.theme.LocalFccColors
 @Composable
 internal fun AgentSummaryActiveTail(activePhase: AgentPhase, activePhaseLabel: String) {
     val colors = LocalFccColors.current
-    Row(Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 24.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.width(28.dp), contentAlignment = Alignment.Center) {
             Box(Modifier.size(10.dp).clip(CircleShape).background(colors.orange))
         }
         Spacer(Modifier.width(12.dp))
         Text(activePhaseLabel.ifBlank { activePhase.defaultLabel.ifBlank { "Pensando" } },
-            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp), color = colors.textStrong)
+            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp, lineHeight = 24.sp), color = colors.textStrong)
     }
 }
