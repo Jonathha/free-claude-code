@@ -18,7 +18,7 @@ import com.example.ui.theme.LocalFccColors
 @Composable
 internal fun AgentSummaryStepContent(step: AgentStepRecord, modifier: Modifier) {
     val colors = LocalFccColors.current
-    Column(modifier.heightIn(min = 56.dp).padding(top = 2.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(modifier.heightIn(min = 44.dp).padding(top = 2.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(activityTitle(step), style = MaterialTheme.typography.bodyLarge.copy(
                 fontSize = 16.sp, lineHeight = 24.sp, fontWeight = if (isSummaryNote(step)) FontWeight.Normal else FontWeight.SemiBold),

@@ -25,14 +25,14 @@ internal fun MarkdownNumberedBlock(items: List<Pair<Int, String>>, colors: FccSe
         items.forEach { (num, item) ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.Top,
             ) {
                 DisableSelection {
                     Text(
                         text = "$num.",
                         style = AssistantBodyStyle,
-                        color = colors.muted,
+                        color = colors.textStrong,
                         modifier = Modifier.padding(start = 2.dp),
                     )
                 }

@@ -25,15 +25,15 @@ internal fun MarkdownBulletBlock(items: List<String>, colors: FccSemanticColors)
         items.forEach { item ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.Top,
             ) {
                 DisableSelection {
                     Text(
                         text = "•",
                         style = AssistantBodyStyle,
-                        color = colors.muted,
-                        modifier = Modifier.padding(start = 4.dp),
+                        color = colors.textStrong,
+                        modifier = Modifier.padding(start = 2.dp),
                     )
                 }
                 Column(modifier = Modifier.weight(1f)) {

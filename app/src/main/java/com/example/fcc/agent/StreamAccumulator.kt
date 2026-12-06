@@ -30,7 +30,10 @@ internal class StreamAccumulator(
         lastPhase = phase
         lastPublishedAt = now
         lastPublishedLength = length
-        emitProgress(phase, phase.defaultLabel)
+        val activityLabel = if (phase == AgentPhase.PLANNING_STEP) {
+            steps.lastOrNull { it.id == activePublicActivityId }?.title
+        } else null
+        emitProgress(phase, activityLabel ?: phase.defaultLabel)
     }
 
     var separatedParagraphForTurn = false

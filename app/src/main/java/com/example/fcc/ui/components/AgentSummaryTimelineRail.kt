@@ -22,7 +22,12 @@ internal fun AgentSummaryTimelineRail(step: AgentStepRecord, showBottomLine: Boo
     val colors = LocalFccColors.current
     Column(Modifier.width(28.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
         if (isSummaryNote(step)) {
-            Box(Modifier.padding(vertical = 9.dp).size(8.dp).clip(CircleShape).background(colors.lineStrong))
+            val dotColor = when (step.status) {
+                AgentStepStatus.RUNNING -> colors.orange
+                AgentStepStatus.ERROR -> colors.error
+                AgentStepStatus.DONE -> colors.lineStrong
+            }
+            Box(Modifier.padding(vertical = 9.dp).size(8.dp).clip(CircleShape).background(dotColor))
         } else {
             Surface(
                 shape = RoundedCornerShape(7.dp), color = colors.panelStrong,

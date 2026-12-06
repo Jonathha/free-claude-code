@@ -1,6 +1,11 @@
 package com.example.fcc
 
 import com.example.fcc.agent.AgentStepRecord
+import com.example.fcc.ui.ChatUiMessage
+import com.example.fcc.ui.restoreAgentAssistantHistory
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import java.io.File
 import com.example.fcc.ui.screens.AssistantTimelineItem
 import com.example.fcc.ui.screens.buildAssistantTimeline
 import org.junit.Assert.assertEquals
@@ -10,6 +15,16 @@ import org.junit.Test
 class AssistantTimelineTest {
     private fun step(offset: Int, title: String = "passo") =
         AgentStepRecord(title = title, textOffset = offset)
+
+    @Test
+    fun publicActivityIsNotRestoredAsAToolResult() {
+        val text = "Resposta completa."
+        val message = ChatUiMessage(role = "assistant", text = text, agentSteps = listOf(
+            AgentStepRecord(title = "Organizando a resposta", toolName = "progress_note", textOffset = 4),
+        ))
+        assertEquals(listOf(buildJsonObject { put("role", "assistant"); put("content", text) }),
+            restoreAgentAssistantHistory(message, File("unused")))
+    }
 
     @Test
     fun interleavesTextAndActivityInRealOrder() {

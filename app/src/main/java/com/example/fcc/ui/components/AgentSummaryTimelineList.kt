@@ -15,14 +15,14 @@ internal fun AgentSummaryTimelineList(
     steps: List<AgentStepRecord>, isStreaming: Boolean, activePhase: AgentPhase, activePhaseLabel: String,
     onOpen: (AgentStepRecord) -> Unit,
 ) {
+    val showTail = isStreaming && steps.none { it.status == AgentStepStatus.RUNNING } &&
+        activePhase != AgentPhase.IDLE && activePhase != AgentPhase.STREAMING_FINAL &&
+        activePhase != AgentPhase.COMPLETED && activePhase != AgentPhase.FAILED && activePhase != AgentPhase.CANCELLED
     LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
         itemsIndexed(steps, key = { _, item -> item.id }) { idx, step ->
-            val isLastItem = idx == steps.lastIndex && !isStreaming
-            AgentSummaryTimelineRow(step, !isLastItem, isStreaming && idx == steps.lastIndex, onOpen)
+            val hasNext = idx < steps.lastIndex || showTail
+            AgentSummaryTimelineRow(step, hasNext, isStreaming && step.status == AgentStepStatus.RUNNING, onOpen)
         }
-        if (isStreaming && steps.none { it.status == AgentStepStatus.RUNNING } &&
-            activePhase != AgentPhase.STREAMING_FINAL && activePhase != AgentPhase.COMPLETED &&
-            activePhase != AgentPhase.FAILED && activePhase != AgentPhase.CANCELLED
-        ) item(key = "active_tail") { AgentSummaryActiveTail(activePhase, activePhaseLabel) }
+        if (showTail) item(key = "active_tail") { AgentSummaryActiveTail(activePhase, activePhaseLabel) }
     }
 }
