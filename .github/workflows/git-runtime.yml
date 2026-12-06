@@ -11,8 +11,9 @@ on:
       - 'settings.gradle.kts'
       - 'gradle.properties'
       - 'gradle/libs.versions.toml'
-      - 'app/src/main/java/com/example/fcc/terminal/BundledGitRuntime.kt'
-      - 'app/src/androidTest/**'
+      - 'app/src/**'
+      - 'build.gradle.kts'
+      - 'gradle/wrapper/**'
 
 permissions:
   contents: read
