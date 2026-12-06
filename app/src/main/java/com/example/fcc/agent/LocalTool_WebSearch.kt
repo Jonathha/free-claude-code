@@ -1,5 +1,6 @@
 package com.example.fcc.agent
 
+import android.text.Html
 import android.util.Xml
 import kotlinx.serialization.json.*
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -34,6 +35,7 @@ internal fun parseWebSearchRss(input: InputStream): JsonArray {
     parser.setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL, false)
     parser.setInput(input, null)
     require(parser.nextTag() == XmlPullParser.START_TAG && parser.name == "rss")
+    val fields = setOf("title", "link", "description", "pubDate", "source")
     var channelSeen = false
     var item: MutableMap<String, String>? = null
     val results = mutableListOf<JsonObject>()
@@ -42,7 +44,7 @@ internal fun parseWebSearchRss(input: InputStream): JsonArray {
             when {
                 parser.depth == 2 && parser.name == "channel" -> channelSeen = true
                 channelSeen && parser.depth == 3 && parser.name == "item" -> item = mutableMapOf()
-                parser.depth == 4 && item != null && parser.name in setOf("title", "link", "description") ->
+                parser.depth == 4 && item != null && parser.name in fields ->
                     item[parser.name] = parser.nextText().trim()
             }
         } else if (parser.eventType == XmlPullParser.END_TAG && parser.depth == 3 && parser.name == "item") {
@@ -51,7 +53,9 @@ internal fun parseWebSearchRss(input: InputStream): JsonArray {
             if (entry != null && link != null) results.add(buildJsonObject {
                 put("url", link.toString())
                 put("title", entry["title"].orEmpty().take(300))
-                put("description", entry["description"].orEmpty().take(800))
+                put("description", webSearchSnippet(entry["description"].orEmpty()))
+                entry["pubDate"]?.takeIf(String::isNotBlank)?.let { put("published_at", it.take(100)) }
+                entry["source"]?.takeIf(String::isNotBlank)?.let { put("source", it.take(160)) }
             })
             item = null
             if (results.size == 8) break
@@ -59,4 +63,11 @@ internal fun parseWebSearchRss(input: InputStream): JsonArray {
     }
     require(channelSeen)
     return JsonArray(results)
+}
+
+private val WEB_SEARCH_WHITESPACE = Regex("\\s+")
+
+private fun webSearchSnippet(raw: String): String {
+    val plain = if ('<' in raw || '&' in raw) Html.fromHtml(raw, Html.FROM_HTML_MODE_COMPACT).toString() else raw
+    return plain.replace(WEB_SEARCH_WHITESPACE, " ").trim().take(800)
 }
