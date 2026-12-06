@@ -19,9 +19,9 @@ internal fun LocalToolExecutor.executeEditFile(args: JsonObject): ToolExecutionR
         synchronized(fileReadVersions) {
             require(target.isFile && target.length() <= MAX_EDITABLE_FILE_BYTES) { "Arquivo inexistente ou muito grande." }
             val before = target.readBytes()
-            fileReadVersions.requireCurrent(target, before)
+            val readRanges = fileReadVersions.readRangesForEdit(target, before)
             val beforeText = decodeEditableText(before)
-            val afterText = exactEditWithLineEndings(beforeText, old, replacement, all == true)
+            val afterText = exactEditWithLineEndings(beforeText, old, replacement, all == true, readRanges)
             val after = afterText.toByteArray(Charsets.UTF_8)
             require(after.size <= MAX_EDITABLE_FILE_BYTES) { "Resultado acima do limite de edição de 2 MB." }
             val diff = buildFileDiff(target.absolutePath, beforeText, afterText)

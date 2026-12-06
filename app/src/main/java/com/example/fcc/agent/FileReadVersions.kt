@@ -33,11 +33,18 @@ internal class FileReadVersions {
     }
 
     fun requireCurrent(file: File, bytes: ByteArray, complete: Boolean = false) {
+        val known = current(file, bytes)
+        require(!complete || known.complete) { "Leia o arquivo completo antes de sobrescrever, ou use edit_file." }
+    }
+
+    fun readRangesForEdit(file: File, bytes: ByteArray): List<IntRange> = current(file, bytes).ranges
+
+    private fun current(file: File, bytes: ByteArray): Version {
         val known = versions[file.canonicalPath]
         require(known != null && known.hash == hash(bytes)) {
             "Leia o arquivo novamente antes de alterá-lo: conteúdo não lido ou modificado."
         }
-        require(!complete || known.complete) { "Leia o arquivo completo antes de sobrescrever, ou use edit_file." }
+        return known
     }
 
     private fun hash(bytes: ByteArray): String =

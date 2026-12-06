@@ -7,7 +7,7 @@ import kotlinx.serialization.json.put
 
 internal fun editFileSchema() = buildJsonObject {
     put("name", "edit_file")
-    put("description", "Substitui um trecho exato de um arquivo previamente lido, sem reescrever o restante. Se o trecho não for único, inclua mais contexto.")
+    put("description", "Substitui um trecho exato sem reescrever o restante. Leia com read_file todas as linhas que serão afetadas, incluindo o contexto usado para distinguir ocorrências. Se a edição for bloqueada por falta de leitura, leia o intervalo indicado e tente novamente; não contorne com write_file ou terminal.")
     put("input_schema", buildJsonObject {
         put("type", "object")
         put("properties", buildJsonObject {
