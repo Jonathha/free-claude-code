@@ -1,6 +1,7 @@
 package com.example.fcc.auth
 
-internal val DEEPSEEK_HOOK_PART_9 = """      function check(expired) {
+internal val DEEPSEEK_HOOK_PART_9 = """      var deepThinkCheck = {};
+      function check(expired) {
         if (stopped) return;
         if (!bridge.isRequestActive(reqId)) { window.__fccCancelPendingSend(reqId); return; }
         try {
@@ -21,6 +22,12 @@ internal val DEEPSEEK_HOOK_PART_9 = """      function check(expired) {
             ? window.__fccEnsureSearchOff(findComposerBox(ta)) : 'missing';
           if (searchState !== 'off') {
             if (expired) fail('Não foi possível confirmar o modo Search desativado (' + searchState + ').');
+            return;
+          }
+          var deepThinkState = typeof window.__fccEnsureDeepThink === 'function'
+            ? window.__fccEnsureDeepThink(ta, deepThinkEnabled, deepThinkCheck, phase === 'send') : 'missing';
+          if (deepThinkState !== 'ready') {
+            if (expired) fail('Não foi possível confirmar o estado do DeepThink (' + deepThinkState + ').');
             return;
           }
           if (phase === 'composer') {

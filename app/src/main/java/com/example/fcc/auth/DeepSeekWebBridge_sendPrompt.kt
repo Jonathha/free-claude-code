@@ -7,7 +7,8 @@ import kotlinx.serialization.json.JsonPrimitive
 internal suspend fun DeepSeekWebBridge.sendDeepSeekPrompt(
     reqId: String,
     promptText: String,
-    continueChatId: String? = null,
+    continueChatId: String?,
+    deepThinkEnabled: Boolean,
 ) {
     val reqIdJs = JsonPrimitive(reqId).toString()
     val promptJs = JsonPrimitive(promptText).toString()
@@ -15,9 +16,10 @@ internal suspend fun DeepSeekWebBridge.sendDeepSeekPrompt(
             withContext(Dispatchers.Main) {
                 val wv = ensureWebViewOnMain()
                 wv.evaluateJavascript(DEEPSEEK_SEARCH_GUARD_JS, null)
+                wv.evaluateJavascript(DEEPSEEK_DEEP_THINK_JS, null)
                 wv.evaluateJavascript(DEEPSEEK_BG_HOOK_JS, null)
                 wv.evaluateJavascript(
-                    "(function(){if(typeof window.__fccSendPrompt!=='function')return 'missing';window.__fccSendPrompt($reqIdJs, $promptJs, $chatIdJs);return 'queued';})()",
+                    "(function(){if(typeof window.__fccSendPrompt!=='function')return 'missing';window.__fccSendPrompt($reqIdJs, $promptJs, $chatIdJs, $deepThinkEnabled);return 'queued';})()",
                 ) { result ->
                     if (result != "\"queued\"") {
                         activeStreams[reqId]?.trySend(

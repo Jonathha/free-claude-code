@@ -13,6 +13,9 @@ object {
                 }
 
                 @JavascriptInterface
+                fun claimContinuation(reqId: String): Boolean = claimNativeContinuation(reqId)
+
+                @JavascriptInterface
                 fun onStreamOpen(reqId: String) {
                     activeStreams[reqId]?.trySend(DeepSeekStreamEvent.Open)
                 }

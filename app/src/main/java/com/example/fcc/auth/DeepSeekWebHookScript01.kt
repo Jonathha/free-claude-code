@@ -1,6 +1,12 @@
 package com.example.fcc.auth
 
 internal val DEEPSEEK_HOOK_PART_1 = """(function() {
+  function isNativeContinueUrl(value) {
+    try {
+      var url = new URL(value, location.origin);
+      return url.origin === 'https://chat.deepseek.com' && url.pathname === '/api/v0/chat/continue';
+    } catch (_) { return false; }
+  }
   if (!window.__fccDsBgHooked) {
     window.__fccDsBgHooked = true;
     var origFetch = window.fetch;
@@ -9,11 +15,13 @@ internal val DEEPSEEK_HOOK_PART_1 = """(function() {
         var url = typeof input === 'string' ? input : (input && input.url) || '';
         var requestReqId = window.__fccActiveReqId;
         var requestIsEdit = !!requestReqId && window.__fccEditRequestId === requestReqId;
+        var requestIsContinue = !!requestReqId && window.__fccContinueRequestId === requestReqId;
         return origFetch.apply(this, arguments).then(function(resp) {
           if (url.indexOf('/api/v0/chat/completion') !== -1 ||
               url.indexOf('/api/v0/chat/continue') !== -1 ||
               url.indexOf('/api/v0/chat/edit_message') !== -1) {
-            if (requestIsEdit !== (url.indexOf('/api/v0/chat/edit_message') !== -1)) return resp;
+            if (requestIsEdit !== (url.indexOf('/api/v0/chat/edit_message') !== -1) ||
+                requestIsContinue !== isNativeContinueUrl(url)) return resp;
             var reqId = requestReqId;
             if (window.__fccActiveReqId === reqId) window.__fccActiveReqId = null;
             if (!reqId) {

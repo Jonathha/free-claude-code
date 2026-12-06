@@ -20,6 +20,9 @@ internal class DeepSeekTerminalScanner(private val maxFrameLength: Int) {
         private set
     var invalidFrame = false
         private set
+    internal val hasFrameState: Boolean
+        get() = invalidFrame || completedFrame != null || collecting || collectingDsml ||
+            discarding || malformedPrefix || prefix.isNotEmpty()
 
     fun accept(chunk: String): String = buildString {
         for (char in chunk) {

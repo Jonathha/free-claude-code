@@ -16,8 +16,7 @@ internal suspend fun DeepSeekWebSseRelayState.onSseLine(rawLine: String): Boolea
     }
     if (payload.isEmpty()) return true
     if (payload == "[DONE]") {
-        finish(allowTerminalCall = true)
-        return false
+        return signalSegmentEnd(DeepSeekSegmentEnd.WEB_FINISHED)
     }
     val root = runCatching { WireTranslators.parseObject(payload) }.getOrNull() ?: return true
 
@@ -25,6 +24,13 @@ internal suspend fun DeepSeekWebSseRelayState.onSseLine(rawLine: String): Boolea
         streamErrorMessage = errMsg
         return false
     }
+
+    if (deferSegmentFinish && !segment.acceptIdentity(root)) {
+        streamErrorMessage = "O DeepSeek Web retornou outra mensagem durante a retomada."
+        return false
+    }
+    // Final status and [DONE] may arrive separately; don't append data after either.
+    if (deferSegmentFinish && segment.end != null) return true
 
     // OpenAI-style delta fallback
     val choices = root["choices"] as? JsonArray
@@ -34,23 +40,27 @@ internal suspend fun DeepSeekWebSseRelayState.onSseLine(rawLine: String): Boolea
             delta["reasoning_content"]?.jsonPrimitiveOrNull()?.contentOrNull
                 ?.takeIf { it.isNotEmpty() }?.let { emitThinking(it) }
             delta["content"]?.jsonPrimitiveOrNull()?.contentOrNull
-                ?.takeIf { it.isNotEmpty() }?.let { emitText(it) }
+                ?.takeIf { it.isNotEmpty() }?.let { emitText(it, DeepSeekSegmentTextMode.APPEND) }
         }
         val fr = (choices.firstOrNull() as? JsonObject)?.get("finish_reason")
             ?.jsonPrimitiveOrNull()?.contentOrNull
         if (fr != null) {
-            finish(allowTerminalCall = fr == "stop")
-            return false
+            return signalSegmentEnd(when (fr) {
+                "stop" -> DeepSeekSegmentEnd.STOP
+                "length" -> DeepSeekSegmentEnd.LENGTH
+                else -> DeepSeekSegmentEnd.OTHER
+            })
         }
-        return true
+        return streamErrorMessage == null
     }
 
     applyPatch(
         p = root["p"]?.jsonPrimitiveOrNull()?.contentOrNull,
         v = root["v"],
         rootKeys = root.keys,
+        operation = root["o"]?.jsonPrimitiveOrNull()?.contentOrNull,
     )
-    return !finished
+    return !finished && streamErrorMessage == null
 }
 
 private fun extractStreamError(root: JsonObject): String? {

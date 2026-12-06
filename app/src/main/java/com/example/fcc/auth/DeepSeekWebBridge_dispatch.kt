@@ -1,5 +1,7 @@
 package com.example.fcc.auth
 
+import com.example.fcc.agent.DEEPSEEK_TOOL_FORMAT_REPAIR_PROMPT
+import com.example.fcc.agent.isDeepSeekToolFormatRepair
 import com.example.fcc.model.ModelTarget
 import com.example.fcc.proxy.AttemptResult
 import com.example.fcc.proxy.ClientWireFormat
@@ -42,6 +44,7 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
             } else {
                 null
             }
+            val deepThinkEnabled = target.reasoning.enablesDeepSeekWebDeepThink()
             val turns = deepSeekWebTurns(sourceAsAnthropic)
             val hashes = DeepSeekWebFingerprint.chain(deepSeekWebSystemKey(sourceAsAnthropic), turns)
             val requestedInstructions = deepSeekAgentInstructionBlocks(sourceAsAnthropic)
@@ -50,6 +53,12 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
             val hasEffortGuide = requestedInstructions.any { it == com.example.fcc.agent.AGENT_EFFORT_GUIDE }
             val accountKey = DeepSeekWebFingerprint.sha256Hex(cfg.deepseekWebToken)
             val localRun = DeepSeekWebLocalRuns.find(sourceAsAnthropic)
+            val repairingToolFormat = isDeepSeekToolFormatRepair(sourceAsAnthropic)
+            if (repairingToolFormat && (localRun?.firstRequestStarted != true || terminal == null ||
+                (localRun.isEdit && !localRun.remoteEditConfirmed))) {
+                cleanupRequest(reqId)
+                return AttemptResult.HttpError(409, "A sessão original da ferramenta não está disponível.")
+            }
             val firstLocalRequest = localRun != null && !localRun.firstRequestStarted &&
                 turns.lastOrNull() == ("user" to localRun.userText)
             if (localRun?.isEdit == true && !localRun.remoteEditConfirmed) {
@@ -96,14 +105,19 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
                     customizationApplied = if (replacement != null) hasCustomization else prior?.customizationApplied == true,
                     effortGuideSeen = if (replacement != null) hasEffortGuide else prior?.effortGuideSeen == true,
                 )
-                editDeepSeekPrompt(reqId, editTarget, localRun.userText, replacement)
+                editDeepSeekPrompt(reqId, editTarget, localRun.userText, replacement, deepThinkEnabled)
                 val firstEvent = withTimeoutOrNull(30_000L) { channel.receive() }
                 return handleDeepSeekFirstEvent(
                     reqId, channel, firstEvent, clientFormat, target, requestedModel, stream, terminal,
+                    localRun = localRun,
                 )
             }
 
             val taken = chatSessions.find(hashes, turns, target.modelId, accountKey)
+            if (repairingToolFormat && taken?.newTurns != listOf("user" to DEEPSEEK_TOOL_FORMAT_REPAIR_PROMPT)) {
+                cleanupRequest(reqId)
+                return AttemptResult.HttpError(409, "Não foi possível reformular a chamada no chat original.")
+            }
             if (localRun?.isEdit == true && taken == null) {
                 cleanupRequest(reqId)
                 return AttemptResult.HttpError(409, "Não foi possível continuar o chat editado. Nenhuma conversa nova foi criada.")
@@ -156,11 +170,12 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
                     effortGuideSeen = follow?.effortGuideSeen == true || hasEffortGuide,
                 )
             }
-            sendDeepSeekPrompt(reqId, promptText, follow?.chatId)
+            sendDeepSeekPrompt(reqId, promptText, follow?.chatId, deepThinkEnabled)
 
             val firstEvent = withTimeoutOrNull(30_000L) { channel.receive() }
             return handleDeepSeekFirstEvent(
                 reqId, channel, firstEvent, clientFormat, target, requestedModel, stream, terminal,
+                localRun = localRun,
             )
         } catch (ce: CancellationException) {
             cleanupRequest(reqId)

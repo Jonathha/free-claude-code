@@ -7,15 +7,17 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.withTimeoutOrNull
 
 internal suspend fun DeepSeekWebBridge.streamToClient(
+        reqId: String,
         channel: Channel<DeepSeekStreamEvent>,
         firstEvent: DeepSeekStreamEvent,
         clientFormat: ClientWireFormat,
         requestedModel: String,
         terminal: DeepSeekWebTerminal?,
+        localRun: DeepSeekWebLocalRun?,
         emitLine: suspend (String) -> Unit,
     ) {
         if (clientFormat == ClientWireFormat.ANTHROPIC_MESSAGES) {
-            streamAnthropicToClient(channel, firstEvent, requestedModel, terminal, emitLine)
+            streamAnthropicToClient(reqId, channel, firstEvent, requestedModel, terminal, localRun, emitLine)
             return
         }
 

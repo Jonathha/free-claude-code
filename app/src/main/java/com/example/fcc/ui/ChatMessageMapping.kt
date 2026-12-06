@@ -16,6 +16,7 @@ internal fun ChatUiMessage.toRecord(): ChatMessageRecord = ChatMessageRecord(
     agentSteps = agentSteps,
     previewArtifacts = previewArtifacts,
     editScope = editScope,
+    streamErrorDetail = streamErrorDetail,
 )
 
 internal fun ChatMessageRecord.toUi(): ChatUiMessage = ChatUiMessage(
@@ -31,6 +32,7 @@ internal fun ChatMessageRecord.toUi(): ChatUiMessage = ChatUiMessage(
     agentSteps = agentSteps,
     previewArtifacts = previewArtifacts,
     editScope = editScope,
+    streamErrorDetail = streamErrorDetail,
     activePhase = when {
         isError -> AgentPhase.FAILED
         agentSteps.isNotEmpty() || previewArtifacts.isNotEmpty() -> AgentPhase.COMPLETED

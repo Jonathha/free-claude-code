@@ -15,7 +15,9 @@ internal val DEEPSEEK_HOOK_PART_3 = """    var xhrSend = XMLHttpRequest.prototyp
       var activeReq = window.__fccActiveReqId;
       var isEditRequest = !!activeReq && window.__fccEditRequestId === activeReq;
       var isEditEndpoint = url.indexOf('/api/v0/chat/edit_message') !== -1;
-      var reqId = isCompletion && isEditRequest === isEditEndpoint ? activeReq : null;
+      var isContinueRequest = !!activeReq && window.__fccContinueRequestId === activeReq;
+      var reqId = isCompletion && isEditRequest === isEditEndpoint &&
+          isContinueRequest === isNativeContinueUrl(url) ? activeReq : null;
       var lastIndex = 0;
       var lineBuffer = '';
       var opened = false;

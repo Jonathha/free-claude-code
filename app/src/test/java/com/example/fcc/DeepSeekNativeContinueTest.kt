@@ -1,0 +1,64 @@
+package com.example.fcc
+
+import com.example.fcc.proxy.DeepSeekSegmentEnd
+import com.example.fcc.proxy.DeepSeekWebSseRelay
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.*
+import org.junit.Test
+
+class DeepSeekNativeContinueTest {
+    @Test fun appendsContinuationInOneStreamAndDropsPrivateThinking() = runTest {
+        val events = mutableListOf<String>()
+        val relay = DeepSeekWebSseRelay("deepseek") { events += it }.apply {
+            deferSegmentFinish = true
+            hideNativeThinking = true
+        }
+        relay.start()
+        assertTrue(relay.onSseLine("""data: {"response_message_id":2}"""))
+        assertTrue(relay.onSseLine("""data: {"v":{"response":{"message_id":2,"fragments":[{"type":"THINK","content":"PRIVATE"},{"type":"RESPONSE","content":"O navio saiu"}]}}}"""))
+        assertTrue(relay.onSseLine("""data: {"p":"response/status","v":"FINISHED"}"""))
+        assertTrue(relay.onSseLine("data: [DONE]"))
+        assertEquals(DeepSeekSegmentEnd.WEB_FINISHED, relay.segment.end)
+        assertFalse(events.any { "message_stop" in it })
+        assertEquals(2L, relay.segment.messageId)
+
+        relay.segment.beginContinuation()
+        assertTrue(relay.onSseLine("""data: {"response_message_id":2}"""))
+        assertTrue(relay.onSseLine("""data: {"v":{"response":{"message_id":2,"fragments":[{"type":"RESPONSE","content":"O navio saiu com carga"}]}}}"""))
+        assertTrue(relay.onSseLine("""data: {"p":"response/fragments/-1/content","o":"APPEND","v":" e"}"""))
+        assertTrue(relay.onSseLine("""data: {"v":" chegou."}"""))
+        assertTrue(relay.onSseLine("""data: {"p":"response/status","v":"FINISHED"}"""))
+        relay.finish(allowTerminalCall = true)
+
+        assertEquals("O navio saiu com carga e chegou.", relay.collectedText.toString())
+        assertEquals(1, events.count { it.startsWith("event: message_start\n") })
+        assertEquals(1, events.count { it.startsWith("event: message_stop\n") })
+        assertFalse(events.any { "PRIVATE" in it || "thinking_delta" in it })
+    }
+
+    @Test fun rejectsDifferentMessageAndUnknownReplayWithoutChangingPriorText() = runTest {
+        val inputs = listOf(
+            """data: {"response_message_id":9}""",
+            """data: {"v":{"response":{"message_id":2,"content":"Texto de outra resposta"}}}""",
+            """data: {"v":"Trecho sem operação conhecida"}""",
+        )
+        for (input in inputs) {
+            val relay = DeepSeekWebSseRelay("deepseek") {}.apply { deferSegmentFinish = true }
+            assertTrue(relay.onSseLine("""data: {"response_message_id":2}"""))
+            assertTrue(relay.onSseLine("""data: {"p":"response/content","o":"APPEND","v":"Texto recebido"}"""))
+            relay.segment.beginContinuation()
+            assertFalse(relay.onSseLine(input))
+            assertNotNull(relay.streamErrorMessage)
+            assertEquals("Texto recebido", relay.collectedText.toString())
+        }
+    }
+
+    @Test fun keepsExplicitStopAndLengthDistinct() = runTest {
+        for ((reason, expected) in listOf("stop" to DeepSeekSegmentEnd.STOP, "length" to DeepSeekSegmentEnd.LENGTH)) {
+            val relay = DeepSeekWebSseRelay("deepseek") {}.apply { deferSegmentFinish = true }
+            assertTrue(relay.onSseLine("""data: {"choices":[{"finish_reason":"$reason"}]}"""))
+            assertTrue(relay.onSseLine("data: [DONE]"))
+            assertEquals(expected, relay.segment.end)
+        }
+    }
+}

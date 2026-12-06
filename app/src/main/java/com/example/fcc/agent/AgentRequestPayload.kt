@@ -11,10 +11,12 @@ internal fun buildAgentRequestPayload(
     toolsSchema: JsonArray,
     messages: List<JsonObject>,
     instructionBlocks: List<String> = emptyList(),
+    deepSeekToolFormatRepair: Boolean = false,
 ): JsonObject = buildJsonObject {
     put("model", model)
     put("max_tokens", 8192)
     put("stream", true)
+    if (deepSeekToolFormatRepair) put(DEEPSEEK_TOOL_FORMAT_REPAIR_REQUEST, true)
     if (instructionBlocks.isEmpty()) put("system", systemPrompt)
     else put("system", JsonArray((listOf(systemPrompt) + instructionBlocks).map { text ->
         buildJsonObject { put("type", "text"); put("text", text) }

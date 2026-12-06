@@ -15,6 +15,7 @@ internal suspend fun DeepSeekWebBridge.handleDeepSeekFirstEvent(
     requestedModel: String,
     stream: Boolean,
     terminal: DeepSeekWebTerminal?,
+    localRun: DeepSeekWebLocalRun? = null,
 ): AttemptResult = when (firstEvent) {
     null -> {
         val submitted = synchronized(activeStreams) { reqId in submittedRequests }
@@ -40,7 +41,7 @@ internal suspend fun DeepSeekWebBridge.handleDeepSeekFirstEvent(
             AttemptResult.Success(
                 ProxyDispatchResult.SseSuccess(target.providerId, target.modelId) { emitLine ->
                     try {
-                        streamToClient(channel, firstEvent, clientFormat, requestedModel, terminal, emitLine)
+                        streamToClient(reqId, channel, firstEvent, clientFormat, requestedModel, terminal, localRun, emitLine)
                     } finally {
                         finishDeepSeekTurn(reqId)
                     }

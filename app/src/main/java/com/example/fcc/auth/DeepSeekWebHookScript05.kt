@@ -12,7 +12,7 @@ internal val DEEPSEEK_HOOK_PART_5 = """      }
     if (window.__fccEditRequestId === reqId) window.__fccEditRequestId = null;
   };
 
-  window.__fccSendPrompt = function(reqId, promptText, continueChatId) {
+  window.__fccSendPrompt = function(reqId, promptText, continueChatId, deepThinkEnabled) {
     try {
       if (!window.FccDeepSeekBg || !window.FccDeepSeekBg.isRequestActive(reqId)) return;
       if (location.origin !== 'https://chat.deepseek.com') {

@@ -35,15 +35,17 @@ internal fun AssistantErrorSection(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
-                text = message.text,
+                text = message.streamErrorDetail ?: message.text,
                 style = MaterialTheme.typography.bodyMedium,
                 color = colors.error,
             )
-            OutlinedButton(
-                onClick = onConnectAccount,
-                modifier = Modifier.heightIn(min = 44.dp),
-            ) {
-                Text("Conectar ChatGPT ou DeepSeek")
+            if (message.streamErrorDetail == null) {
+                OutlinedButton(
+                    onClick = onConnectAccount,
+                    modifier = Modifier.heightIn(min = 44.dp),
+                ) {
+                    Text("Conectar ChatGPT ou DeepSeek")
+                }
             }
         }
     }

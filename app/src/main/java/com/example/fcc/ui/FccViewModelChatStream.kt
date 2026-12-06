@@ -3,6 +3,8 @@ package com.example.fcc.ui
 import android.app.Application
 import com.example.fcc.agent.AgentPhase
 import com.example.fcc.agent.AgentProgressSnapshot
+import com.example.fcc.agent.DEEPSEEK_TOOL_FORMAT_FAILURE
+import com.example.fcc.auth.DEEPSEEK_PARTIAL_OUTPUT_ERROR_PREFIX
 import com.example.fcc.auth.DeepSeekWebLocalRuns
 
 open class FccViewModelChatStream(application: Application) : FccViewModelChatImages(application) {
@@ -57,14 +59,23 @@ open class FccViewModelChatStream(application: Application) : FccViewModelChatIm
     internal fun ChatUiMessage.withSnapshot(
         snap: AgentProgressSnapshot,
         streaming: Boolean = !snap.isFinished,
-    ): ChatUiMessage = copy(
-        text = if (snap.isError) (snap.errorMessage ?: text) else snap.text,
-        thinking = snap.thinking,
-        isStreaming = streaming,
-        isError = snap.isError,
-        agentSteps = snap.steps,
-        previewArtifacts = snap.previewArtifacts,
-        activePhase = snap.phase,
-        activePhaseLabel = snap.phaseLabel,
-    )
+    ): ChatUiMessage {
+        val error = snap.errorMessage
+        val canKeepPartial = error == DEEPSEEK_TOOL_FORMAT_FAILURE ||
+            error?.startsWith(DEEPSEEK_PARTIAL_OUTPUT_ERROR_PREFIX) == true
+        val partial = if (snap.isError && canKeepPartial) {
+            snap.text.ifBlank { text.takeIf { !isError || streamErrorDetail != null }.orEmpty() }
+        } else ""
+        return copy(
+            text = if (snap.isError) partial.ifBlank { error ?: text } else snap.text,
+            streamErrorDetail = error?.takeIf { partial.isNotBlank() },
+            thinking = snap.thinking,
+            isStreaming = streaming,
+            isError = snap.isError,
+            agentSteps = snap.steps,
+            previewArtifacts = snap.previewArtifacts,
+            activePhase = snap.phase,
+            activePhaseLabel = snap.phaseLabel,
+        )
+    }
 }

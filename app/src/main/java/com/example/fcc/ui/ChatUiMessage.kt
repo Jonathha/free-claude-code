@@ -22,6 +22,7 @@ data class ChatUiMessage(
     val activePhase: AgentPhase = AgentPhase.IDLE,
     val activePhaseLabel: String = "",
     val editScope: String? = null,
+    val streamErrorDetail: String? = null,
 )
 
 data class ChatConversationSummary(

@@ -60,7 +60,8 @@ internal class StreamAccumulator(
     fun flushUnfinished() {
         activeBlocks.values.filter { it.type == "thinking" }.forEach { finishThinkingStep(it) }
         val incompleteWork = flushPublicActivityText()
-        if (incompleteWork && stopReason != "max_tokens" && toolCalls.isEmpty() &&
+        if (incompleteWork && stopReason != "max_tokens" && stopReason != DEEPSEEK_TOOL_FORMAT_REJECTED &&
+            toolCalls.isEmpty() &&
             activeBlocks.values.none { it.type == "tool_use" } && errorMessage == null) {
             stopReason = "incomplete_work"
         }

@@ -4,6 +4,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 internal suspend fun DeepSeekWebSseRelayState.emitThinking(chunk: String) {
+    if (hideNativeThinking) return
     if (!started) start()
     if (activeKind != "thinking") {
         if (activeKind != null && blockIdx >= 0) emitBlockStop()
@@ -32,9 +33,19 @@ internal suspend fun DeepSeekWebSseRelayState.emitThinking(chunk: String) {
     emitLine("event: content_block_delta\ndata: $deltaJson\n\n")
 }
 
-internal suspend fun DeepSeekWebSseRelayState.emitText(chunk: String) {
-    if (chunk.isNotEmpty()) receivedResponseContent = true
-    val visible = terminalScanner?.accept(chunk) ?: chunk
+internal suspend fun DeepSeekWebSseRelayState.emitText(
+    chunk: String,
+    mode: DeepSeekSegmentTextMode = DeepSeekSegmentTextMode.UNKNOWN,
+) {
+    if (chunk.isEmpty() || streamErrorMessage != null) return
+    val accepted = if (deferSegmentFinish) segment.acceptText(chunk, mode) else chunk
+    if (accepted == null) {
+        streamErrorMessage = "Não foi possível confirmar o trecho retomado do DeepSeek Web."
+        return
+    }
+    if (accepted.isEmpty()) return
+    receivedResponseContent = true
+    val visible = terminalScanner?.accept(accepted) ?: accepted
     if (visible.isNotEmpty()) emitVisibleText(visible)
 }
 

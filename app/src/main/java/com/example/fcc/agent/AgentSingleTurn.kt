@@ -6,6 +6,8 @@ internal sealed interface TurnStep {
     data class Failed(val error: String) : TurnStep
     data class ToolCalls(val calls: List<ParsedToolCall>) : TurnStep
     data object ContinueTokens : TurnStep
+    data object FinishWorkOnly : TurnStep
+    data object RepairDeepSeekToolFormat : TurnStep
     data object Completed : TurnStep
 }
 
@@ -15,19 +17,22 @@ internal suspend fun AgentOrchestratorEngine.runSingleAgentTurn(
     toolsSchema: kotlinx.serialization.json.JsonArray,
     state: AgentRunState,
     allowTokenContinuation: Boolean,
+    deepSeekToolFormatRepair: Boolean = false,
 ): TurnStep {
     val cfg = configProvider()
     val instructions = withAgentEngineeringGuidance(
         agentEffortBlocks(cfg.reasoningPolicy) + agentInstructionBlocks(cfg, state.hasInvestigationResult),
     )
-    compactActiveConversation(systemPrompt, toolsSchema, conversation, state, instructions)
+    if (!deepSeekToolFormatRepair) compactActiveConversation(systemPrompt, toolsSchema, conversation, state, instructions)
     val requestPayload = buildAgentRequestPayload(
         model = cfg.model,
         systemPrompt = systemPrompt,
         toolsSchema = toolsSchema,
         messages = conversation,
         instructionBlocks = instructions,
+        deepSeekToolFormatRepair = deepSeekToolFormatRepair,
     )
+    val previousStepCount = state.steps.size
     val turnOutcome = streamSingleModelCall(
         cfg = cfg,
         payload = requestPayload,
@@ -44,8 +49,13 @@ internal suspend fun AgentOrchestratorEngine.runSingleAgentTurn(
         return TurnStep.Failed(turnOutcome.errorMessage)
     }
     appendAssistantTurn(conversation, turnOutcome)
+    if (turnOutcome.stopReason == DEEPSEEK_TOOL_FORMAT_REJECTED) return TurnStep.RepairDeepSeekToolFormat
     if (turnOutcome.toolCalls.isNotEmpty()) {
         return TurnStep.ToolCalls(turnOutcome.toolCalls)
+    }
+    if (turnOutcome.stopReason != "max_tokens" && turnOutcome.turnText.isBlank() &&
+        (turnOutcome.workNotes.isNotBlank() || state.steps.drop(previousStepCount).any { it.toolName == "progress_note" })) {
+        return TurnStep.FinishWorkOnly
     }
     if (turnOutcome.stopReason == "incomplete_work") {
         if (allowTokenContinuation && turnOutcome.turnText.isBlank() && turnOutcome.workNotes.isNotBlank())

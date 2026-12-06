@@ -1,5 +1,6 @@
 package com.example.fcc.proxy
 
+import com.example.fcc.agent.DEEPSEEK_TOOL_FORMAT_REJECTED
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -18,7 +19,9 @@ internal suspend fun DeepSeekWebSseRelayState.finish(allowTerminalCall: Boolean 
     val terminalArgs = if (allowTerminalCall && scanner?.invalidFrame == false) {
         frame?.let { terminal?.parseCall(it) }
     } else null
-    if ((frame != null || scanner?.invalidFrame == true) && terminalArgs == null) {
+    val rejected = (frame != null || scanner?.invalidFrame == true) && terminalArgs == null
+    val canRepair = rejected && allowTerminalCall && streamErrorMessage == null && terminal?.allowToolFormatRepair == true
+    if (rejected && !canRepair) {
         val separator = if (collectedText.isNotBlank()) "\n\n" else ""
         emitVisibleText(separator + "Não consegui concluir essa etapa: a chamada da ferramenta veio inválida ou incompleta. Ela não foi executada. Tente novamente.")
     }
@@ -29,6 +32,7 @@ internal suspend fun DeepSeekWebSseRelayState.finish(allowTerminalCall: Boolean 
         put("delta", buildJsonObject {
             put("stop_reason", if (terminalArgs != null) "tool_use" else "end_turn")
             put("stop_sequence", kotlinx.serialization.json.JsonNull)
+            if (canRepair) put(DEEPSEEK_TOOL_FORMAT_REJECTED, true)
         })
         put("usage", buildJsonObject { put("output_tokens", estimatedOutTokens) })
     }

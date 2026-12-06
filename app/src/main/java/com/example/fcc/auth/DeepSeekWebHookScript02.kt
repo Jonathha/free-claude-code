@@ -37,7 +37,8 @@ internal val DEEPSEEK_HOOK_PART_2 = """                    if (lines[i].trim()) 
                         url.indexOf('/api/v0/chat_session/create') !== -1)) {
             var chatRequest = url.indexOf('/api/v0/chat/completion') !== -1 ||
               url.indexOf('/api/v0/chat/continue') !== -1 || url.indexOf('/api/v0/chat/edit_message') !== -1;
-            if (chatRequest && requestIsEdit !== (url.indexOf('/api/v0/chat/edit_message') !== -1)) throw err;
+            if (chatRequest && (requestIsEdit !== (url.indexOf('/api/v0/chat/edit_message') !== -1) ||
+                requestIsContinue !== isNativeContinueUrl(url))) throw err;
             if (window.__fccActiveReqId === reqId) window.__fccActiveReqId = null;
             window.FccDeepSeekBg && window.FccDeepSeekBg.onStreamError(reqId, 'Falha de rede no WebView: ' + String(err && err.message || err));
           }

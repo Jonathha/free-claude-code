@@ -20,6 +20,9 @@ internal class DeepSeekWebSseRelayState(
     val fragmentTypes = mutableListOf<String>()
     var requireResponseContent = false
     var receivedResponseContent = false
+    var hideNativeThinking = false
+    var deferSegmentFinish = false
+    val segment = DeepSeekWebSegment()
     var started = false
     var finished = false
     var estimatedOutTokens = 0

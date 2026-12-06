@@ -2,7 +2,7 @@ package com.example.fcc.auth
 
 internal val DEEPSEEK_EDIT_HOOK_JS = """
 (function() {
-  window.__fccEditPrompt = async function(reqId, chatId, oldText, oldHash, newText, replacement) {
+  window.__fccEditPrompt = async function(reqId, chatId, oldText, oldHash, newText, replacement, deepThinkEnabled) {
     var bridge = window.FccDeepSeekBg;
     var deadline = performance.now() + 22000;
     var editor = null;
@@ -88,6 +88,21 @@ internal val DEEPSEEK_EDIT_HOOK_JS = """
     }
     try {
       if (!bridge || !inChat()) throw new Error('A conversa original não está aberta.');
+      var deepThinkCheck = {};
+      var composer = await waitFor(function() {
+        var list = fields();
+        return list.length === 1 ? list[0] : null;
+      }, 5000);
+      function deepThinkReady(confirmOnly) {
+        return typeof window.__fccEnsureDeepThink === 'function' &&
+          window.__fccEnsureDeepThink(composer, deepThinkEnabled, deepThinkCheck, confirmOnly) === 'ready';
+      }
+      try {
+        await waitFor(function() { return deepThinkReady(false); }, 5000);
+      } catch (error) {
+        if (!inChat()) throw error;
+        throw new Error('Não foi possível confirmar o estado do DeepThink antes da edição.');
+      }
       oldText = normalize(oldText);
       var all = await waitFor(function() {
         var list = pencils();
@@ -131,6 +146,7 @@ internal val DEEPSEEK_EDIT_HOOK_JS = """
       var hash = await digest(next);
       if (!inChat() || !enabled(send) || !visible(editor) || normalize(editor.value) !== next ||
           !bridge.onEditPrepared(reqId, hash)) throw new Error('A edição foi cancelada.');
+      if (!deepThinkReady(true)) throw new Error('O estado do DeepThink mudou antes da confirmação da edição.');
       if (!bridge.claimSubmission(reqId)) throw new Error('A edição foi cancelada.');
       window.__fccEditRequestId = reqId;
       window.__fccActiveReqId = reqId;

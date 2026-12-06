@@ -14,6 +14,18 @@ internal class DeepSeekWebSseRelay(
         get() = state.requireResponseContent
         set(value) { state.requireResponseContent = value }
 
+    internal var hideNativeThinking: Boolean
+        get() = state.hideNativeThinking
+        set(value) { state.hideNativeThinking = value }
+
+    internal var deferSegmentFinish: Boolean
+        get() = state.deferSegmentFinish
+        set(value) { state.deferSegmentFinish = value }
+
+    internal val segment: DeepSeekWebSegment get() = state.segment
+
+    internal val hasPendingToolFrame: Boolean get() = state.terminalScanner?.hasFrameState == true
+
     val streamErrorMessage: String? get() = state.streamErrorMessage
     val collectedText: StringBuilder get() = state.collectedText
     val collectedThinking: StringBuilder get() = state.collectedThinking

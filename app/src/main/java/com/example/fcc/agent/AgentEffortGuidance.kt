@@ -8,7 +8,16 @@ import kotlinx.serialization.json.JsonPrimitive
 internal const val AGENT_EFFORT_GUIDE_HEADER = "## [ORIENTAÇÃO DE ESFORÇO]"
 internal const val AGENT_EFFORT_LEVEL_HEADER = "## [ESFORÇO ATUAL]"
 
-internal val AGENT_EFFORT_GUIDE = """
+internal const val DEEPSEEK_PROGRESS_REMINDER =
+    "Em investigação, revisão ou execução longa, mostre progresso no próprio texto, mesmo sem ferramenta. " +
+        "Emita [[FCC_ACTIVITY: título concreto]] em linha própria. Se descobrir algo novo no mesmo foco, " +
+        "use [[FCC_ACTIVITY_UPDATE: descoberta ou decisão curta]] enquanto a etapa estiver aberta. " +
+        "Feche com [[FCC_ACTIVITY_DONE]] em linha própria ao avançar de fase; se precisar de outro bloco, " +
+        "abra outro FCC_ACTIVITY. As únicas linhas especiais são as de título acima. Não envolva a resposta em delimitadores: " +
+        "entregue toda a conclusão logo após a última linha de título, como texto normal. Entregue a resposta completa, " +
+        "não o raciocínio privado. Em pedidos simples ou saudações, não abra etapas."
+
+private val agentEffortLevels = """
     $AGENT_EFFORT_GUIDE_HEADER
     O esforço regula a profundidade, não o tamanho da resposta. Pense antes de responder: interprete a intenção e o contexto, considere detalhes, alternativas, consequências e incertezas relevantes, reavalie decisões e confira a conclusão. Adapte-se à tarefa, inclusive em conversas comuns; não invente requisitos nem verificações. Use o raciocínio nativo quando disponível, sem reproduzir seu canal privado.
     Baixo: compreensão e conferência suficientes, sem aprofundamento desnecessário.
@@ -16,8 +25,26 @@ internal val AGENT_EFFORT_GUIDE = """
     Alto: confronte alternativas, casos extremos e riscos de regressão pertinentes.
     Extra: aprofunde as verificações de Alto e procure lacunas relevantes.
     Máx: explore os aspectos incertos com a maior profundidade útil, sem ampliar o escopo. Uma saudação continua simples em qualquer nível.
-    Quando precisar de análise adicional, abra [[FCC_WORK_BEGIN]] em linha própria. Nesse bloco escreva notas de trabalho úteis e proporcionais: fatos, hipóteses, decisões e verificações necessárias. Não repita o raciocínio nativo, não inclua segredos nem alongue notas por obrigação. Antes da resposta ou de uma ferramenta, encerre com [[FCC_WORK_END]] em linha própria. [[FCC_FINAL]] também encerra as notas e inicia a resposta. Nunca alterne de volta para notas depois de iniciar a resposta final. Após ferramentas, reavalie os resultados e só então responda; aproveite o contexto anterior sem repetir análises resolvidas.
-    Dentro das notas, [[FCC_ACTIVITY: título]] abre um resumo público breve no idioma do usuário. [[FCC_ACTIVITY_UPDATE: novo título]] substitui o título do mesmo bloco ativo conforme o foco evolui. [[FCC_ACTIVITY_DONE]] o conclui. Abra outro apenas quando uma mudança importante justificar, não para cada detalhe; um bloco pode representar toda a análise. Sem metas ou quantidade fixa. Títulos naturais, até 140 caracteres, sem colchetes, segredos ou alegações de ações não realizadas. Não escreva esses comandos dentro de código nem no texto final. Não simule etapas. No nível desligado, dispense notas e resumos extras. Não faça chamadas adicionais para pensar, revisar ou resumir.
+""".trimIndent()
+
+internal val DEEPSEEK_AGENT_EFFORT_GUIDE = "$agentEffortLevels\n" + """
+    Mostre trabalho em curso e descobertas confirmadas em linhas separadas de progresso. Use títulos no idioma do usuário, até 140 caracteres, sem colchetes ou alegações não verificadas. Preserve etapas anteriores: crie uma nova só quando mudar de objetivo, não por ferramenta, token ou retomada.
+    Exemplo de protocolo, com títulos a adaptar à tarefa:
+    [[FCC_ACTIVITY: Conferindo a ordem das operações]]
+    [[FCC_ACTIVITY_UPDATE: Identificada a falta de precedência da multiplicação]]
+    [[FCC_ACTIVITY_DONE]]
+    Em seguida, escreva a resposta útil no texto normal ou emita a chamada de ferramenta em linha própria. Não mostre etapas extras quando o esforço estiver Desligado.
+""".trimIndent()
+
+internal val AGENT_EFFORT_GUIDE = "$agentEffortLevels\n" + """
+    Emita o primeiro título antes da ferramenta quando houver uma fase de trabalho relevante. O título acompanha a análise: por exemplo, atualize “Conferindo a ordem das operações” para “Achei a causa: a multiplicação não tinha prioridade” só após confirmar a causa. Ao passar da investigação para a correção ou a verificação, abra uma nova etapa se o foco realmente mudou. Um bloco basta quando não houver essa mudança. Não crie etapas por token, chamada ou retomada de transmissão.
+    Em revisão longa sem ferramentas, o progresso público também se aplica: escreva o bloco no texto emitido antes da conclusão, não apenas no modo de raciocínio nativo. Se confirmou algo novo no mesmo foco, refine o título antes de fechar. Exemplo de formato (use títulos próprios e fatos do pedido):
+    [[FCC_WORK_BEGIN]]
+    [[FCC_ACTIVITY: Conferindo a ordem das operações]]
+    [[FCC_ACTIVITY_UPDATE: Identificada a falta de precedência da multiplicação]]
+    [[FCC_WORK_END]]
+    Dentro de [[FCC_WORK_BEGIN]] e [[FCC_WORK_END]], escreva apenas os marcadores de atividade: nenhum parágrafo da resposta nem o raciocínio interno. Após [[FCC_WORK_END]] ou [[FCC_FINAL]], escreva a resposta útil ao usuário no texto normal, ou chame a ferramenta se ainda faltar trabalho. Não termine a resposta somente com um marcador. Os títulos são públicos, em linguagem natural, no idioma do usuário, com até 140 caracteres e sem colchetes ou alegações não verificadas. Não repita o título como narração fora do bloco. [[FCC_ACTIVITY_DONE]] encerra a etapa. Antes da resposta final ou de uma ferramenta, emita [[FCC_WORK_END]] em linha própria para fechar o bloco. Depois dele, não tente atualizar o título encerrado. [[FCC_FINAL]] também encerra as notas e inicia a resposta final. Nunca volte para notas depois de iniciar a resposta final.
+    Após ferramentas, reavalie os resultados sem repetir análises resolvidas. Nunca use marcadores dentro de código, da chamada de ferramenta ou do texto final. Uma saudação não abre bloco. No nível desligado, dispense notas e resumos extras. Não faça chamadas adicionais só para pensar ou publicar progresso.
     O nível mais recente substitui o anterior. Aplique-o também às próximas etapas da tarefa.
 """.trimIndent()
 

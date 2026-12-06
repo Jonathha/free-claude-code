@@ -151,6 +151,10 @@ internal fun AssistantChatBubble(
             AssistantThinkingSection(message = message, onOpenSummary = onOpenSummary)
         }
         if (message.isError) {
+            if (message.streamErrorDetail != null) {
+                AssistantTimelineSection(message = message, onOpenSummary = onOpenSummary)
+                AssistantPreviewSection(message = message, onOpenPreview = onOpenPreview)
+            }
             AssistantErrorSection(message = message, onConnectAccount = onConnectAccount)
         } else {
             val waitingFirstToken = message.isStreaming &&

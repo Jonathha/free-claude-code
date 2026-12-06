@@ -8,8 +8,12 @@ import com.example.fcc.agent.isAgentEffortLevelBlock
 import com.example.fcc.agent.AGENT_ENGINEERING_GUIDANCE
 import com.example.fcc.agent.AGENT_ENGINEERING_HEADER
 import com.example.fcc.agent.AGENT_INVESTIGATION_HEADER
+import com.example.fcc.agent.DEEPSEEK_AGENT_EFFORT_GUIDE
+import com.example.fcc.agent.DEEPSEEK_PROGRESS_REMINDER
 import com.example.fcc.agent.AGENT_RESEARCH_HEADER
+import com.example.fcc.agent.agentEffortLevelBlock
 import com.example.fcc.agent.projectMemoryToolCallIds
+import com.example.fcc.model.ReasoningPreference
 import com.example.fcc.proxy.WireTranslators.jsonPrimitiveOrNull
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -26,13 +30,15 @@ internal fun buildDeepSeekWebPrompt(
         val environment = systemRaw
             .substringAfter("## [CAPACIDADES REAIS DO AMBIENTE ATUAL]", "")
             .substringBefore("\n\n## [").trim()
+        val instructionBlocks = deepSeekAgentInstructionBlocks(sourceAsAnthropic)
         listOfNotNull(
             terminal?.instructions,
             environment.takeIf { terminal != null && it.isNotEmpty() }?.let {
                 "## [AMBIENTE ANDROID DETECTADO]\n$it"
             },
             research.takeIf { it.isNotEmpty() }?.let { "$AGENT_RESEARCH_HEADER\n$it" },
-        ).plus(deepSeekAgentInstructionBlocks(sourceAsAnthropic)).joinToString("\n\n")
+        ).plus(deepSeekRenderedInstructionBlocks(instructionBlocks)).plus(listOfNotNull(deepSeekProgressReminder(instructionBlocks)))
+            .joinToString("\n\n")
     } else {
         systemRaw
     }
@@ -118,9 +124,20 @@ internal fun buildDeepSeekWebFollowUp(
             append("Usuário: ").append(newTurns.last().second)
         }
     }
-    val guidance = (listOfNotNull(terminal?.followUpNotice) + instructionBlocks).joinToString("\n\n")
+    val progressReminder = deepSeekProgressReminder(instructionBlocks)
+    val guidance = (listOfNotNull(terminal?.followUpNotice) + deepSeekRenderedInstructionBlocks(instructionBlocks) +
+        listOfNotNull(progressReminder)).joinToString("\n\n")
     if (guidance.isBlank()) return body.trim()
     return "[Instruções]\n$guidance\n\n$body".trim()
+}
+
+private fun deepSeekRenderedInstructionBlocks(blocks: List<String>): List<String> =
+    blocks.map { if (it == AGENT_EFFORT_GUIDE) DEEPSEEK_AGENT_EFFORT_GUIDE else it }
+
+private fun deepSeekProgressReminder(instructionBlocks: List<String>): String? {
+    val level = instructionBlocks.lastOrNull(::isAgentEffortLevelBlock) ?: return null
+    if (level == agentEffortLevelBlock(ReasoningPreference.OFF)) return null
+    return DEEPSEEK_PROGRESS_REMINDER
 }
 
 private fun deepSeekBaseSystem(request: JsonObject): String {

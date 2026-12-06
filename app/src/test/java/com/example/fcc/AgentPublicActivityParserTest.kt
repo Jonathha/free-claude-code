@@ -51,6 +51,33 @@ class AgentPublicActivityParserTest {
         }
     }
 
+    @Test fun titleUpdatesAreEmittedDuringTheOpenBlockBeforeTheNextStage() {
+        val parser = AgentPublicActivityParser()
+        val events = mutableListOf<String>()
+        val visible = StringBuilder()
+        val work = StringBuilder()
+        fun stream(part: String) = part.chunked(3).forEach { chunk ->
+            parser.accept(chunk, { visible.append(it) }, { events.add("open:$it") },
+                { events.add("update:$it") }, { events.add("close") }, { work.append(it) })
+        }
+
+        stream("[[FCC_WORK_BEGIN]]\n[[FCC_ACTIVITY: Conferindo a ordem das operações]]\n")
+        assertEquals(listOf("open:Conferindo a ordem das operações"), events)
+        stream("Nota interna\n[[FCC_ACTIVITY_UPDATE: A multiplicação não tinha prioridade]]\n")
+        assertEquals(listOf("open:Conferindo a ordem das operações",
+            "update:A multiplicação não tinha prioridade"), events)
+        assertEquals("", visible.toString())
+
+        stream("[[FCC_WORK_END]]\n[[FCC_WORK_BEGIN]]\n[[FCC_ACTIVITY: Verificando a correção]]\n")
+        assertEquals(listOf("open:Conferindo a ordem das operações",
+            "update:A multiplicação não tinha prioridade", "close", "open:Verificando a correção"), events)
+        stream("[[FCC_WORK_END]]\nResposta final")
+        parser.finish({ visible.append(it) }, { events.add("open:$it") })
+        assertEquals("close", events.last())
+        assertEquals("Nota interna\n", work.toString())
+        assertEquals("Resposta final", visible.toString())
+    }
+
     @Test fun incompleteWorkNeverLeaksIntoAnswer() {
         check("[[FCC_WORK_BEGIN]]\nNota incompleta\n[[FCC_ACTIVITY_UPDATE: parcial", "", emptyList())
     }

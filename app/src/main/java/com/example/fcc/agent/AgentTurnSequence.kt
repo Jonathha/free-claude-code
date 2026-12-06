@@ -20,6 +20,10 @@ internal suspend fun AgentOrchestratorEngine.runTurnSequence(
     var maxTokensContinuations = 0
     var turn = 0
     val loopGuard = AgentLoopGuard()
+    val attemptedTools = mutableSetOf<Pair<String, JsonObject>>()
+    var toolRepairUsed = false
+    var repairNext = false
+    var requestedFinal = false
 
     while (turn < maxAgentTurns) {
         throwIfTurnCancelled()
@@ -35,7 +39,10 @@ internal suspend fun AgentOrchestratorEngine.runTurnSequence(
             }
         }
         val toolsSchema = JsonArray(workspaceTools + memoryTools)
-        when (val step = runSingleAgentTurn(conversation, systemPrompt, toolsSchema, state, maxTokensContinuations < 2)) {
+        val repairing = repairNext
+        repairNext = false
+        when (val step = runSingleAgentTurn(conversation, systemPrompt, toolsSchema, state,
+            maxTokensContinuations < 2, deepSeekToolFormatRepair = repairing)) {
             is TurnStep.Failed -> return state.emit(
                 phase = AgentPhase.FAILED,
                 label = AgentPhase.FAILED.defaultLabel,
@@ -43,6 +50,11 @@ internal suspend fun AgentOrchestratorEngine.runTurnSequence(
                 error = step.error,
             )
             is TurnStep.ToolCalls -> {
+                val signatures = step.calls.map { it.toolRepairSignature() }
+                if (repairing && (signatures.size != 1 || signatures.any { it in attemptedTools })) {
+                    return state.emit(AgentPhase.FAILED, finished = true, error = DEEPSEEK_TOOL_FORMAT_FAILURE)
+                }
+                attemptedTools += signatures
                 if (loopGuard.isRepeated(step.calls)) {
                     val message = "Chamadas de ferramenta repetidas sem progresso. Execução interrompida."
                     state.steps.indices.forEach { index ->
@@ -53,7 +65,25 @@ internal suspend fun AgentOrchestratorEngine.runTurnSequence(
                 }
                 executeToolCalls(conversation, step.calls, state)
             }
+            TurnStep.RepairDeepSeekToolFormat -> {
+                if (toolRepairUsed || turn >= maxAgentTurns) {
+                    return state.emit(AgentPhase.FAILED, finished = true, error = DEEPSEEK_TOOL_FORMAT_FAILURE)
+                }
+                toolRepairUsed = true
+                repairNext = true
+                appendDeepSeekToolFormatRepair(conversation)
+            }
+            TurnStep.FinishWorkOnly -> {
+                if (repairing || requestedFinal || turn >= maxAgentTurns) {
+                    return state.emit(AgentPhase.FAILED, finished = true,
+                        error = "O modelo não entregou a resposta depois da análise. Tente novamente.")
+                }
+                requestedFinal = true
+                appendContinuationPrompt(conversation, forceFinal = true)
+                state.checkpoint(conversation)
+            }
             TurnStep.ContinueTokens -> {
+                if (repairing) return state.emit(AgentPhase.FAILED, finished = true, error = DEEPSEEK_TOOL_FORMAT_FAILURE)
                 maxTokensContinuations++
                 appendContinuationPrompt(conversation)
                 state.checkpoint(conversation)

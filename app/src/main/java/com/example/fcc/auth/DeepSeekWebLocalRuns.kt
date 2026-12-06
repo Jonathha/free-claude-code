@@ -28,6 +28,8 @@ internal object DeepSeekWebLocalRuns {
         runs.remove(scope, run)
     }
 
+    fun isActive(run: DeepSeekWebLocalRun): Boolean = runs.containsValue(run)
+
     fun isEditConfirmed(scope: String): Boolean = runs[scope]?.remoteEditConfirmed == true
 
     fun find(request: JsonObject): DeepSeekWebLocalRun? =

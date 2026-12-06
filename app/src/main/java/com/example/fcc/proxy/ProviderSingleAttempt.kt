@@ -2,6 +2,7 @@ package com.example.fcc.proxy
 
 import com.example.fcc.model.FccConfig
 import com.example.fcc.agent.withActualAgentEffort
+import com.example.fcc.agent.isDeepSeekToolFormatRepair
 import com.example.fcc.model.ModelTarget
 import com.example.fcc.model.ProviderApiFormat
 import kotlinx.coroutines.sync.withPermit
@@ -20,6 +21,9 @@ internal suspend fun ProviderHttpClient.trySingleAttempt(
     val format = resolveApiFormat(cfg, target.providerId)
     val effectiveRequest = if (clientFormat == ClientWireFormat.ANTHROPIC_MESSAGES)
         withActualAgentEffort(requestJson, target.reasoning) else requestJson
+    if (isDeepSeekToolFormatRepair(effectiveRequest) && format != ProviderApiFormat.DEEPSEEK_WEB) {
+        return@withPermit AttemptResult.HttpError(409, "A chamada só pode ser corrigida na sessão original do DeepSeek Web.")
+    }
     if (format == ProviderApiFormat.DEEPSEEK_WEB) {
         val handler = onDeepSeekWebDispatch
             ?: return@withPermit AttemptResult.HttpError(500, "DeepSeek Web bridge indisponível.")
