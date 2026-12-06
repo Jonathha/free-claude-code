@@ -16,8 +16,10 @@ internal fun completedActivityTitle(call: ParsedToolCall, step: AgentStepRecord,
             val host = url?.host
             if (host != null && host in step.detail) "Leu $host" else result.stepTitle
         }
-        call.name in setOf("list_directory", "search_files", "update_tasks", "recall_execution") &&
-            !step.title.isBlank() -> step.title
+        call.name == "list_directory" && step.detail.isNotBlank() ->
+            "Listou ${step.detail.take(100)}"
+        call.name == "search_files" && step.detail.isNotBlank() ->
+            "Buscou por ${step.detail.take(100)}"
         else -> result.stepTitle
     }
 }

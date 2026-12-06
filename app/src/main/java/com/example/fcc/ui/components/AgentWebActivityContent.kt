@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Language
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,6 +41,8 @@ internal fun AgentWebActivityContent(activity: AgentWebActivity, rawResult: Stri
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     // Reuse the source icon component for public search results only.
                     if (activity.isSearch) ChatSourceIcon(source.host)
+                    else Icon(Icons.Outlined.Language, contentDescription = null,
+                        tint = colors.muted, modifier = Modifier.size(16.dp))
                     Text(source.host, color = colors.muted, style = MaterialTheme.typography.bodyMedium)
                 }
             }

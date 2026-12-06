@@ -57,5 +57,15 @@ internal suspend fun ProviderHttpClient.trySingleAttempt(
         "Missing provider configuration for ${target.providerId}",
     )
 
-    executeHttpAttempt(cfg, clientFormat, format, httpRequest, requestedModel, target, stream)
+    val first = executeHttpAttempt(cfg, clientFormat, format, httpRequest, requestedModel, target, stream)
+    if (first !is AttemptResult.HttpError || first.code != 400 ||
+        target.providerId != "anthropic" || !anthropicUsesPreservedThinking(target.modelId.lowercase()) ||
+        !isBuiltInAgentEffortRequest(effectiveRequest) || !isAnthropicThinkingHistoryError(first.message))
+        return@withPermit first
+    val recovered = withoutAnthropicThinkingHistory(effectiveRequest) ?: return@withPermit first
+    val retry = buildUpstreamRequest(latestCfg, format, baseUrl, clientFormat, recovered,
+        target, effectiveKey, stream) ?: return@withPermit first
+    logBuffer.warn("Proxy", "Histórico de pensamento incompatível; reenviando sem os blocos nativos inválidos.")
+    acquireRateSlot(cfg, target.providerId)
+    executeHttpAttempt(cfg, clientFormat, format, retry, requestedModel, target, stream)
 }

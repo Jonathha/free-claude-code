@@ -7,6 +7,9 @@ import com.example.fcc.model.ReasoningPreference
 import com.example.fcc.proxy.applyCodexReasoning
 import com.example.fcc.proxy.applyAnthropicAgentThinking
 import com.example.fcc.proxy.applyGeminiGenerationConfig
+import com.example.fcc.proxy.applyOpenAiReasoning
+import com.example.fcc.proxy.withoutAnthropicThinkingHistory
+import com.example.fcc.proxy.isAnthropicThinkingHistoryError
 import kotlinx.serialization.json.*
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -67,6 +70,38 @@ class AgentNativeEffortPayloadTest {
             ModelTarget.fromRef("anthropic/claude-opus-4-7", ReasoningPreference.MEDIUM))
         assertEquals(JsonArray(listOf(signed, text)),
             output.getValue("messages").jsonArray.single().jsonObject.getValue("content"))
+    }
+
+    @Test fun gemini3ReservesRoomForTheAnswerAndDeepSeekUsesSupportedEffort() {
+        val gemini = linkedMapOf<String, JsonElement>()
+        applyGeminiGenerationConfig(gemini, request(), ModelTarget.fromRef("gemini/gemini-3-flash-preview", ReasoningPreference.MEDIUM))
+        val gen = gemini.getValue("generationConfig").jsonObject
+        assertEquals("MEDIUM", gen.getValue("thinkingConfig").jsonObject.getValue("thinkingLevel").jsonPrimitive.content)
+        assertEquals(16384, gen.getValue("maxOutputTokens").jsonPrimitive.int)
+        val ds = linkedMapOf<String, JsonElement>()
+        applyOpenAiReasoning(ds, request(), ModelTarget.fromRef("deepseek/deepseek-v4-pro", ReasoningPreference.MAX))
+        assertEquals("max", ds.getValue("reasoning_effort").jsonPrimitive.content)
+        assertEquals("enabled", ds.getValue("thinking").jsonObject.getValue("type").jsonPrimitive.content)
+    }
+
+    @Test fun preservedThinkingRecoveryKeepsTextAndToolsAndDoesNotApplyToOtherErrors() {
+        val native = buildJsonObject { put("type", "thinking"); put("signature", "opaque") }
+        val text = buildJsonObject { put("type", "text"); put("text", "Resposta") }
+        val tool = buildJsonObject { put("type", "tool_use"); put("id", "tool1") }
+        val assistant = buildJsonObject {
+            put("role", "assistant"); put("content", JsonArray(listOf(native, text, tool)))
+        }
+        val input = JsonObject(request() + ("messages" to JsonArray(listOf(assistant))))
+        val bound = applyAnthropicAgentThinking(input,
+            ModelTarget.fromRef("anthropic/claude-sonnet-5-5", ReasoningPreference.MEDIUM))
+        assertEquals("drop_block", bound.getValue("thinking").jsonObject.getValue("block_binding")
+            .jsonObject.getValue("prefix_mismatch_behavior").jsonPrimitive.content)
+        val clean = requireNotNull(withoutAnthropicThinkingHistory(input))
+        assertEquals(JsonArray(listOf(text, tool)),
+            clean.getValue("messages").jsonArray.single().jsonObject.getValue("content"))
+        assertEquals(null, withoutAnthropicThinkingHistory(clean))
+        assertEquals(true, isAnthropicThinkingHistoryError("Invalid signature in thinking block"))
+        assertEquals(false, isAnthropicThinkingHistoryError("Invalid model"))
     }
 
     @Test fun externalClientDefaultIsNotRewritten() {

@@ -39,6 +39,9 @@ class DeepSeekHistorySyncTest {
         val original = base[1].copy(text = "[[FCC_ACTIVITY: Analisando]]\nOi!")
         assertEquals(pc, suffix(listOf(base[0], original) + pc))
         assertNull(suffix(base + pc.dropLast(1) + pc.last().copy(text = "<fcc-terminal:example>")))
+        for (marker in listOf("[[fcc_work_begin]]", "[[FCC_WORK_END]]", "[[fcc_activity_update: teste]]", "[[FCC_FINAL]]")) {
+            assertNull(suffix(base + pc.dropLast(1) + pc.last().copy(text = marker + "\nNotas")))
+        }
     }
 
     @Test fun parserUsesActiveBranchAndRejectsBrokenOrWrongSession() {

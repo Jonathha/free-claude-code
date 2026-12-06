@@ -65,6 +65,13 @@ class AgentPublicActivityParserTest {
             "x".repeat(500), emptyList())
     }
 
+    @Test fun fencedMarkersInsideNotesCannotEndTheHiddenBlock() {
+        val fence = "\u0060\u0060\u0060"
+        check("[[FCC_WORK_BEGIN]]\n${fence}txt\n[[FCC_WORK_END]]\n$fence\nnota\n[[FCC_FINAL]]\nResposta",
+            "Resposta", emptyList())
+        check("[[FCC_WORK_BEG\nnota\n[[FCC_FINAL]]\nResposta", "Resposta", emptyList())
+    }
+
     @Test fun fencedCodeIsNotAnActivity() {
         val fence = "```"
         val code = "${fence}txt\n[[FCC_ACTIVITY: literal]]\n$fence\n"

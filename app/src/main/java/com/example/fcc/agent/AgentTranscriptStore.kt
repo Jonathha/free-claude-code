@@ -26,10 +26,10 @@ class AgentTranscriptStore(private val file: File, private val redactor: SecretR
     private fun loadFrom(source: File, anchor: String, expectedPrefix: String?, strict: Boolean): List<JsonObject>? =
         runCatching {
             val root = AtomicFile(source).openRead().use { Json.decodeFromStream(JsonElement.serializer(), it) }.jsonObject
-            if (root["anchor"]?.jsonPrimitive?.contentOrNull != anchor) return null
+            if (root["anchor"]?.jsonPrimitive?.contentOrNull != anchor) return@runCatching null
             val savedPrefix = root["history_prefix"]?.jsonPrimitive?.contentOrNull
-            if (expectedPrefix != null && (strict || savedPrefix != null) && expectedPrefix != savedPrefix) return null
-            val messages = root["messages"]?.jsonArray?.map { it.jsonObject } ?: return null
+            if (expectedPrefix != null && (strict || savedPrefix != null) && expectedPrefix != savedPrefix) return@runCatching null
+            val messages = root["messages"]?.jsonArray?.map { it.jsonObject } ?: return@runCatching null
             val covered = coveredToolIds(messages) + (root["covered_tool_ids"] as? JsonArray).orEmpty()
                 .mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
             val note = recoveryNote(activities.recoveryNotes(anchor, covered))
