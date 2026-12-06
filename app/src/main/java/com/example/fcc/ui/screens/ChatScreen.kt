@@ -143,11 +143,7 @@ fun ChatScreen(
     LaunchedEffect(editingMessageId, editingMessage?.id) {
         if (editingMessageId != null && editingMessage == null) editingMessageId = null
     }
-    var showSecretRequestDialog by remember { mutableStateOf(false) }
-
-    LaunchedEffect(pendingSecretRequest?.id) {
-        showSecretRequestDialog = false
-    }
+    var showSecretRequestDialog by remember(pendingSecretRequest?.id) { mutableStateOf(false) }
 
     val imagePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia(),

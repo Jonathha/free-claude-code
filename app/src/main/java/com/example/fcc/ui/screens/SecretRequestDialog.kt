@@ -3,13 +3,16 @@ package com.example.fcc.ui.screens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -30,6 +33,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.example.fcc.secrets.PendingSecretRequest
+import com.example.ui.theme.LocalFccColors
 
 @Composable
 internal fun SecretRequestDialog(
@@ -44,16 +48,24 @@ internal fun SecretRequestDialog(
         }
     }
     val scope = rememberCoroutineScope()
+    val colors = LocalFccColors.current
     var submitting by remember(request.id) { mutableStateOf(false) }
     var submissionError by remember(request.id) { mutableStateOf(false) }
-    val requiredFieldsReady = request.spec.fields.all { field ->
-        field.optional || !values[field.name].isNullOrEmpty()
-    }
+    val requiredFieldsReady = values.values.any { it.isNotEmpty() } &&
+        request.spec.fields.all { field ->
+            field.optional || !values[field.name].isNullOrEmpty()
+        }
 
     AlertDialog(
         onDismissRequest = { if (!submitting) onDismiss() },
-        properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
-        title = { Text(request.spec.title) },
+        properties = DialogProperties(
+            dismissOnBackPress = !submitting,
+            dismissOnClickOutside = !submitting,
+            securePolicy = SecureFlagPolicy.SecureOn,
+        ),
+        shape = RoundedCornerShape(24.dp),
+        containerColor = colors.panel,
+        title = { Text(request.spec.title, color = colors.textStrong) },
         text = {
             Column(
                 modifier = Modifier
@@ -62,17 +74,28 @@ internal fun SecretRequestDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (request.spec.message.isNotBlank()) {
-                    Text(request.spec.message)
+                    Text(request.spec.message, color = colors.muted)
                 }
-                Text(
-                    text = if (request.spec.hosts.isEmpty()) {
-                        "Nenhum host foi autorizado para usar estas credenciais."
-                    } else {
-                        "Uso autorizado somente em: " + request.spec.hosts.joinToString(", ")
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    color = colors.panelStrong,
+                ) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            if (request.spec.hosts.isEmpty()) "Somente no cofre" else "Domínios autorizados",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = colors.textStrong,
+                        )
+                        if (request.spec.hosts.isNotEmpty()) {
+                            Text(
+                                request.spec.hosts.joinToString("\n"),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.muted,
+                            )
+                        }
+                    }
+                }
                 request.spec.fields.forEach { field ->
                     OutlinedTextField(
                         value = values[field.name].orEmpty(),
@@ -86,6 +109,7 @@ internal fun SecretRequestDialog(
                             }
                         },
                         modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
                         label = { Text(field.label) },
                         placeholder = {
                             if (field.placeholder.isNotBlank()) Text(field.placeholder)
@@ -123,17 +147,18 @@ internal fun SecretRequestDialog(
                     submitting = true
                     scope.launch {
                         val accepted = withContext(Dispatchers.IO) { onSubmit(request.id, payload) }
-                        submitting = false
-                        submissionError = !accepted
                         if (accepted) {
                             values.clear()
                             onDismiss()
+                        } else {
+                            submitting = false
+                            submissionError = true
                         }
                     }
                 },
                 enabled = requiredFieldsReady && !submitting,
             ) {
-                Text(request.spec.submitLabel)
+                Text(if (submitting) "Salvando…" else request.spec.submitLabel)
             }
         },
         dismissButton = {

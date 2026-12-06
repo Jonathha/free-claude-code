@@ -79,6 +79,7 @@ class SecretBroker(private val store: SecretStore) {
             val waiter = completion?.takeUnless { it.isCompleted } ?: return@synchronized false
             runCatching {
                 store.putAll(entries)
+                _pending.value = null
                 waiter.complete(SecretRequestOutcome.Saved(entries.map { it.name }))
             }.getOrDefault(false)
         }

@@ -58,7 +58,9 @@ class SecretVaultPolicyTest {
         val id = requireNotNull(broker.pending.value).id
         assertFalse(broker.submit("wrong-id", mapOf("API_KEY" to "ignored")))
         assertFalse(broker.submit(id, mapOf("API_KEY" to "")))
+        assertEquals(id, broker.pending.value?.id)
         assertTrue(broker.submit(id, mapOf("API_KEY" to "fake-for-test")))
+        assertNull(broker.pending.value)
         assertFalse(broker.submit(id, mapOf("API_KEY" to "fake-second-write")))
         assertEquals(SecretRequestOutcome.Saved(listOf("API_KEY")), pending.await())
         assertNull(broker.pending.value)
