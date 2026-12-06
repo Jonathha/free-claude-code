@@ -30,7 +30,7 @@ fun AgentSummaryBottomSheet(
     var selectedId by remember { mutableStateOf<String?>(null) }
     val selected = steps.firstOrNull { it.id == selectedId && hasActivityDetails(it) }
     ModalBottomSheet(
-        onDismissRequest = { if (selectedId != null) selectedId = null else onDismiss() },
+        onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = colors.panel, contentColor = colors.textStrong,
         shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
