@@ -9,6 +9,7 @@ internal class DeepSeekTerminalScanner(private val maxFrameLength: Int) {
     private val frame = StringBuilder()
     private val tail = StringBuilder()
     private var collecting = false
+    private var collectingDsml = false
     private var discarding = false
     private var malformedPrefix = false
     private var afterFrameOnLine = false
@@ -23,6 +24,10 @@ internal class DeepSeekTerminalScanner(private val maxFrameLength: Int) {
     fun accept(chunk: String): String = buildString {
         for (char in chunk) {
             when {
+                collectingDsml -> {
+                    if (!invalidFrame && frame.length < maxFrameLength) frame.append(char)
+                    else { invalidFrame = true; frame.clear() }
+                }
                 malformedPrefix -> {
                     if (char == '>' || char == '\n') {
                         malformedPrefix = false
@@ -64,7 +69,14 @@ internal class DeepSeekTerminalScanner(private val maxFrameLength: Int) {
                         collecting = true
                         frame.append(prefix)
                         prefix.clear()
-                    } else if (!opening.startsWith(prefix.toString())) {
+                    } else if (DeepSeekDsmlFrame.isMarker(prefix.toString())) {
+                        collectingDsml = true
+                        if (completedFrame != null || prefix.length > maxFrameLength) invalidFrame = true
+                        if (!invalidFrame) frame.append(prefix)
+                        prefix.clear()
+                    } else if (!opening.startsWith(prefix.toString()) &&
+                        !DeepSeekDsmlFrame.couldStart(prefix.toString())
+                    ) {
                         if (prefix.startsWith("<fcc-")) {
                             invalidFrame = true
                             malformedPrefix = prefix.lastOrNull() != '>' && prefix.lastOrNull() != '\n'
@@ -91,7 +103,14 @@ internal class DeepSeekTerminalScanner(private val maxFrameLength: Int) {
     }
 
     fun finish(): String {
-        if (collecting || discarding || prefix.startsWith("<fcc")) invalidFrame = true
+        if (collectingDsml) {
+            if (!invalidFrame && completedFrame == null) completedFrame = frame.toString().trimEnd()
+            else invalidFrame = true
+            collectingDsml = false
+        }
+        if (collecting || discarding || prefix.startsWith("<fcc") ||
+            DeepSeekDsmlFrame.isPartialMarker(prefix.toString())
+        ) invalidFrame = true
         val visibleTail = if (invalidFrame) "" else prefix.toString()
         frame.clear()
         prefix.clear()

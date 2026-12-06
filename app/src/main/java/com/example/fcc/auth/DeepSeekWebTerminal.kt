@@ -67,7 +67,10 @@ internal class DeepSeekWebTerminal private constructor(
 
     fun parseCall(text: String): DeepSeekLocalToolCall? {
         parse(text)?.let { return DeepSeekLocalToolCall(NAME, it) }
-        return decodeFrame(text)?.let { parseDeepSeekAdditionalCall(it, extraSchemas) }
+        decodeFrame(text)?.let { return parseDeepSeekAdditionalCall(it, extraSchemas) }
+        val alternate = DeepSeekDsmlFrame.decode(text, MAX_FRAME_LENGTH) ?: return null
+        val call = parseDeepSeekAdditionalCall(alternate, extraSchemas) ?: return null
+        return call.takeIf(DeepSeekDsmlFrame::isReadOnlyRecovery)
     }
 
     fun parse(text: String): JsonObject? {
