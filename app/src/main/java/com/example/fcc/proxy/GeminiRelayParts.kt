@@ -14,6 +14,10 @@ internal suspend fun GeminiSseAnthropicRelay.handleGeminiChunk(chunk: JsonObject
     (chunk["usageMetadata"] as? JsonObject)?.get("candidatesTokenCount")
         ?.jsonPrimitiveOrNull()?.intOrNull?.let { outTokens = it }
     val cand = chunk["candidates"]?.jsonArray?.firstOrNull() as? JsonObject ?: return
+    when (cand["finishReason"]?.jsonPrimitiveOrNull()?.contentOrNull) {
+        "MAX_TOKENS" -> stopReason = "max_tokens"
+        "STOP" -> if (stopReason != "tool_use") stopReason = "end_turn"
+    }
     val parts = (cand["content"] as? JsonObject)?.get("parts") as? JsonArray ?: return
     for (pEl in parts) {
         val p = pEl as? JsonObject ?: continue

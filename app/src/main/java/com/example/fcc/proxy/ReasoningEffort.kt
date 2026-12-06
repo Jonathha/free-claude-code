@@ -19,8 +19,32 @@ internal fun applyOpenAiReasoning(
     target: ModelTarget,
 ) {
     val model = target.modelId.lowercase()
+    val agent = isBuiltInAgentEffortRequest(originalReq)
+    if (agent && target.providerId == "deepseek" && model.startsWith("deepseek-v4")) {
+        val selected = agentNativeEffort(target, originalReq, true, true, true)
+        val effort = when (selected) {
+            "off", "none" -> "none"
+            "low" -> "low"
+            "xhigh", "max" -> "max"
+            else -> "high"
+        }
+        out["thinking"] = buildJsonObject { put("type", if (effort == "none") "disabled" else "enabled") }
+        out["reasoning_effort"] = JsonPrimitive(effort)
+        if (effort != "none") {
+            val output = originalReq["max_tokens"]?.jsonPrimitiveOrNull()?.intOrNull ?: 8192
+            out["max_tokens"] = JsonPrimitive((output.toLong() + if (effort == "max") 16384L else 8192L)
+                .coerceAtMost(65536L).toInt())
+        }
+        return
+    }
     val modernOpenAi = target.providerId == "openai" && (model.startsWith("gpt-6") || model.startsWith("gpt-5.6"))
-    val selected = agentNativeEffort(target, originalReq, modernOpenAi, modernOpenAi, modernOpenAi)
+    val routerReasoning = target.providerId == "openrouter" && (
+        model.startsWith("openai/gpt-5") || model.startsWith("openai/gpt-6") ||
+        model.startsWith("anthropic/claude-4") || model.startsWith("anthropic/claude-sonnet-4") ||
+        model.startsWith("anthropic/claude-opus-4") || model.startsWith("google/gemini-2.5") ||
+        model.startsWith("google/gemini-3") || model.startsWith("deepseek/deepseek-v4")
+    )
+    val selected = agentNativeEffort(target, originalReq, modernOpenAi || routerReasoning, modernOpenAi, modernOpenAi)
     val effort = if (selected == "off" && modernOpenAi && model.startsWith("gpt-6") &&
         isBuiltInAgentEffortRequest(originalReq)) "low" else selected
     if (target.providerId == "nvidia_nim") {

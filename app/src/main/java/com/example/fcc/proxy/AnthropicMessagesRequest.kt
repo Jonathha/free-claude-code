@@ -26,11 +26,16 @@ internal fun buildAnthropicMessagesRequest(
         if ("max_tokens" !in sourceAsAnthropic) put("max_tokens", 8192)
         put("stream", stream)
     }
-    return Request.Builder()
+    val effective = applyAnthropicAgentThinking(payload, target)
+    val binding = (effective["thinking"] as? JsonObject)?.get("block_binding")
+    return Request.Builder().apply {
+        if (binding != null && target.providerId == "anthropic")
+            header("anthropic-beta", "thinking-binding-controls-2026-08-01")
+    }
         .url("$baseUrl/messages")
         .header("x-api-key", apiKey)
         .header("anthropic-version", "2023-06-01")
         .header("content-type", "application/json")
-        .post(applyAnthropicAgentThinking(payload, target).toString().toRequestBody(mediaJson))
+        .post(effective.toString().toRequestBody(mediaJson))
         .build()
 }

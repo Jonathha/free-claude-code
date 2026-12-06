@@ -39,6 +39,11 @@ internal fun applyGeminiGenerationConfig(
             "medium" -> if (flash || model.startsWith("gemini-3.1-pro")) "MEDIUM" else "HIGH"
             else -> "HIGH"
         }
+        if (effort != "off") {
+            val output = req["max_tokens"]?.jsonPrimitiveOrNull()?.intOrNull ?: 8192
+            val headroom = when (level) { "LOW" -> 4096; "MEDIUM" -> 8192; else -> 16384 }
+            genCfg["maxOutputTokens"] = JsonPrimitive((output.toLong() + headroom).coerceAtMost(65536L).toInt())
+        }
         genCfg["thinkingConfig"] = buildJsonObject {
             put("thinkingLevel", level)
             put("includeThoughts", effort != "off")
