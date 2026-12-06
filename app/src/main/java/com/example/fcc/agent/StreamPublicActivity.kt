@@ -22,8 +22,8 @@ internal fun StreamAccumulator.reportPublicActivity(raw: String) {
     emitProgress(AgentPhase.PLANNING_STEP, title)
 }
 
-internal fun StreamAccumulator.reportNativePublicActivity(raw: String) {
-    val title = raw.lineSequence().joinToString(" ") { it.trim() }.trim()
+internal fun StreamAccumulator.reportNativePublicActivity(raw: String, complete: Boolean = true) {
+    val title = nativePublicActivityTitle(raw, complete)
     if (title.isBlank()) return
     if (activePublicActivityId == null) {
         reportPublicActivity(title)

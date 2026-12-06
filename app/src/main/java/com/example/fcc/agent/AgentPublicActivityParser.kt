@@ -30,7 +30,7 @@ internal class AgentPublicActivityParser {
                 }
             } else if (discardLine) {
                 if (char == '\n') discardLine = false
-            } else if (pending.isNotEmpty() || (lineStart && (inWork || fence == null) && (char == '[' || char == ' ' || char == '\t'))) {
+            } else if (pending.isNotEmpty() || (lineStart && fence == null && (char == '[' || char == ' ' || char == '\t'))) {
                 pending.append(char)
                 val value = pending.toString()
                 val candidate = value.trimStart(' ', '\t')
@@ -39,6 +39,10 @@ internal class AgentPublicActivityParser {
                     dispatch(candidate, onActivity, onUpdate, onDone) {}
                     pending.clear()
                     discardAfterEnd = true
+                    lineHead.clear()
+                    longLine = false
+                    lineStart = true
+                    continue
                 } else if (char == '\n') {
                     val line = candidate.removeSuffix("\n").removeSuffix("\r")
                     if (isReserved(line)) {
@@ -59,7 +63,7 @@ internal class AgentPublicActivityParser {
                 }
             } else output.append(char)
             if (char == '\n') {
-                if (!inWork) updateFence()
+                updateFence()
                 lineHead.clear()
                 longLine = false
                 lineStart = true
