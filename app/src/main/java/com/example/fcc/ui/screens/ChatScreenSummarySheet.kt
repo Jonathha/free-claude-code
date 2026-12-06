@@ -16,13 +16,8 @@ internal fun ChatScreenSummarySheet(
     }
     if (summaryMessage != null) {
         AgentSummaryBottomSheet(
-            steps = remember(summaryMessage.text, summaryMessage.agentSteps, summaryMessage.isStreaming, summaryMessage.thinking) {
-                summaryProgressSteps(summaryMessage.text, summaryMessage.agentSteps).ifEmpty {
-                    if (!summaryMessage.isStreaming && summaryMessage.thinking.isNotBlank()) listOf(
-                        com.example.fcc.agent.AgentStepRecord(id = summaryMessage.id + ":thinking",
-                            title = "Análise concluída", status = com.example.fcc.agent.AgentStepStatus.DONE),
-                    ) else emptyList()
-                }
+            steps = remember(summaryMessage.text, summaryMessage.agentSteps) {
+                summaryProgressSteps(summaryMessage.text, summaryMessage.agentSteps)
             },
             activePhase = summaryMessage.activePhase,
             activePhaseLabel = summaryMessage.activePhaseLabel,

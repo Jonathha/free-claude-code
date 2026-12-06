@@ -53,7 +53,7 @@ internal class AgentPublicActivityParser {
                 } else if (value.length > MAX_LENGTH) {
                     if (isReserved(candidate)) {
                         flushText()
-                        if (candidate.startsWith("[[FCC_WORK_BEGIN", ignoreCase = true)) { inWork = true; fence = null }
+                        if (isWorkBegin(candidate)) { inWork = true; fence = null }
                         discardLine = true
                     } else output.append(value)
                     pending.clear()
@@ -104,7 +104,7 @@ internal class AgentPublicActivityParser {
             command.startsWith(CREATE, ignoreCase = true) -> title(command, CREATE)?.let(onActivity)
             command.startsWith(UPDATE, ignoreCase = true) -> title(command, UPDATE)?.let(onUpdate)
             command.equals("[[FCC_ACTIVITY_DONE]]", ignoreCase = true) -> onDone()
-            command.startsWith("[[FCC_WORK_BEGIN", ignoreCase = true) -> { inWork = true; fence = null }
+            isWorkBegin(command) -> { inWork = true; fence = null }
             command.startsWith(END, ignoreCase = true) || command.startsWith(FINAL, ignoreCase = true) -> {
                 val marker = if (command.startsWith(END, ignoreCase = true)) END else FINAL
                 if (inWork) { inWork = false; onDone() }
@@ -113,7 +113,14 @@ internal class AgentPublicActivityParser {
         }
     }
 
-    private fun isReserved(value: String) = ROOTS.any { value.startsWith(it, ignoreCase = true) }
+    private fun isWorkBegin(value: String): Boolean =
+        value.startsWith("[[FCC_WORK_BEGIN", ignoreCase = true) ||
+            (value.length >= "[[FCC_WORK_B".length && "[[FCC_WORK_BEGIN".startsWith(value, ignoreCase = true))
+
+    private fun isReserved(value: String) = ROOTS.any { root ->
+        value.startsWith(root, ignoreCase = true) ||
+            (value.length >= "[[FCC_".length && root.startsWith(value, ignoreCase = true))
+    }
     private fun couldBeReserved(value: String) = ROOTS.any {
         it.startsWith(value, ignoreCase = true) || value.startsWith(it, ignoreCase = true)
     }

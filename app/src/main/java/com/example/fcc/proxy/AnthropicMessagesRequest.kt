@@ -29,7 +29,7 @@ internal fun buildAnthropicMessagesRequest(
     val effective = applyAnthropicAgentThinking(payload, target)
     val binding = (effective["thinking"] as? JsonObject)?.get("block_binding")
     return Request.Builder().apply {
-        if (binding != null && target.providerId == "anthropic")
+        if (binding != null && target.providerId == "anthropic" && isBuiltInAgentEffortRequest(payload))
             header("anthropic-beta", "thinking-binding-controls-2026-08-01")
     }
         .url("$baseUrl/messages")

@@ -24,6 +24,9 @@ internal suspend fun AgentOrchestratorEngine.runAgentTurn(
         saveTranscript = { messages, covered -> if (store != null && anchor != null) store.save(anchor, messages, covered, currentPrefix) },
         saveArchive = { messages -> if (store != null && anchor != null) store.archive(anchor, messages) },
         saveActivity = { detail -> if (store != null && anchor != null) store.saveActivity(anchor, detail) else null },
+        saveCompletedTranscript = { messages, covered ->
+            if (store != null && anchor != null) store.saveCompleted(anchor, messages, covered, currentPrefix)
+        },
     )
     try {
         val saved = store?.load(previousAnchor, previousPrefix)

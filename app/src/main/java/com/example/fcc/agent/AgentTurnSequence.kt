@@ -59,7 +59,7 @@ internal suspend fun AgentOrchestratorEngine.runTurnSequence(
                 state.checkpoint(conversation)
             }
             TurnStep.Completed -> {
-                state.checkpoint(conversation)
+                state.checkpointCompleted(conversation)
                 appendCompletedFallback(state)
                 return state.emit(
                     phase = AgentPhase.COMPLETED,

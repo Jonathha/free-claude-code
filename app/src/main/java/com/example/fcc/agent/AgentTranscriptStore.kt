@@ -19,17 +19,42 @@ class AgentTranscriptStore(private val file: File, private val redactor: SecretR
 
     internal fun load(anchor: String?, expectedPrefix: String? = null): List<JsonObject>? {
         if (anchor == null) return null
-        return runCatching {
-            val root = AtomicFile(file).openRead().use { Json.decodeFromStream(JsonElement.serializer(), it) }.jsonObject
+        return loadFrom(file, anchor, expectedPrefix, false)
+            ?: if (expectedPrefix != null) completedFile(anchor)?.let { loadFrom(it, anchor, expectedPrefix, true) } else null
+    }
+
+    private fun loadFrom(source: File, anchor: String, expectedPrefix: String?, strict: Boolean): List<JsonObject>? =
+        runCatching {
+            val root = AtomicFile(source).openRead().use { Json.decodeFromStream(JsonElement.serializer(), it) }.jsonObject
             if (root["anchor"]?.jsonPrimitive?.contentOrNull != anchor) return null
             val savedPrefix = root["history_prefix"]?.jsonPrimitive?.contentOrNull
-            if (expectedPrefix != null && savedPrefix != null && expectedPrefix != savedPrefix) return null
+            if (expectedPrefix != null && (strict || savedPrefix != null) && expectedPrefix != savedPrefix) return null
             val messages = root["messages"]?.jsonArray?.map { it.jsonObject } ?: return null
             val covered = coveredToolIds(messages) + (root["covered_tool_ids"] as? JsonArray).orEmpty()
                 .mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
             val note = recoveryNote(activities.recoveryNotes(anchor, covered))
             if (note == null) messages else messages + note
         }.getOrNull()
+
+    private fun completedFile(anchor: String): File? =
+        anchor.takeIf { it.matches(Regex("[A-Za-z0-9_-]{1,128}")) }?.let {
+            File(file.parentFile, "completed-transcripts/$it.json")
+        }
+
+    internal fun saveCompleted(anchor: String, messages: List<JsonObject>, covered: Set<String>, prefix: String?) {
+        if (prefix == null) return
+        val target = completedFile(anchor) ?: return
+        // The main checkpoint is still authoritative if a secondary snapshot cannot be saved.
+        runCatching {
+            write(target, anchor, messages, covered, prefix)
+            var total = 0L
+            val limit = 32L * 1024 * 1024
+            target.parentFile?.listFiles { f -> f.isFile && f.extension == "json" }
+                ?.sortedByDescending { it.lastModified() }?.forEachIndexed { index, saved ->
+                    total += saved.length()
+                    if (index >= 8 || total > limit) AtomicFile(saved).delete()
+                }
+        }
     }
 
     internal fun save(anchor: String, messages: List<JsonObject>, covered: Set<String> = emptySet(), prefix: String? = null) {

@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
+import androidx.compose.material3.Text
+import com.example.ui.theme.LocalFccColors
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.fcc.agent.AgentPhase
@@ -24,5 +26,9 @@ internal fun AgentSummaryTimelineList(
             AgentSummaryTimelineRow(step, hasNext, isStreaming && step.status == AgentStepStatus.RUNNING, onOpen)
         }
         if (showTail) item(key = "active_tail") { AgentSummaryActiveTail(activePhase, activePhaseLabel) }
+        if (steps.isEmpty() && !showTail) item(key = "empty_summary") {
+            Text("Nenhum resumo disponibilizado.", color = LocalFccColors.current.muted,
+                modifier = Modifier.padding(vertical = 12.dp))
+        }
     }
 }
