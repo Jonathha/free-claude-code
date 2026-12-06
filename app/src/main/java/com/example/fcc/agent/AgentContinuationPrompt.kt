@@ -15,7 +15,7 @@ internal fun appendContinuationPrompt(conversation: MutableList<JsonObject>) {
     }?.get("text") as? JsonPrimitive
     val notesOnly = lastText?.contentOrNull?.trimEnd()?.endsWith("[[FCC_WORK_END]]") == true
     val instruction = if (notesOnly)
-        "Retome as notas de trabalho anteriores em [[FCC_WORK_BEGIN]] apenas se ainda precisar analisar; encerre com [[FCC_WORK_END]] antes da resposta final. Não repita o que já foi analisado."
+        "Entregue a resposta final agora, começando com [[FCC_FINAL]] em linha própria. Use as notas anteriores como contexto, sem repetir a análise."
     else "Continue exatamente de onde parou, sem repetir o trecho já enviado."
     conversation += buildJsonObject {
         put("role", "user")

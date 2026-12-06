@@ -47,6 +47,11 @@ internal suspend fun AgentOrchestratorEngine.runSingleAgentTurn(
     if (turnOutcome.toolCalls.isNotEmpty()) {
         return TurnStep.ToolCalls(turnOutcome.toolCalls)
     }
+    if (turnOutcome.stopReason == "incomplete_work") {
+        if (allowTokenContinuation && turnOutcome.turnText.isBlank() && turnOutcome.workNotes.isNotBlank())
+            return TurnStep.ContinueTokens
+        return TurnStep.Failed("O modelo não separou a resposta do planejamento. Tente novamente.")
+    }
     if (turnOutcome.stopReason == "max_tokens") {
         if (allowTokenContinuation) return TurnStep.ContinueTokens
         if (turnOutcome.turnText.isBlank() && turnOutcome.workNotes.isNotBlank())

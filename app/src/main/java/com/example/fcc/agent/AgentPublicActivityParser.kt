@@ -7,6 +7,7 @@ internal class AgentPublicActivityParser {
     private var fence: String? = null
     private var longLine = false
     private var discardLine = false
+    private var discardAfterEnd = false
     var inWork = false
         private set
 
@@ -21,26 +22,38 @@ internal class AgentPublicActivityParser {
             output.clear()
         }
         for (char in chunk) {
-            if (discardLine) {
+            if (discardAfterEnd) {
+                if (char == '\n') discardAfterEnd = false
+                else if (char != ' ' && char != '\t' && char != '\r') {
+                    discardAfterEnd = false
+                    output.append(char)
+                }
+            } else if (discardLine) {
                 if (char == '\n') discardLine = false
-            } else if (pending.isNotEmpty() || (lineStart && (inWork || fence == null) && char == '[')) {
+            } else if (pending.isNotEmpty() || (lineStart && (inWork || fence == null) && (char == '[' || char == ' ' || char == '\t'))) {
                 pending.append(char)
                 val value = pending.toString()
-                if (char == '\n') {
-                    val line = value.removeSuffix("\n").removeSuffix("\r")
+                val candidate = value.trimStart(' ', '\t')
+                if (candidate.equals(END, ignoreCase = true) || candidate.equals(FINAL, ignoreCase = true)) {
+                    flushText()
+                    dispatch(candidate, onActivity, onUpdate, onDone) {}
+                    pending.clear()
+                    discardAfterEnd = true
+                } else if (char == '\n') {
+                    val line = candidate.removeSuffix("\n").removeSuffix("\r")
                     if (isReserved(line)) {
                         flushText()
-                        dispatch(line, onActivity, onUpdate, onDone)
+                        dispatch(line, onActivity, onUpdate, onDone) { output.append(it).append('\n') }
                     } else output.append(value)
                     pending.clear()
                 } else if (value.length > MAX_LENGTH) {
-                    if (isReserved(value)) {
+                    if (isReserved(candidate)) {
                         flushText()
-                        if (value.startsWith("[[FCC_WORK_BEGIN")) { inWork = true; fence = null }
+                        if (candidate.startsWith("[[FCC_WORK_BEGIN", ignoreCase = true)) { inWork = true; fence = null }
                         discardLine = true
                     } else output.append(value)
                     pending.clear()
-                } else if (!couldBeReserved(value)) {
+                } else if (!couldBeReserved(candidate)) {
                     output.append(value)
                     pending.clear()
                 }
@@ -64,9 +77,9 @@ internal class AgentPublicActivityParser {
     ): Boolean {
         if (pending.isNotEmpty()) {
             val value = pending.toString()
-            val line = value.removeSuffix("\r")
-            if (isReserved(line)) dispatch(line, onActivity, onUpdate, onDone)
-            else if (!line.startsWith("[[FCC_")) (if (inWork) onWork else onText)(value)
+            val line = value.trimStart(' ', '\t').removeSuffix("\r")
+            if (isReserved(line)) dispatch(line, onActivity, onUpdate, onDone) { (if (inWork) onWork else onText)(it) }
+            else if (!line.startsWith("[[FCC_", ignoreCase = true)) (if (inWork) onWork else onText)(value)
         }
         pending.clear()
         lineHead.clear()
@@ -74,23 +87,32 @@ internal class AgentPublicActivityParser {
         lineStart = true
         fence = null
         discardLine = false
+        discardAfterEnd = false
         val incomplete = inWork
         inWork = false
         return incomplete
     }
 
-    private fun dispatch(line: String, onActivity: (String) -> Unit, onUpdate: (String) -> Unit, onDone: () -> Unit) {
+    private fun dispatch(line: String, onActivity: (String) -> Unit, onUpdate: (String) -> Unit,
+                         onDone: () -> Unit, onRemainder: (String) -> Unit) {
+        val command = line.trimEnd()
         when {
-            line.startsWith(CREATE) -> title(line, CREATE)?.let(onActivity)
-            line.startsWith(UPDATE) -> title(line, UPDATE)?.let(onUpdate)
-            line == "[[FCC_ACTIVITY_DONE]]" -> onDone()
-            line.startsWith("[[FCC_WORK_BEGIN") -> { inWork = true; fence = null }
-            line == "[[FCC_WORK_END]]" -> { if (inWork) { inWork = false; onDone() } }
+            command.startsWith(CREATE, ignoreCase = true) -> title(command, CREATE)?.let(onActivity)
+            command.startsWith(UPDATE, ignoreCase = true) -> title(command, UPDATE)?.let(onUpdate)
+            command.equals("[[FCC_ACTIVITY_DONE]]", ignoreCase = true) -> onDone()
+            command.startsWith("[[FCC_WORK_BEGIN", ignoreCase = true) -> { inWork = true; fence = null }
+            command.startsWith(END, ignoreCase = true) || command.startsWith(FINAL, ignoreCase = true) -> {
+                val marker = if (command.startsWith(END, ignoreCase = true)) END else FINAL
+                if (inWork) { inWork = false; onDone() }
+                command.substring(marker.length).trimStart(' ', '\t').takeIf { it.isNotEmpty() }?.let(onRemainder)
+            }
         }
     }
 
-    private fun isReserved(value: String) = ROOTS.any { value.startsWith(it) }
-    private fun couldBeReserved(value: String) = ROOTS.any { it.startsWith(value) || value.startsWith(it) }
+    private fun isReserved(value: String) = ROOTS.any { value.startsWith(it, ignoreCase = true) }
+    private fun couldBeReserved(value: String) = ROOTS.any {
+        it.startsWith(value, ignoreCase = true) || value.startsWith(it, ignoreCase = true)
+    }
 
     private fun updateFence() {
         val match = FENCE.find(lineHead.toString()) ?: return
@@ -102,7 +124,7 @@ internal class AgentPublicActivityParser {
 
     private fun title(line: String, prefix: String): String? {
         if (!line.endsWith("]]")) return null
-        return line.removePrefix(prefix).removeSuffix("]]").trim().takeIf {
+        return line.substring(prefix.length).removeSuffix("]]").trim().takeIf {
             it.length in 1..140 && it.none { c -> c == '[' || c == ']' || c.isISOControl() }
         }
     }
@@ -110,7 +132,9 @@ internal class AgentPublicActivityParser {
     private companion object {
         const val CREATE = "[[FCC_ACTIVITY:"
         const val UPDATE = "[[FCC_ACTIVITY_UPDATE:"
-        val ROOTS = listOf("[[FCC_ACTIVITY", "[[FCC_WORK")
+        const val END = "[[FCC_WORK_END]]"
+        const val FINAL = "[[FCC_FINAL]]"
+        val ROOTS = listOf("[[FCC_ACTIVITY", "[[FCC_WORK", "[[FCC_FINAL")
         const val MAX_LENGTH = 256
         val FENCE = Regex("^ {0,3}(`{3,}|~{3,})(.*)$")
     }

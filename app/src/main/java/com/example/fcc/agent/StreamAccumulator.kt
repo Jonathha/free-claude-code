@@ -62,7 +62,7 @@ internal class StreamAccumulator(
         val incompleteWork = flushPublicActivityText()
         if (incompleteWork && stopReason != "max_tokens" && toolCalls.isEmpty() &&
             activeBlocks.values.none { it.type == "tool_use" } && errorMessage == null) {
-            errorMessage = "O modelo não concluiu o bloco de planejamento."
+            stopReason = "incomplete_work"
         }
         finishPublicActivity()
         activeBlocks.values.filter { it.type == "tool_use" }.forEach { unfinished ->

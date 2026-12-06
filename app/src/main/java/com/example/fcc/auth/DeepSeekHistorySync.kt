@@ -90,7 +90,8 @@ internal fun deepSeekHistorySuffix(
     if (tail.size % 2 != 0 || tail.any { !it.finished || !it.textOnly || it.text.isBlank() }) return null
     // Never import internal tool protocol or instruction blocks as user-visible messages.
     if (tail.any { it.text.contains("<fcc-terminal:") || it.text.contains("DSML") ||
-            it.text.contains("[[FCC_ACTIVITY:") || it.text.startsWith("[Instruções]") ||
+            it.text.contains("[[FCC_ACTIVITY", ignoreCase = true) ||
+            it.text.contains("[[FCC_WORK", ignoreCase = true) || it.text.contains("[[FCC_FINAL", ignoreCase = true) || it.text.startsWith("[Instruções]") ||
             it.text.startsWith("[Resultado da ferramenta]") }) return null
     return tail
 }

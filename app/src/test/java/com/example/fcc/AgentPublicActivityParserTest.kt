@@ -55,6 +55,16 @@ class AgentPublicActivityParserTest {
         check("[[FCC_WORK_BEGIN]]\nNota incompleta\n[[FCC_ACTIVITY_UPDATE: parcial", "", emptyList())
     }
 
+    @Test fun endMarkerAllowsWhitespaceCaseAndInlineAnswer() {
+        check("  [[fcc_work_begin]]  \nnotas\n\t[[fcc_work_end]]   Resposta\nMais",
+            "Resposta\nMais", emptyList())
+        check("[[FCC_WORK_BEGIN]]\nnotas\n[[FCC_FINAL]]\nResposta", "Resposta", emptyList())
+        check("  [[fcc_activity: Conferindo]]  \nResposta", "Resposta", listOf("Conferindo"))
+        check("  texto comum\n\tindentado", "  texto comum\n\tindentado", emptyList())
+        check("[[FCC_WORK_BEGIN]]\nnotas\n[[FCC_WORK_END]] " + "x".repeat(500),
+            "x".repeat(500), emptyList())
+    }
+
     @Test fun fencedCodeIsNotAnActivity() {
         val fence = "```"
         val code = "${fence}txt\n[[FCC_ACTIVITY: literal]]\n$fence\n"
