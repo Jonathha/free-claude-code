@@ -6,6 +6,7 @@ import com.example.fcc.config.ChatHistorySnapshot
 open class FccViewModelConversations(application: Application) : FccViewModelChatSend(application) {
 
     fun startNewChat() {
+        deepSeekHistoryJob?.cancel()
         if (_isChatStreaming.value) stopChatGeneration()
         removePendingImage()
         _activeConversationId.value = null
@@ -18,7 +19,11 @@ open class FccViewModelConversations(application: Application) : FccViewModelCha
     }
 
     fun selectConversation(conversationId: String) {
-        if (_activeConversationId.value == conversationId) return
+        if (_activeConversationId.value == conversationId) {
+            refreshActiveDeepSeekHistory()
+            return
+        }
+        deepSeekHistoryJob?.cancel()
         if (_isChatStreaming.value) stopChatGeneration()
         removePendingImage()
         val target = _conversations.value.firstOrNull { it.id == conversationId } ?: return
@@ -29,6 +34,7 @@ open class FccViewModelConversations(application: Application) : FccViewModelCha
             conversations = _conversations.value,
         )
         saveChatSnapshot(snapshot)
+        refreshActiveDeepSeekHistory()
     }
 
     fun clearChat() {

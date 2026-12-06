@@ -1,0 +1,134 @@
+package com.example.fcc.ui
+
+import androidx.lifecycle.viewModelScope
+import com.example.fcc.auth.DeepSeekWebFingerprint
+import com.example.fcc.auth.DeepSeekWebChatSessions
+import com.example.fcc.auth.DeepSeekWebMessageLink
+import com.example.fcc.auth.deepSeekHistorySuffix
+import com.example.fcc.auth.deepSeekWebPromptHash
+import com.example.fcc.auth.deepSeekWebTurns
+import com.example.fcc.auth.deepSeekWebSystemKey
+import com.example.fcc.auth.readDeepSeekHistory
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import java.io.File
+import java.util.UUID
+
+internal fun FccViewModelChatTurn.refreshActiveDeepSeekHistory() {
+    val convId = _activeConversationId.value ?: return
+    val token = config.value.deepseekWebToken
+    if (_isChatStreaming.value || token.isBlank() || deepSeekHistoryJob?.isActive == true) return
+    val previous = _chatMessages.value
+    val oldJob = deepSeekHistoryJob
+    deepSeekHistoryJob = viewModelScope.launch {
+        oldJob?.join()
+        val merged = readMergedDeepSeekHistory(convId, previous, token) ?: return@launch
+        if (_activeConversationId.value == convId && !_isChatStreaming.value &&
+            _chatMessages.value == previous && config.value.deepseekWebToken == token) {
+            _chatMessages.value = merged
+            persistActiveConversation(convId, merged)
+        }
+    }
+}
+
+internal suspend fun FccViewModelChatTurn.syncDeepSeekBeforeSend(
+    convId: String, previous: List<ChatUiMessage>, userId: String, assistantId: String,
+): List<ChatUiMessage> {
+    if (!config.value.model.startsWith("deepseek_web/") || previous.isEmpty()) return previous
+    val token = config.value.deepseekWebToken
+    if (token.isBlank()) return previous
+    deepSeekHistoryJob?.cancelAndJoin()
+    val merged = readMergedDeepSeekHistory(convId, previous, token) ?: return previous
+    val current = _chatMessages.value
+    if (config.value.deepseekWebToken != token || _activeConversationId.value != convId || current.size != previous.size + 2 ||
+        current.take(previous.size) != previous || current[previous.size].id != userId ||
+        current.lastOrNull()?.id != assistantId) return previous
+    val next = merged + current.takeLast(2)
+    _chatMessages.value = next
+    persistActiveConversation(convId, next)
+    return merged
+}
+
+private suspend fun FccViewModelChatTurn.readMergedDeepSeekHistory(
+    convId: String, previous: List<ChatUiMessage>, token: String,
+): List<ChatUiMessage>? = withContext(Dispatchers.IO) {
+    val answer = previous.lastOrNull()?.takeIf {
+        it.role == "assistant" && !it.isStreaming && !it.isError && it.text.isNotBlank()
+    } ?: return@withContext null
+    val user = previous.getOrNull(previous.size - 2)?.takeIf {
+        it.role == "user" && it.imagePath == null
+    } ?: return@withContext null
+    if (token.isBlank() || config.value.deepseekWebToken != token) return@withContext null
+    val account = DeepSeekWebFingerprint.sha256Hex(token)
+    val bridge = runtime.deepSeekWebBridge
+    val link = bridge.messageLinks.find(convId, user.id)?.takeIf {
+        it.accountKey == account && it.userTextHash == DeepSeekWebFingerprint.sha256Hex(user.text.trim())
+    } ?: return@withContext null
+    if (answer.modelLabel != link.modelId) return@withContext null
+    if (!bridge.requestMutex.tryLock()) return@withContext null
+    try {
+        val branch = runtime.webAuthManager.readDeepSeekHistory(link.chatId, token) ?: return@withContext null
+        currentCoroutineContext().ensureActive()
+        fun localId(remoteId: Long) =
+            UUID.nameUUIDFromBytes("$convId:$account:${link.chatId}:$remoteId".toByteArray(Charsets.UTF_8)).toString()
+        val userRemoteId = branch.firstOrNull { localId(it.id) == user.id }?.id
+        val answerRemoteId = branch.firstOrNull { localId(it.id) == answer.id }?.id
+        if ((userRemoteId == null) != (answerRemoteId == null)) return@withContext null
+        val anchorIds = if (userRemoteId != null && answerRemoteId != null) userRemoteId to answerRemoteId else null
+        val suffix = deepSeekHistorySuffix(branch, link.promptHash, answer.text, anchorIds) ?: return@withContext null
+        if (suffix.isEmpty() || config.value.deepseekWebToken != token) return@withContext null
+        val additions = suffix.map { remote ->
+            ChatUiMessage(
+                id = localId(remote.id),
+                role = remote.role, text = remote.text, modelLabel = if (remote.role == "assistant") link.modelId else "",
+            )
+        }
+        val existing = previous.mapTo(HashSet()) { it.id }
+        if (additions.any { it.id in existing }) return@withContext null
+        val merged = previous + additions
+        val scope = merged.lastOrNull { it.editScope != null }?.editScope ?: convId
+        val activityRoot = File(getApplication<android.app.Application>().filesDir, "agent_workspaces/$convId/internal/activities")
+        fun requestFor(messages: List<ChatUiMessage>) = buildJsonObject {
+            put("system", "## [IDENTIDADE E FLUXO DO AGENTE]\n[FCC_SESSION_SCOPE:$scope]")
+            put("messages", JsonArray(buildList {
+                for (message in messages) {
+                    if (message.role == "assistant") addAll(restoreAgentAssistantHistory(message, activityRoot))
+                    else if (!message.isError) add(buildApiMessageJson(message, preloadedBase64 = null))
+                }
+            }))
+        }
+        val prior = requestFor(previous)
+        val priorHashes = DeepSeekWebFingerprint.chain(deepSeekWebSystemKey(prior), deepSeekWebTurns(prior))
+        val entry = priorHashes.asReversed().firstNotNullOfOrNull { hash ->
+            bridge.chatSessions.exact(hash, link.modelId, account)?.takeIf { it.chatId == link.chatId }
+        } ?: DeepSeekWebChatSessions.Entry(link.chatId, link.modelId, account)
+        currentCoroutineContext().ensureActive()
+        for (message in additions.filter { it.role == "user" }) {
+            val saved = bridge.messageLinks.save(convId, message.id, DeepSeekWebMessageLink(
+                link.chatId, link.modelId, account, deepSeekWebPromptHash(message.text),
+                DeepSeekWebFingerprint.sha256Hex(message.text.trim()), false, 1,
+            ))
+            if (!saved) return@withContext null
+        }
+        val request = requestFor(merged)
+        val hashes = DeepSeekWebFingerprint.chain(deepSeekWebSystemKey(request), deepSeekWebTurns(request))
+        if (!bridge.chatSessions.put(hashes.last(), entry)) return@withContext null
+        if (config.value.deepseekWebToken != token) return@withContext null
+        merged
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        runtime.logBuffer.warn("DeepSeek-Web", "Não foi possível sincronizar o histórico; mensagens locais preservadas.")
+        null
+    } finally {
+        bridge.requestMutex.unlock()
+    }
+}

@@ -21,6 +21,8 @@ import kotlin.coroutines.EmptyCoroutineContext
 
 open class FccViewModelChatTurn(application: Application) : FccViewModelChatApiMessages(application) {
 
+    internal var deepSeekHistoryJob: Job? = null
+
     internal fun launchAgentTurn(
         convId: String,
         assistantId: String,
@@ -34,6 +36,8 @@ open class FccViewModelChatTurn(application: Application) : FccViewModelChatApiM
             val scope = editBranchScope(historyBefore, userMsg) ?: convId
             var webRun: DeepSeekWebLocalRun? = null
             try {
+                val effectiveHistory = if (pendingChatEdit?.assistantId == assistantId) historyBefore
+                    else syncDeepSeekBeforeSend(convId, historyBefore, userMsg.id, assistantId)
                 // Editing an existing message keeps its remote session and must not switch to a memory-only session.
                 val memoryContext = if (pendingChatEdit?.assistantId == assistantId) null else withContext(Dispatchers.IO) {
                     runCatching { AgentMemoryContext(convId, runtime.projectMemory.epoch()) }.getOrNull()
@@ -66,15 +70,15 @@ open class FccViewModelChatTurn(application: Application) : FccViewModelChatApiM
                 webRun = localRun
                 DeepSeekWebLocalRuns.register(scope, localRun)
                 val prefixes = withContext(Dispatchers.IO) {
-                    chatHistoryPrefixSignature(historyBefore.dropLast(1)) to chatHistoryPrefixSignature(historyBefore + userMsg)
+                    chatHistoryPrefixSignature(effectiveHistory.dropLast(1)) to chatHistoryPrefixSignature(effectiveHistory + userMsg)
                 }
                 val activityRoot = java.io.File(getApplication<Application>().filesDir, "agent_workspaces/$convId/internal/activities")
                 val finalSnap = withContext(memoryContext ?: EmptyCoroutineContext) {
                     agent.runConversationTurn(
-                        currentMessage, historyBefore.lastOrNull()?.id, assistantId,
+                        currentMessage, effectiveHistory.lastOrNull()?.id, assistantId,
                         fallbackInitialMessages = {
                             buildList {
-                                for (msg in historyBefore) {
+                                for (msg in effectiveHistory) {
                                     if (msg.role == "assistant") addAll(restoreAgentAssistantHistory(msg, activityRoot))
                                     else if (!msg.isError) add(buildApiMessageJson(msg, preloadedBase64 = null))
                                 }
@@ -83,7 +87,7 @@ open class FccViewModelChatTurn(application: Application) : FccViewModelChatApiM
                         },
                         previousPrefix = prefixes.first,
                         currentPrefix = prefixes.second,
-                        conversationScopeOverride = editBranchScope(historyBefore, userMsg),
+                        conversationScopeOverride = editBranchScope(effectiveHistory, userMsg),
                     ) { snap ->
                         updateAssistantMessage(convId, assistantId) { prev -> prev.withSnapshot(snap) }
                     }

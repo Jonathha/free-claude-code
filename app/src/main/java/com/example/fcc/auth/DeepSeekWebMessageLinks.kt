@@ -13,8 +13,10 @@ internal class DeepSeekWebMessageLinks(private val root: File) {
         return File(File(root, conversationId), "$messageId.bin")
     }
 
-    fun find(run: DeepSeekWebLocalRun): DeepSeekWebMessageLink? = runCatching {
-        DataInputStream(AtomicFile(file(run.conversationId, run.messageId)).openRead()).use { input ->
+    fun find(run: DeepSeekWebLocalRun): DeepSeekWebMessageLink? = find(run.conversationId, run.messageId)
+
+    fun find(conversationId: String, messageId: String): DeepSeekWebMessageLink? = runCatching {
+        DataInputStream(AtomicFile(file(conversationId, messageId)).openRead()).use { input ->
             require(input.readInt() == 1)
             DeepSeekWebMessageLink(
                 input.readUTF(), input.readUTF(), input.readUTF(), input.readUTF(),
@@ -23,8 +25,10 @@ internal class DeepSeekWebMessageLinks(private val root: File) {
         }
     }.getOrNull()
 
-    fun save(run: DeepSeekWebLocalRun, link: DeepSeekWebMessageLink): Boolean = runCatching {
-        val target = file(run.conversationId, run.messageId)
+    fun save(run: DeepSeekWebLocalRun, link: DeepSeekWebMessageLink): Boolean = save(run.conversationId, run.messageId, link)
+
+    fun save(conversationId: String, messageId: String, link: DeepSeekWebMessageLink): Boolean = runCatching {
+        val target = file(conversationId, messageId)
         target.parentFile?.mkdirs()
         val atomic = AtomicFile(target)
         val output = atomic.startWrite()
