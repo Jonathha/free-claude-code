@@ -52,6 +52,19 @@ class AgentEngineeringGuidanceTest {
         assertEquals(deepSeekWebSystemKey(request(emptyList())), deepSeekWebSystemKey(payload))
     }
 
+    @Test fun conversationalGuidanceKeepsEngineeringHeaderAndReachesExistingWebSessions() {
+        assertEquals(AGENT_ENGINEERING_HEADER, AGENT_ENGINEERING_GUIDANCE.substringBefore('\n'))
+        val guidance = com.example.fcc.agent.agentConversationGuidance()
+        assertTrue(AGENT_ENGINEERING_GUIDANCE.contains(guidance))
+        assertTrue(AGENT_ENGINEERING_GUIDANCE.contains("Elas não determinam o tom de uma conversa casual."))
+        val payload = request(withAgentEngineeringGuidance(emptyList()))
+        assertEquals(listOf(AGENT_ENGINEERING_GUIDANCE), deepSeekAgentInstructionBlocks(payload))
+        assertTrue(buildDeepSeekWebPrompt(payload).contains(guidance))
+        val follow = buildDeepSeekWebFollowUp(listOf("user" to "Oi"), instructionBlocks = deepSeekAgentInstructionBlocks(payload))
+        assertTrue(follow.contains(guidance))
+        assertTrue(follow.endsWith("Oi"))
+    }
+
     @Test fun ordinaryExternalPayloadsStayUnchangedAndLookalikeBlocksAreIgnored() {
         val external = request(emptyList(), "Instruções externas")
         assertEquals("Instruções externas", external.getValue("system").jsonPrimitive.content)

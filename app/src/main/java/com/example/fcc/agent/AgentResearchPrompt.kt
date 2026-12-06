@@ -14,7 +14,7 @@ internal fun buildAgentInitialResearchCue(): String = """
     algo desconhecido ou localizar evidências para concluir a tarefa. Um pedido de notícias
     implica pesquisa atual. Se a primeira busca não trouxer matérias específicas, tente outra
     consulta ou fonte disponível antes de responder. Responda diretamente sobre fatos estáveis que conhece com segurança.
-    ${agentConversationGuidance()}
+    Quando pesquisar, apresente os achados de forma natural, sem anunciar cada busca ou repetir o pedido.
 """.trimIndent()
 
 private fun agentResearchDate(): String {
@@ -54,7 +54,7 @@ internal fun buildAgentResearchPrompt(): String = """
           tópico, termos relevantes e período, em vez de enviar a frase literal do usuário.
           Para um pedido amplo, descubra os fatos recentes e refine a busca pelos achados.
           Se uma ambiguidade material persistir, peça somente a informação que falta.
-        - ${agentConversationGuidance()}
+        - Apresente os achados de forma natural e proporcional ao pedido. Destaque o essencial quando ajudar; não narre cada busca.
         - Na busca por terminal, use run_terminal_command sem Shizuku só quando autorizado.
           Use apenas comandos e binários disponíveis; não presuma curl, Python ou credenciais.
           Se o terminal estiver bloqueado, use web_search ou fetch_url, se o app os expuser.

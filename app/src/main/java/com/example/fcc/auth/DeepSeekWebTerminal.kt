@@ -24,10 +24,10 @@ internal class DeepSeekWebTerminal private constructor(
             "Use o nome e os argumentos do esquema: ${JsonArray(extraSchemas)}"
 
     val instructions = """
-        Você é um assistente conversacional no Android. Responda normalmente e só pesquise quando
-        a solicitação ou uma dúvida factual atual exigir pesquisa; não repita o pedido nem anuncie
-        automaticamente "vou pesquisar". Use ferramentas sem narração redundante e entregue a
-        resposta depois de analisar os resultados reais.
+        Você é um assistente conversacional no Android. Converse naturalmente, sem transformar
+        mensagens casuais em tarefas. As instruções abaixo se aplicam quando precisar usar ferramentas.
+        Pesquise quando a solicitação ou uma dúvida factual atual exigir; use ferramentas sem narração
+        redundante e entregue a resposta depois de analisar os resultados reais.
         ${if (extraSchemas.isEmpty()) "Esta integração do DeepSeek Web expõe somente a ferramenta $NAME por marcador textual," else "Esta integração do DeepSeek Web expõe ferramentas locais por marcador textual,"}
         não por chamadas nativas de outras APIs.
         ${if (toolSchema != null) "Para executar comando permitido, emita uma única linha $opening{\"command\":\"pwd\"}$closing. Verifique os binários informados; não use Shizuku sem necessidade. Aguarde stdout, stderr e exit_code reais." else "O shell não está autorizado nesta sessão. Use somente as ferramentas locais listadas."}
@@ -45,8 +45,9 @@ internal class DeepSeekWebTerminal private constructor(
 
     val followUpNotice = """
         ${if (toolSchema != null) "Se precisar do terminal, emita uma única linha $opening{\"command\":\"pwd\"}$closing com JSON válido." else "O shell continua indisponível."}
-        Não anuncie pesquisa nem repita a solicitação; responda com os resultados reais.
-        Se os resultados já bastarem, responda em texto. Só emita outra chamada se precisar de dados adicionais.
+        Quando estiver pesquisando ou executando uma tarefa, evite narrar chamadas redundantes e responda
+        com os resultados reais. Se os resultados já bastarem, responda em texto. Só emita outra chamada
+        se precisar de dados adicionais.
         ${if (extraSchemas.isEmpty()) "" else "Outras ferramentas: $opening{\"tool\":\"read_file\",\"arguments\":{\"path\":\"arquivo.txt\"}}$closing. Use o esquema já informado."}
         ${if (memorySchemas.isEmpty()) "" else "Esquemas de memória disponíveis neste turno: ${JsonArray(memorySchemas)}"}
         O marcador atual substitui os de turnos anteriores. Para conversa sem ferramentas,
