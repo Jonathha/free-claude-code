@@ -41,6 +41,7 @@ internal class DeepSeekWebTerminal private constructor(
     val followUpNotice = """
         ${if (toolSchema != null) "Se precisar do terminal, emita uma única linha $opening{\"command\":\"pwd\"}$closing com JSON válido." else "O shell continua indisponível."}
         Não anuncie pesquisa nem repita a solicitação; responda com os resultados reais.
+        Se os resultados já bastarem, responda em texto. Só emita outra chamada se precisar de dados adicionais.
         ${if (extraSchemas.isEmpty()) "" else "Outras ferramentas: $opening{\"tool\":\"read_file\",\"arguments\":{\"path\":\"arquivo.txt\"}}$closing. Use o esquema já informado."}
         O marcador atual substitui os de turnos anteriores. Para conversa sem ferramentas,
         responda normalmente. Respeite o esquema e as capacidades já informadas.
@@ -82,7 +83,13 @@ internal class DeepSeekWebTerminal private constructor(
         private val fields = setOf("command", "cwd", "use_shizuku", "timeout_ms", "description")
 
         fun forRequest(request: JsonObject, requestId: String): DeepSeekWebTerminal? {
-            val system = request["system"]?.jsonPrimitiveOrNull()?.contentOrNull.orEmpty()
+            val system = when (val value = request["system"]) {
+                is JsonPrimitive -> value.takeIf { it.isString }?.content
+                is JsonArray -> (value.firstOrNull() as? JsonObject)
+                    ?.takeIf { it["type"]?.jsonPrimitiveOrNull()?.contentOrNull == "text" }
+                    ?.get("text")?.jsonPrimitiveOrNull()?.takeIf { it.isString }?.content
+                else -> null
+            }.orEmpty()
             if ("[IDENTIDADE E FLUXO DO AGENTE]" !in system) return null
             val tools = request["tools"] as? JsonArray ?: return null
             val schema = tools.filterIsInstance<JsonObject>().firstOrNull {

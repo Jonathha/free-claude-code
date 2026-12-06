@@ -6,6 +6,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -17,7 +18,7 @@ class DeepSeekTerminalRelaySafetyTest {
         put("tools", buildJsonArray { add(buildJsonObject { put("name", "run_terminal_command") }) })
     }, id))
 
-    private suspend fun relayFor(raw: String, allow: Boolean): String {
+    private suspend fun relayFor(raw: String, allow: Boolean): Pair<String, String> {
         val events = mutableListOf<String>()
         val relay = DeepSeekWebSseRelay("deepseek_web", terminal()) { events += it }
         for (chunk in raw.chunked(7)) {
@@ -25,7 +26,7 @@ class DeepSeekTerminalRelaySafetyTest {
             relay.onSseLine("data: $json")
         }
         relay.finish(allowTerminalCall = allow)
-        return events.joinToString("")
+        return events.joinToString("") to relay.collectedText.toString()
     }
 
     @Test fun wrongIdMalformedAndDuplicateNeverRun() = runTest {
@@ -37,24 +38,25 @@ class DeepSeekTerminalRelaySafetyTest {
             valid.dropLast(10),
             "$valid trailing text",
         )) {
-            val events = relayFor(raw, true)
+            val (events, visible) = relayFor(raw, true)
             assertFalse(events.contains("\"stop_reason\":\"tool_use\""))
             assertFalse(events.contains("\"type\":\"tool_use\""))
-            assertFalse(events.contains("<fcc-terminal:"))
+            assertFalse(visible.contains("<fcc-terminal:"))
+            assertTrue(events.contains("não foi executada"))
         }
     }
 
     @Test fun abortedStreamDoesNotExecuteCompleteMarker() = runTest {
         val raw = """<fcc-terminal:$id>{"command":"pwd"}</fcc-terminal>"""
-        val events = relayFor(raw, false)
+        val (events, _) = relayFor(raw, false)
         assertFalse(events.contains("\"type\":\"tool_use\""))
-        assertTrue(events.contains("não executada"))
+        assertTrue(events.contains("não foi executada"))
     }
 
     @Test fun quotedExampleStaysPlainTextWithoutExecution() = runTest {
         val raw = """Exemplo de sintaxe: <fcc-terminal:$id>{"command":"pwd"}</fcc-terminal>"""
-        val events = relayFor(raw, true)
+        val (events, visible) = relayFor(raw, true)
         assertFalse(events.contains("\"type\":\"tool_use\""))
-        assertTrue(events.contains("<fcc-terminal:"))
+        assertEquals(raw, visible)
     }
 }

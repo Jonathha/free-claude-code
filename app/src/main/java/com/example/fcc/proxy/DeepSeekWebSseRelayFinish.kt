@@ -19,7 +19,8 @@ internal suspend fun DeepSeekWebSseRelayState.finish(allowTerminalCall: Boolean 
         frame?.let { terminal?.parseCall(it) }
     } else null
     if ((frame != null || scanner?.invalidFrame == true) && terminalArgs == null) {
-        emitVisibleText("\n[Chamada de ferramenta inválida ou incompleta; não executada.]")
+        val separator = if (collectedText.isNotBlank()) "\n\n" else ""
+        emitVisibleText(separator + "Não consegui concluir essa etapa: a chamada da ferramenta veio inválida ou incompleta. Ela não foi executada. Tente novamente.")
     }
     if (activeKind != null && blockIdx >= 0) emitBlockStop()
     if (terminalArgs != null) emitTerminalCall(terminalArgs.name, terminalArgs.arguments)

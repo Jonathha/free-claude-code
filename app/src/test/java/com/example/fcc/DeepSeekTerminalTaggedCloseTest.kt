@@ -33,7 +33,7 @@ class DeepSeekTerminalTaggedCloseTest {
         val events = stream(frame)
         assertTrue(events.contains("run_terminal_command"))
         assertTrue(events.contains("\"stop_reason\":\"tool_use\""))
-        assertFalse(events.contains("[Chamada de ferramenta inválida"))
+        assertFalse(events.contains("a chamada da ferramenta veio inválida"))
     }
 
     @Test fun bothValidClosingsWorkAndDifferentClosingIdIsRejected() = runTest {
@@ -42,6 +42,6 @@ class DeepSeekTerminalTaggedCloseTest {
         assertTrue(stream(start + "</fcc-terminal:$id>").contains("\"stop_reason\":\"tool_use\""))
         val invalid = stream(start + "</fcc-terminal:outro-id>")
         assertFalse(invalid.contains("\"stop_reason\":\"tool_use\""))
-        assertTrue(invalid.contains("não executada"))
+        assertTrue(invalid.contains("não foi executada"))
     }
 }
