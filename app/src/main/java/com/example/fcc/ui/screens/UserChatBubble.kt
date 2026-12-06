@@ -1,8 +1,12 @@
 package com.example.fcc.ui.screens
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.fcc.ui.ChatUiMessage
@@ -81,9 +86,18 @@ internal fun UserChatBubble(
                 }
             }
             if (message.text.isNotBlank()) {
+                val pressSource = remember { MutableInteractionSource() }
+                val pressed by pressSource.collectIsPressedAsState()
+                val pressAlpha = animateFloatAsState(
+                    targetValue = if (pressed) 0.08f else 0f,
+                    animationSpec = tween(durationMillis = if (pressed) 95 else 160),
+                    label = "user_bubble_press",
+                )
                 Box {
                     Surface(
                         modifier = Modifier.combinedClickable(
+                            interactionSource = pressSource,
+                            indication = null,
                             onClick = {},
                             onLongClickLabel = "Opções da mensagem",
                             onLongClick = { menuOpen = true },
@@ -95,7 +109,12 @@ internal fun UserChatBubble(
                             text = message.text,
                             style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 24.sp),
                             color = colors.textStrong,
-                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
+                            modifier = Modifier
+                                .drawBehind {
+                                    val alpha = pressAlpha.value
+                                    if (alpha > 0f) drawRect(colors.textStrong.copy(alpha = alpha))
+                                }
+                                .padding(horizontal = 18.dp, vertical = 14.dp),
                         )
                     }
                 }
