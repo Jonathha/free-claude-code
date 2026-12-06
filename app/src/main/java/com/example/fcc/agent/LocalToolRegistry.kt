@@ -24,7 +24,7 @@ object LocalToolRegistry {
             put("name", "run_terminal_command")
             put(
                 "description",
-                "Executa um comando shell não-interativo no terminal Android oculto do aplicativo e retorna stdout, stderr, exit_code e cwd. O diretório de trabalho persiste entre chamadas. Fica bloqueado enquanto houver qualquer credencial salva no cofre. O terminal local compartilha o UID do app: o cwd é lógico e não isola o sistema de arquivos; nunca acesse outros workspaces ou arquivos internos. Use apenas comandos reais e não-interativos."
+                "Executa um comando shell não-interativo no terminal Android oculto do aplicativo e retorna stdout, stderr, exit_code e cwd. O diretório de trabalho persiste entre chamadas. O terminal local compartilha o UID do app: o cwd é lógico e não isola o sistema de arquivos; nunca acesse outros workspaces ou arquivos internos. Use apenas comandos reais e não-interativos."
             )
             put("input_schema", buildJsonObject {
                 put("type", "object")
@@ -58,7 +58,7 @@ object LocalToolRegistry {
             put("name", "verify_arm64_binary_execution")
             put(
                 "description",
-                "Prova de execução ARM64: copia o toybox fornecido pelo Android para os arquivos privados do app, compara o SHA-256 da origem e da cópia e executa somente `toybox echo FCC_ARM64_EXEC_OK`. Respeita o mesmo bloqueio do terminal enquanto houver credenciais salvas. Não recebe comandos nem caminhos do modelo."
+                "Prova de execução ARM64: copia o toybox fornecido pelo Android para os arquivos privados do app, compara o SHA-256 da origem e da cópia e executa somente `toybox echo FCC_ARM64_EXEC_OK`. Respeita a disponibilidade do executor local. Não recebe comandos nem caminhos do modelo."
             )
             put("input_schema", buildJsonObject {
                 put("type", "object")
@@ -179,6 +179,14 @@ object LocalToolRegistry {
         })
 
         add(buildJsonObject {
+            put("name", "list_saved_credentials")
+            put("description", "Use somente quando o usuário pedir para listar ou identificar credenciais salvas. A interface pede autorização e retorna apenas identificadores, rótulos e domínios, sem valores.")
+            put("input_schema", buildJsonObject {
+                put("type", "object")
+                put("properties", buildJsonObject {})
+            })
+        })
+        add(buildJsonObject {
             put("name", "request_secret")
             put(
                 "description",
@@ -236,7 +244,7 @@ object LocalToolRegistry {
             put("name", "fetch_url")
             put(
                 "description",
-                "Faz uma requisição HTTP/HTTPS e retorna status, final_url, content_type e body (truncado). Para usar credenciais, coloque {{secret:NOME}} somente em headers ou body: o app injeta o valor apenas em HTTPS para hosts autorizados e redige valores nas respostas. Quando houver placeholders, redirecionamentos não são seguidos."
+                "Faz uma requisição HTTP/HTTPS e retorna status, final_url, content_type e body (truncado). Para usar credenciais, coloque {{secret:NOME}} somente em headers ou body: o app injeta o valor apenas em HTTPS para hosts autorizados e redige valores nas respostas. Quando houver placeholders, a interface pede permissão para uma única requisição e redirecionamentos não são seguidos."
             )
             put("input_schema", buildJsonObject {
                 put("type", "object")

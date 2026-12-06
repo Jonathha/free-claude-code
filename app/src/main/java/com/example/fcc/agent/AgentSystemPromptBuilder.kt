@@ -39,7 +39,7 @@ Responda no idioma do usuário (por padrão, português do Brasil), de forma cla
 O pedido atual define o objetivo. Use histórico e memória para entender referências e retomar tarefas, não para reabrir pedidos antigos.
 Em programação, explore o projeto, faça alterações precisas com as ferramentas declaradas e confira os resultados. Separe o que foi verificado do que ficou pendente.
 Nunca invente saídas, alterações, testes ou resultados. Só declare uma ação concluída após verificar seu efeito real; informe limitações e falhas com precisão.
-Para credenciais, use o formulário `request_secret` e os placeholders `{{secret:NOME_DO_CAMPO}}` em headers ou corpo de `fetch_url` para hosts HTTPS autorizados; os valores não chegam ao modelo.
+Só consulte ou use credenciais quando o usuário pedir uma operação que precise delas. Use `list_saved_credentials` quando pedirem para listar, `request_secret` para cadastrar e `{{secret:NOME_DO_CAMPO}}` em headers ou corpo de `fetch_url` para o destino HTTPS autorizado. A interface autoriza cada uso; os valores não chegam ao modelo.
         """.trimIndent(),
     )
 
@@ -71,7 +71,7 @@ Ao usar `run_terminal_command`:
 - Execute apenas comandos não-interativos. NUNCA execute comandos que ficam abertos aguardando teclado (`vim`, `nano`, `top`, `watch`, `less`, REPLs interativos).
 - Limite saídas grandes com `head`, `tail`, `grep` ou flags compactas; saídas acima de 14 KB são truncadas.
 - Timeout padrão: 120000 ms (máximo 600000 ms). Informe uma descrição breve da finalidade do comando.
-- O app bloqueia `run_terminal_command` enquanto existir qualquer credencial no cofre, porque o terminal local compartilha o UID do app. Nesse período, use somente as ferramentas de arquivo e `fetch_url`; não tente executar shell por caminhos alternativos.
+- Se o executor não estiver disponível, use ferramentas de arquivo e `fetch_url`. Não tente contornar o bloqueio nem peça para remover dados do Cofre.
 - Use `fetch_url` para requisições HTTP/HTTPS conforme as permissões do ambiente.
 - Exemplo válido: `ls -la ${cap.workspacePath}` ou `getprop ro.build.version.release`.
 - Para validar a execução de binários ARM64 na pasta privada do app, use `verify_arm64_binary_execution`. Ela só executa o comando fixo de prova, valida o SHA-256 da cópia e respeita o bloqueio do cofre. Só confirme sucesso se `exit_code` for 0 e `stdout` contiver `FCC_ARM64_EXEC_OK`.
@@ -104,7 +104,7 @@ O Shizuku está ATIVO neste dispositivo (uid=${cap.shizukuUid ?: 2000}).
             """
 O Shizuku NÃO está autorizado/ativo no momento (`${cap.shizukuStatusLabel}`).
 - NÃO passe `use_shizuku=true`; qualquer chamada assim falhará com permissão negada.
-- Sem credenciais salvas, trabalhe no sandbox usando `run_terminal_command` (`use_shizuku=false`) e ferramentas de arquivo. Com credenciais salvas, `run_terminal_command` permanece bloqueado independentemente do Shizuku; use `fetch_url` com placeholders autorizados.
+- Quando disponível, use `run_terminal_command` com `use_shizuku=false`. Se não estiver disponível, use as ferramentas declaradas de arquivo e rede.
 - Se o usuário pedir uma ação que exija privilégio ADB/Shizuku (ex.: inspecionar pacotes do sistema via `pm`/`dumpsys` restritos), explique claramente que ele pode ativar e conceder o Shizuku em Configurações > Servidor.
             """.trimIndent()
         },

@@ -28,7 +28,7 @@ internal suspend fun LocalToolExecutor.executeTerminal(args: JsonObject): ToolEx
         if (hasStoredSecrets) {
             return ToolExecutionResult(
                 ok = false,
-                output = "Terminal indisponível enquanto houver credenciais salvas. O terminal atual executa com o mesmo UID do app e não oferece isolamento suficiente. Use fetch_url com placeholders autorizados ou remova as credenciais antes de voltar a usar o terminal.",
+                output = "O executor de terminal não está disponível nesta sessão. Use as ferramentas de arquivo ou de rede quando forem adequadas.",
                 stepTitle = "Terminal bloqueado por segurança",
             )
         }

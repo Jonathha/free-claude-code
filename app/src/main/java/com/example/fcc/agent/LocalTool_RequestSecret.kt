@@ -1,7 +1,9 @@
 package com.example.fcc.agent
 
+import com.example.fcc.secrets.CredentialConversationContext
 import com.example.fcc.secrets.SecretRequestOutcome
 import com.example.fcc.secrets.SecretSpecParser
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.serialization.json.JsonObject
 
 internal suspend fun LocalToolExecutor.executeRequestSecret(args: JsonObject): ToolExecutionResult {
@@ -12,26 +14,12 @@ internal suspend fun LocalToolExecutor.executeRequestSecret(args: JsonObject): T
             stepTitle = "Pedido de credencial inválido",
         )
 
-        val fieldsToRequest = runCatching {
-            spec.fields.filter { spec.replace || !secretBroker.contains(it.name) }
-        }.getOrElse {
-            return ToolExecutionResult(
-                ok = false,
-                output = "Não foi possível acessar o cofre criptografado. Nenhuma credencial foi alterada.",
-                stepTitle = "Cofre indisponível",
-            )
-        }
-        if (fieldsToRequest.isEmpty()) {
-            val names = spec.fields.joinToString(", ") { it.name }
-            return ToolExecutionResult(
-                ok = true,
-                output = "Credenciais já cadastradas: $names. Nenhum valor foi disponibilizado ao modelo.",
-                stepTitle = "Credenciais disponíveis",
-                stepDetail = names,
-            )
-        }
-
-        return when (val outcome = secretBroker.request(spec.copy(fields = fieldsToRequest))) {
+        val owner = currentCoroutineContext()[CredentialConversationContext] ?: return ToolExecutionResult(
+            ok = false,
+            output = "O formulário seguro só está disponível em uma conversa ativa no aplicativo.",
+            stepTitle = "Formulário indisponível",
+        )
+        return when (val outcome = secretBroker.request(spec, owner)) {
             is SecretRequestOutcome.Saved -> {
                 val names = outcome.names.joinToString(", ")
                 ToolExecutionResult(

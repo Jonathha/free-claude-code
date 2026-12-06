@@ -16,6 +16,7 @@ import com.example.fcc.proxy.AdminApiController
 import com.example.fcc.proxy.FccProxyServer
 import com.example.fcc.proxy.ProviderHttpClient
 import com.example.fcc.proxy.ProxyLogBuffer
+import com.example.fcc.secrets.CredentialOperationGate
 import com.example.fcc.secrets.SecretBroker
 import com.example.fcc.secrets.SecretInjector
 import com.example.fcc.secrets.SecretMeta
@@ -79,6 +80,7 @@ class AgentSystemTest {
             secretBroker = SecretBroker(secretStore),
             secretInjector = SecretInjector(secretStore),
             secretRedactor = SecretRedactor(secretStore),
+            credentialGate = CredentialOperationGate(),
         )
         return Triple(assets, bridge, executor)
     }

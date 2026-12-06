@@ -1,6 +1,8 @@
 package com.example.fcc.secrets
 
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -9,6 +11,8 @@ import java.util.UUID
 data class PendingSecretRequest(
     val id: String,
     val spec: SecretRequestSpec,
+    val conversationId: String,
+    val runId: String,
 )
 
 sealed interface SecretRequestOutcome {
@@ -23,17 +27,22 @@ class SecretBroker(private val store: SecretStore) {
 
     private var completion: CompletableDeferred<SecretRequestOutcome>? = null
 
-    fun contains(name: String): Boolean = store.get(name) != null
-
     fun hasStoredSecrets(): Boolean = store.metas().isNotEmpty()
 
-    suspend fun request(spec: SecretRequestSpec): SecretRequestOutcome {
+    internal fun listCredentialMetadata(): List<SecretMeta> = store.metas()
+
+    internal suspend fun request(
+        spec: SecretRequestSpec,
+        owner: CredentialConversationContext,
+    ): SecretRequestOutcome {
         val requestId = UUID.randomUUID().toString()
-        val deferred = CompletableDeferred<SecretRequestOutcome>()
-        synchronized(lock) {
+        val ownerJob = currentCoroutineContext()[Job]
+        val deferred = synchronized(lock) {
             check(completion == null) { "Já existe uma solicitação de credencial em andamento." }
-            completion = deferred
-            _pending.value = PendingSecretRequest(requestId, spec)
+            CompletableDeferred<SecretRequestOutcome>(ownerJob).also { waiter ->
+                completion = waiter
+                _pending.value = PendingSecretRequest(requestId, spec, owner.conversationId, owner.runId)
+            }
         }
         return try {
             deferred.await()
@@ -47,9 +56,9 @@ class SecretBroker(private val store: SecretStore) {
         }
     }
 
-    fun submit(requestId: String, values: Map<String, String>): Boolean {
+    fun submit(conversationId: String, requestId: String, values: Map<String, String>): Boolean {
         val current = _pending.value ?: return false
-        if (current.id != requestId) return false
+        if (current.id != requestId || current.conversationId != conversationId) return false
 
         val entries = mutableListOf<StoredSecret>()
         for (field in current.spec.fields) {
@@ -75,9 +84,10 @@ class SecretBroker(private val store: SecretStore) {
         if (entries.isEmpty()) return false
 
         return synchronized(lock) {
-            if (_pending.value?.id != requestId) return@synchronized false
+            if (_pending.value !== current) return@synchronized false
             val waiter = completion?.takeUnless { it.isCompleted } ?: return@synchronized false
             runCatching {
+                if (!current.spec.replace && entries.any { store.get(it.name) != null }) return@synchronized false
                 store.putAll(entries)
                 _pending.value = null
                 waiter.complete(SecretRequestOutcome.Saved(entries.map { it.name }))
@@ -85,8 +95,9 @@ class SecretBroker(private val store: SecretStore) {
         }
     }
 
-    fun cancel(requestId: String): Boolean = synchronized(lock) {
-        if (_pending.value?.id != requestId) return@synchronized false
+    fun cancel(conversationId: String, requestId: String): Boolean = synchronized(lock) {
+        val current = _pending.value ?: return@synchronized false
+        if (current.id != requestId || current.conversationId != conversationId) return@synchronized false
         if (completion?.complete(SecretRequestOutcome.Cancelled) != true) return@synchronized false
         true
     }

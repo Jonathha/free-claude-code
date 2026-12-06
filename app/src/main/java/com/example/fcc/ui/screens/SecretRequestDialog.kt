@@ -96,6 +96,13 @@ internal fun SecretRequestDialog(
                         }
                     }
                 }
+                if (request.spec.replace) {
+                    Text(
+                        text = "Ao salvar, um valor existente com o mesmo nome pode ser substituído.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.muted,
+                    )
+                }
                 request.spec.fields.forEach { field ->
                     OutlinedTextField(
                         value = values[field.name].orEmpty(),
@@ -133,7 +140,11 @@ internal fun SecretRequestDialog(
                 }
                 if (submissionError) {
                     Text(
-                        text = "Confira os valores informados e tente novamente.",
+                        text = if (request.spec.replace) {
+                            "Confira os valores informados e tente novamente."
+                        } else {
+                            "Confira os valores informados. Credenciais existentes não serão substituídas."
+                        },
                         color = MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.bodySmall,
                     )

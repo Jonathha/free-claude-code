@@ -6,11 +6,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.fcc.model.FccConfig
 import com.example.fcc.ui.FccViewModel
 import com.example.fcc.ui.screens.ChatScreen
+import com.example.fcc.ui.screens.CredentialOperationDialog
 
 @Composable
 internal fun ChatPane(
@@ -25,6 +27,7 @@ internal fun ChatPane(
     val isPreparingImage by viewModel.isPreparingImage.collectAsStateWithLifecycle()
     val isChatStreaming by viewModel.isChatStreaming.collectAsStateWithLifecycle()
     val pendingSecretRequest by viewModel.pendingSecretRequest.collectAsStateWithLifecycle()
+    val credentialOperations by viewModel.pendingCredentialOperations.collectAsStateWithLifecycle()
     val voice = rememberVoiceBinding(ui.scope, ui.snackbarHostState)
     Box(
         modifier = Modifier
@@ -37,9 +40,18 @@ internal fun ChatPane(
             pendingAttachment = pendingAttachment,
             isPreparingImage = isPreparingImage,
             isStreaming = isChatStreaming,
-            pendingSecretRequest = pendingSecretRequest,
-            onSubmitSecretRequest = viewModel::submitSecretRequest,
-            onCancelSecretRequest = viewModel::cancelSecretRequest,
+            pendingSecretRequest = pendingSecretRequest?.takeIf { it.conversationId == conversationId },
+            onSubmitSecretRequest = { requestId, values ->
+                val owner = conversationId
+                owner != null && owner == viewModel.activeConversationId.value &&
+                    viewModel.submitSecretRequest(owner, requestId, values)
+            },
+            onCancelSecretRequest = { requestId ->
+                val owner = conversationId
+                if (owner != null && owner == viewModel.activeConversationId.value) {
+                    viewModel.cancelSecretRequest(owner, requestId)
+                }
+            },
             onAttachImageUri = viewModel::attachImageFromUri,
             onRemovePendingImage = viewModel::removePendingImage,
             onSendMessage = { prompt ->
@@ -59,5 +71,14 @@ internal fun ChatPane(
             conversationId = conversationId,
             onEditMessage = viewModel::editChatMessage,
         )
+        if (pendingSecretRequest?.conversationId != conversationId || pendingSecretRequest == null) {
+            credentialOperations.firstOrNull { it.conversationId == conversationId }?.let { operation ->
+                key(operation.id) {
+                    CredentialOperationDialog(operation) { approved ->
+                        viewModel.resolveCredentialOperation(operation.conversationId, operation.id, approved)
+                    }
+                }
+            }
+        }
     }
 }

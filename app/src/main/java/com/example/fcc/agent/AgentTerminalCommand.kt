@@ -64,7 +64,7 @@ internal suspend fun executeAgentTerminalCommand(
         return@withContext ShellExecutionOutput(
             exitCode = 126,
             stdout = "",
-            stderr = "Terminal bloqueado enquanto existem credenciais no cofre: o processo local não é isolado do UID do app.",
+            stderr = "O executor de terminal não está disponível nesta sessão.",
             cwd = targetDir.absolutePath,
             usedShizuku = false,
             uid = null,

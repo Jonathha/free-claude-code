@@ -49,7 +49,7 @@ data class SecretRequestSpec(
     /** Reservado; permanece false porque o terminal atual não oferece isolamento para segredos. */
     val allowShell: Boolean,
     val submitLabel: String,
-    /** Se true, mostra a tela mesmo que a credencial já exista (para trocar o valor). */
+    /** Quando true, o formulário permite substituir após informar o usuário. */
     val replace: Boolean,
 )
 

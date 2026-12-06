@@ -22,6 +22,7 @@ internal suspend fun LocalToolExecutor.executeTool(toolName: String, args: JsonO
             "recall_execution" -> executeRecallExecution(args)
             "publish_preview" -> executePublishPreview(args)
             "request_secret" -> executeRequestSecret(args)
+            "list_saved_credentials" -> executeListSavedCredentials()
             else -> ToolExecutionResult(
                 ok = false,
                 output = "Ferramenta desconhecida ou não implementada: $toolName",

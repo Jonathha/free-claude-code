@@ -14,6 +14,7 @@ import com.example.fcc.proxy.FccProxyServer
 import com.example.fcc.proxy.ProviderHttpClient
 import com.example.fcc.proxy.ProxyLogBuffer
 import com.example.fcc.service.ProxyServerService
+import com.example.fcc.secrets.CredentialOperationGate
 import com.example.fcc.secrets.EncryptedFileSecretStore
 import com.example.fcc.secrets.SecretBroker
 import com.example.fcc.secrets.SecretInjector
@@ -47,6 +48,7 @@ class FccRuntime private constructor(appContext: Context) {
     val deepSeekWebBridge = com.example.fcc.auth.DeepSeekWebBridge(context, configStore, logBuffer)
     val shizukuManager = ShizukuManager(context, logBuffer).apply { register() }
     val secretStore = EncryptedFileSecretStore(context)
+    internal val credentialGate = CredentialOperationGate()
     val secretBroker = SecretBroker(secretStore)
     val secretInjector = SecretInjector(secretStore)
     val secretRedactor = SecretRedactor(secretStore)
@@ -116,6 +118,7 @@ class FccRuntime private constructor(appContext: Context) {
             secretBroker = secretBroker,
             secretInjector = secretInjector,
             secretRedactor = secretRedactor,
+            credentialGate = credentialGate,
         )
         agentOrchestrator = AgentOrchestrator(
             terminalBridge = agentTerminalBridge,

@@ -7,7 +7,7 @@ internal suspend fun LocalToolExecutor.executeArm64BinaryExecutionProof(): ToolE
     if (runCatching { secretBroker.hasStoredSecrets() }.getOrDefault(true)) {
         return ToolExecutionResult(
             ok = false,
-            output = "Prova bloqueada enquanto houver credenciais salvas; o binário executaria com o mesmo UID do app.",
+            output = "A prova não está disponível com o executor local atual.",
             stepTitle = "Prova ARM64 bloqueada por segurança",
         )
     }

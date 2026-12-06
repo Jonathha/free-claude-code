@@ -8,7 +8,7 @@ internal val DEEPSEEK_LOCAL_TOOLS = setOf(
     "get_environment_capabilities", "list_directory", "read_file", "write_file",
     "edit_file", "search_files", "fetch_url", "publish_preview", "inspect_device_info",
     "verify_arm64_binary_execution", "web_search", "update_tasks", "recall_execution",
-    "git_clone", "request_secret", "run_subagent",
+    "git_clone", "request_secret", "list_saved_credentials", "run_subagent",
 )
 
 internal fun deepSeekAdditionalSchemas(tools: JsonArray): List<JsonObject> =

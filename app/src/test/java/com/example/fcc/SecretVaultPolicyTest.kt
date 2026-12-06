@@ -1,5 +1,6 @@
 package com.example.fcc
 
+import com.example.fcc.secrets.CredentialConversationContext
 import com.example.fcc.secrets.SecretBroker
 import com.example.fcc.secrets.SecretInjector
 import com.example.fcc.secrets.SecretRequestOutcome
@@ -9,6 +10,7 @@ import com.example.fcc.secrets.StoredSecret
 import com.example.fcc.secrets.toMeta
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -54,19 +56,71 @@ class SecretVaultPolicyTest {
     fun pendingFormResumesWithNamesOnlyAndCannotWriteTwice() = runBlocking {
         val store = MemoryVault()
         val broker = SecretBroker(store)
-        val pending = async(start = CoroutineStart.UNDISPATCHED) { broker.request(requireNotNull(request("api.example.com").spec)) }
-        val id = requireNotNull(broker.pending.value).id
-        assertFalse(broker.submit("wrong-id", mapOf("API_KEY" to "ignored")))
-        assertFalse(broker.submit(id, mapOf("API_KEY" to "")))
+        val owner = CredentialConversationContext("conversation-a", "run-a")
+        val pending = async(start = CoroutineStart.UNDISPATCHED) {
+            broker.request(requireNotNull(request("api.example.com").spec), owner)
+        }
+        val req = requireNotNull(broker.pending.value)
+        assertEquals("conversation-a", req.conversationId)
+        assertEquals("run-a", req.runId)
+        val id = req.id
+        assertFalse(broker.submit("conversation-b", id, mapOf("API_KEY" to "ignored")))
+        assertFalse(broker.cancel("conversation-b", id))
+        assertFalse(broker.submit(owner.conversationId, "wrong-id", mapOf("API_KEY" to "ignored")))
+        assertFalse(broker.submit(owner.conversationId, id, mapOf("API_KEY" to "")))
         assertEquals(id, broker.pending.value?.id)
-        assertTrue(broker.submit(id, mapOf("API_KEY" to "fake-for-test")))
+        assertTrue(broker.submit(owner.conversationId, id, mapOf("API_KEY" to "fake-for-test")))
         assertNull(broker.pending.value)
-        assertFalse(broker.submit(id, mapOf("API_KEY" to "fake-second-write")))
+        assertFalse(broker.submit(owner.conversationId, id, mapOf("API_KEY" to "fake-second-write")))
         assertEquals(SecretRequestOutcome.Saved(listOf("API_KEY")), pending.await())
         assertNull(broker.pending.value)
         assertEquals("fake-for-test", store.get("API_KEY")?.value)
         assertTrue(store.remove("API_KEY"))
         assertTrue(store.metas().isEmpty())
+    }
+
+    @Test
+    fun aCancelledRunClearsItsFormAndCannotSubmitStaleValues() = runBlocking {
+        val store = MemoryVault()
+        val broker = SecretBroker(store)
+        val owner = CredentialConversationContext("same-conversation", "run-1")
+        val spec = requireNotNull(request("api.example.com").spec)
+        val first = async(start = CoroutineStart.UNDISPATCHED) { broker.request(spec, owner) }
+        val staleId = requireNotNull(broker.pending.value).id
+        first.cancelAndJoin()
+        assertNull(broker.pending.value)
+
+        val laterOwner = CredentialConversationContext(owner.conversationId, "run-2")
+        val second = async(start = CoroutineStart.UNDISPATCHED) { broker.request(spec, laterOwner) }
+        val next = requireNotNull(broker.pending.value)
+        assertEquals("run-2", next.runId)
+        assertFalse(broker.submit(owner.conversationId, staleId, mapOf("API_KEY" to "stale")))
+        assertNull(store.get("API_KEY"))
+        assertTrue(broker.cancel(laterOwner.conversationId, next.id))
+        assertEquals(SecretRequestOutcome.Cancelled, second.await())
+    }
+
+    @Test
+    fun existingCredentialNeedsExplicitReplacementAtSave() = runBlocking {
+        val store = MemoryVault()
+        val broker = SecretBroker(store)
+        val owner = CredentialConversationContext("conversation", "run")
+        val spec = requireNotNull(request("api.example.com").spec)
+        assertNull(broker.addLocalCredential("API_KEY", "old.example.com", "old"))
+
+        val first = async(start = CoroutineStart.UNDISPATCHED) { broker.request(spec, owner) }
+        val request = requireNotNull(broker.pending.value)
+        assertFalse(broker.submit(owner.conversationId, request.id, mapOf("API_KEY" to "new")))
+        assertEquals("old", store.get("API_KEY")?.value)
+        assertTrue(broker.cancel(owner.conversationId, request.id))
+        assertEquals(SecretRequestOutcome.Cancelled, first.await())
+
+        val second = async(start = CoroutineStart.UNDISPATCHED) { broker.request(spec.copy(replace = true), owner) }
+        val replacement = requireNotNull(broker.pending.value)
+        assertTrue(broker.submit(owner.conversationId, replacement.id, mapOf("API_KEY" to "new")))
+        assertEquals(SecretRequestOutcome.Saved(listOf("API_KEY")), second.await())
+        assertEquals("new", store.get("API_KEY")?.value)
+        assertEquals(listOf("api.example.com"), store.get("API_KEY")?.hosts)
     }
 
     private fun request(host: String) = SecretSpecParser.parse(Json.parseToJsonElement(

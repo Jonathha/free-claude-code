@@ -7,6 +7,7 @@ import com.example.fcc.agent.AgentPhase
 import com.example.fcc.auth.DeepSeekWebLocalRun
 import com.example.fcc.auth.DeepSeekWebLocalRuns
 import com.example.fcc.auth.deepSeekWebUserText
+import com.example.fcc.secrets.CredentialConversationContext
 import com.example.fcc.ui.components.cachedChatMarkdown
 import com.example.fcc.ui.screens.AssistantTimelineItem
 import com.example.fcc.ui.screens.buildAssistantTimeline
@@ -25,7 +26,7 @@ open class FccViewModelChatTurn(application: Application) : FccViewModelChatApiM
         userMsg: ChatUiMessage,
         attachment: PreparedImageAttachment?,
     ) {
-        chatJob = viewModelScope.launch {
+        chatJob = viewModelScope.launch(CredentialConversationContext(convId, assistantId)) {
             var editSucceeded = false
             var editError: String? = null
             val scope = editBranchScope(historyBefore, userMsg) ?: convId

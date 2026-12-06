@@ -1,6 +1,7 @@
 package com.example.fcc.agent
 
 import com.example.fcc.config.AssetExtractor
+import com.example.fcc.secrets.CredentialOperationGate
 import com.example.fcc.secrets.SecretBroker
 import com.example.fcc.secrets.SecretInjector
 import com.example.fcc.secrets.SecretRedactor
@@ -8,12 +9,13 @@ import kotlinx.serialization.json.JsonObject
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
 
-class LocalToolExecutor(
+class LocalToolExecutor internal constructor(
     internal val assetExtractor: AssetExtractor,
     internal val terminalBridge: AgentTerminalBridge,
     internal val secretBroker: SecretBroker,
     internal val secretInjector: SecretInjector,
     internal val secretRedactor: SecretRedactor,
+    internal val credentialGate: CredentialOperationGate,
 ) {
     internal val fileReadVersions = FileReadVersions()
     internal val http get() = SharedToolHttp.publicClient

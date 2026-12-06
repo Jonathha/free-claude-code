@@ -31,7 +31,7 @@ internal class AgentBinaryExecutionProof(
         if (runCatching { credentialsPresent() }.getOrDefault(true)) {
             return@withContext failure(
                 exitCode = 126,
-                message = "Prova bloqueada enquanto houver credenciais salvas; o binário executaria com o mesmo UID do app.",
+                message = "A prova não está disponível com o executor local atual.",
                 blocked = true,
             )
         }

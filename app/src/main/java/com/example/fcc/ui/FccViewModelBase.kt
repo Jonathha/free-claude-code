@@ -41,14 +41,14 @@ open class FccViewModelBase(application: Application) : AndroidViewModel(applica
         _savedSecretMetas.value = runCatching { runtime.secretStore.metas() }.getOrDefault(emptyList())
     }
 
-    fun submitSecretRequest(requestId: String, values: Map<String, String>): Boolean {
-        val saved = runtime.secretBroker.submit(requestId, values)
+    fun submitSecretRequest(conversationId: String, requestId: String, values: Map<String, String>): Boolean {
+        val saved = runtime.secretBroker.submit(conversationId, requestId, values)
         if (saved) refreshSavedSecrets()
         return saved
     }
 
-    fun cancelSecretRequest(requestId: String): Boolean =
-        runtime.secretBroker.cancel(requestId)
+    fun cancelSecretRequest(conversationId: String, requestId: String): Boolean =
+        runtime.secretBroker.cancel(conversationId, requestId)
 
     fun deleteSavedSecret(name: String): Boolean {
         val removed = runCatching { runtime.secretStore.remove(name) }.getOrDefault(false)
