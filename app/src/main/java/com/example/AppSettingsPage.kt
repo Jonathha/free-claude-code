@@ -1,7 +1,7 @@
 package com.example
 
 internal enum class AppSettingsPage {
-    HOME, PERSONALIZATION, VOICE, VAULT, TECHNICAL, TECHNICAL_DIRECT;
+    HOME, PERSONALIZATION, VOICE, VAULT, MEMORY, TECHNICAL, TECHNICAL_DIRECT;
 
     val parent: AppSettingsPage?
         get() = if (this == HOME || this == TECHNICAL_DIRECT) null else HOME
@@ -12,6 +12,7 @@ internal enum class AppSettingsAction(val path: String) {
     PERSONALIZATION("personalization"),
     VOICE("voice"),
     VAULT("vault"),
+    MEMORY("memory"),
     TECHNICAL("technical"),
     THEME_LIGHT("theme-light"),
     THEME_DARK("theme-dark"),

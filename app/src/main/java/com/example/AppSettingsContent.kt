@@ -58,6 +58,7 @@ internal fun AppSettingsContent(viewModel: FccViewModel, config: FccConfig, ui: 
                             AppSettingsAction.PERSONALIZATION -> ui.openSettingsPage(AppSettingsPage.PERSONALIZATION)
                             AppSettingsAction.VOICE -> ui.openSettingsPage(AppSettingsPage.VOICE)
                             AppSettingsAction.VAULT -> ui.openSettingsPage(AppSettingsPage.VAULT)
+                            AppSettingsAction.MEMORY -> ui.openSettingsPage(AppSettingsPage.MEMORY)
                             AppSettingsAction.TECHNICAL -> ui.openSettingsPage(AppSettingsPage.TECHNICAL)
                             AppSettingsAction.THEME_LIGHT -> viewModel.setThemeMode(ThemeMode.LIGHT)
                             AppSettingsAction.THEME_DARK -> viewModel.setThemeMode(ThemeMode.DARK)
@@ -87,6 +88,13 @@ internal fun AppSettingsContent(viewModel: FccViewModel, config: FccConfig, ui: 
             ) { onAdd ->
                 SettingsNativeHeader(title = "Cofre de credenciais", onBack = onBack, onAdd = onAdd)
             }
+            AppSettingsPage.MEMORY -> SettingsMemoryPage(
+                store = viewModel.runtime.projectMemory,
+                conversations = viewModel.conversations,
+                dark = dark,
+                isActive = { ui.showSettings && ui.settingsPage == page },
+                onBack = onBack,
+            )
             AppSettingsPage.TECHNICAL, AppSettingsPage.TECHNICAL_DIRECT ->
                 Column(Modifier.fillMaxSize().testTag("technical_panel")) {
                     SettingsOverlayHeader(viewModel = viewModel, config = config, ui = ui)

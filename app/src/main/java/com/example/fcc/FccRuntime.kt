@@ -3,6 +3,7 @@ package com.example.fcc
 import android.content.Context
 import com.example.fcc.agent.AgentOrchestrator
 import com.example.fcc.agent.AgentTerminalBridge
+import com.example.fcc.memory.ProjectMemoryStore
 import com.example.fcc.agent.LocalToolExecutor
 import com.example.fcc.auth.WebAccountAuthManager
 import com.example.fcc.config.AssetExtractor
@@ -52,6 +53,11 @@ class FccRuntime private constructor(appContext: Context) {
     val secretBroker = SecretBroker(secretStore)
     val secretInjector = SecretInjector(secretStore)
     val secretRedactor = SecretRedactor(secretStore)
+    internal val projectMemory by lazy {
+        ProjectMemoryStore(java.io.File(context.noBackupFilesDir, "fcc_project_memory.json")) { text ->
+            secretRedactor.redact(text) != text
+        }
+    }
 
     lateinit var proxyServer: FccProxyServer
         private set
@@ -119,6 +125,7 @@ class FccRuntime private constructor(appContext: Context) {
             secretInjector = secretInjector,
             secretRedactor = secretRedactor,
             credentialGate = credentialGate,
+            projectMemory = projectMemory,
         )
         agentOrchestrator = AgentOrchestrator(
             terminalBridge = agentTerminalBridge,

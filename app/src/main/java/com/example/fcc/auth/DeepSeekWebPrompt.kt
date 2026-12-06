@@ -3,6 +3,7 @@ package com.example.fcc.auth
 import com.example.fcc.agent.AGENT_CUSTOMIZATION_HEADER
 import com.example.fcc.agent.AGENT_INVESTIGATION_HEADER
 import com.example.fcc.agent.AGENT_RESEARCH_HEADER
+import com.example.fcc.agent.projectMemoryToolCallIds
 import com.example.fcc.proxy.WireTranslators.jsonPrimitiveOrNull
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -88,7 +89,10 @@ internal fun deepSeekWebSystemKey(sourceAsAnthropic: JsonObject): String {
     val scope = Regex("""\[FCC_SESSION_SCOPE:([0-9a-fA-F-]{36})]""").find(systemRaw)?.groupValues?.get(1)
     val base = scope?.let { "$DEEPSEEK_BUILT_IN_AGENT_KEY:$it" } ?: DEEPSEEK_BUILT_IN_AGENT_KEY
     val generation = deepSeekCompactionGeneration(sourceAsAnthropic)
-    return if (generation == null) base else "$base:compact:$generation"
+    val compactKey = if (generation == null) base else "$base:compact:$generation"
+    val messages = (sourceAsAnthropic["messages"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
+    val memoryRun = projectMemoryToolCallIds(messages, setOf("search_memory")).firstOrNull()
+    return if (memoryRun == null) compactKey else "$compactKey:project-memory:$memoryRun"
 }
 
 /** Mensagem para um chat do DeepSeek que já tem o histórico: só os turnos novos. */

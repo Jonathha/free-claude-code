@@ -9,8 +9,9 @@ internal class AgentRunState(
     var hasInvestigationResult = false
     val completedToolIds = mutableSetOf<String>()
     fun recordActivity(detail: AgentActivityDetail) = saveActivity(detail)
-    fun checkpoint(messages: List<kotlinx.serialization.json.JsonObject>) = saveTranscript(messages, completedToolIds)
-    fun archive(messages: List<kotlinx.serialization.json.JsonObject>) = saveArchive(messages)
+    fun checkpoint(messages: List<kotlinx.serialization.json.JsonObject>) =
+        saveTranscript(withoutProjectMemoryTools(messages), completedToolIds)
+    fun archive(messages: List<kotlinx.serialization.json.JsonObject>) = saveArchive(withoutProjectMemoryTools(messages))
     val visibleText = StringBuilder()
     val thinkingText = StringBuilder()
     val steps = mutableListOf<AgentStepRecord>()

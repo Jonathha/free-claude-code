@@ -29,11 +29,11 @@ internal suspend fun AgentOrchestratorEngine.compactActiveConversation(
     if (split <= 0 && estimated <= budget.inputLimit) return
     check(split > 0) { "Uma única entrada excede o contexto disponível; reduza ou divida o conteúdo." }
     val recent = conversation.drop(split)
-    val prefix = conversation.take(split)
+    val prefix = withoutProjectMemoryTools(conversation.take(split))
     val next = try {
         val summary = if (budget.deepSeekWeb) {
             try {
-                requestContextSummary(cfg, system, conversation + agentUserMessage(COMPACTION_INSTRUCTION))
+                requestContextSummary(cfg, system, withoutProjectMemoryTools(conversation) + agentUserMessage(COMPACTION_INSTRUCTION))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

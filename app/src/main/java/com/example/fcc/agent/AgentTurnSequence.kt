@@ -1,5 +1,6 @@
 package com.example.fcc.agent
 
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 
 internal suspend fun AgentOrchestratorEngine.runTurnSequence(
@@ -13,8 +14,8 @@ internal suspend fun AgentOrchestratorEngine.runTurnSequence(
         if (conversationScopeOverride == null) capabilities else capabilities.copy(conversationScope = conversationScopeOverride),
     )
     val baseTools = LocalToolRegistry.buildAnthropicToolsSchema()
-    val toolsSchema = if (terminalBridge.agentInternalDir != null)
-        kotlinx.serialization.json.JsonArray(baseTools + agentSubagentSchema()) else baseTools
+    val workspaceTools = if (terminalBridge.agentInternalDir != null)
+        baseTools + agentSubagentSchema() else baseTools
     val conversation = initialMessages.toMutableList()
     var maxTokensContinuations = 0
     var turn = 0
@@ -25,6 +26,15 @@ internal suspend fun AgentOrchestratorEngine.runTurnSequence(
         turn++
         if (turn > 1) state.emit(AgentPhase.CONTINUING_TASK)
 
+        val memoryTools = toolExecutor.projectMemorySchemas()
+        if (memoryTools.isEmpty()) {
+            val safe = withoutProjectMemoryTools(conversation)
+            if (safe !== conversation) {
+                conversation.clear()
+                conversation.addAll(safe)
+            }
+        }
+        val toolsSchema = JsonArray(workspaceTools + memoryTools)
         when (val step = runSingleAgentTurn(conversation, systemPrompt, toolsSchema, state, maxTokensContinuations < 2)) {
             is TurnStep.Failed -> return state.emit(
                 phase = AgentPhase.FAILED,

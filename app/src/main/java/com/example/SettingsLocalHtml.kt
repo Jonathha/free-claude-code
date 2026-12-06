@@ -43,7 +43,22 @@ internal fun SettingsLocalHtml(
         return
     }
     val html = remember(source, dark, themeMode) { settingsHtml(source, dark, themeMode) }
-    val action by rememberUpdatedState(onAction)
+    SettingsHtmlView(
+        html = html,
+        initialScroll = initialScroll,
+        onScroll = onScroll,
+        onUrl = { url -> AppSettingsAction.fromUrl(url)?.let(onAction) },
+    )
+}
+
+@Composable
+internal fun SettingsHtmlView(
+    html: String,
+    initialScroll: () -> Int = { 0 },
+    onScroll: (Int) -> Unit = {},
+    onUrl: (String) -> Unit,
+) {
+    val action by rememberUpdatedState(onUrl)
     val readScroll by rememberUpdatedState(initialScroll)
     val saveScroll by rememberUpdatedState(onScroll)
     key(html) {
@@ -68,7 +83,7 @@ internal fun SettingsLocalHtml(
                     setOnScrollChangeListener { _, _, y, _, _ -> if (restored) saveScroll(y) }
                     webViewClient = object : WebViewClient() {
                         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                            if (request.isForMainFrame) AppSettingsAction.fromUrl(request.url.toString())?.let(action)
+                            if (request.isForMainFrame) action(request.url.toString())
                             return true
                         }
 

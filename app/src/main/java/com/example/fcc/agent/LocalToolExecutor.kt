@@ -1,6 +1,7 @@
 package com.example.fcc.agent
 
 import com.example.fcc.config.AssetExtractor
+import com.example.fcc.memory.ProjectMemoryStore
 import com.example.fcc.secrets.CredentialOperationGate
 import com.example.fcc.secrets.SecretBroker
 import com.example.fcc.secrets.SecretInjector
@@ -16,6 +17,7 @@ class LocalToolExecutor internal constructor(
     internal val secretInjector: SecretInjector,
     internal val secretRedactor: SecretRedactor,
     internal val credentialGate: CredentialOperationGate,
+    internal val projectMemory: ProjectMemoryStore? = null,
 ) {
     internal val fileReadVersions = FileReadVersions()
     internal val http get() = SharedToolHttp.publicClient

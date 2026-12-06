@@ -20,7 +20,7 @@ internal fun FccRuntime.createConversationAgent(
         workspaceDir = File(session, "workspace"),
         workspaceStateFile = File(session, "internal/cwd"),
     )
-    val executor = LocalToolExecutor(assetExtractor, bridge, secretBroker, secretInjector, secretRedactor, credentialGate)
+    val executor = LocalToolExecutor(assetExtractor, bridge, secretBroker, secretInjector, secretRedactor, credentialGate, projectMemory)
     return AgentOrchestrator(
         terminalBridge = bridge,
         toolExecutor = executor,

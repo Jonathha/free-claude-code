@@ -16,6 +16,7 @@ class SettingsRouteTest {
         assertEquals(home, AppSettingsPage.PERSONALIZATION.parent)
         assertEquals(home, AppSettingsPage.VOICE.parent)
         assertEquals(home, AppSettingsPage.VAULT.parent)
+        assertEquals(home, AppSettingsPage.MEMORY.parent)
     }
 
     @Test
@@ -27,6 +28,9 @@ class SettingsRouteTest {
         assertNull(AppSettingsAction.fromUrl("fcc-settings://action/technical/"))
         assertNull(AppSettingsAction.fromUrl("fcc-settings://action/unknown"))
         assertNull(AppSettingsAction.fromUrl("fcc-settings://action@bad.example/technical"))
+        assertEquals(AppSettingsAction.MEMORY, AppSettingsAction.fromUrl("fcc-settings://action/memory"))
+        assertTrue(AppSettingsAction.MEMORY.isAvailableOn(AppSettingsPage.HOME))
+        assertFalse(AppSettingsAction.MEMORY.isAvailableOn(AppSettingsPage.VOICE))
         assertFalse(AppSettingsAction.TECHNICAL.isAvailableOn(AppSettingsPage.VOICE))
         assertTrue(AppSettingsAction.MICROPHONE_PERMISSION.isAvailableOn(AppSettingsPage.VOICE))
         assertFalse(AppSettingsAction.MICROPHONE_PERMISSION.isAvailableOn(AppSettingsPage.HOME))
