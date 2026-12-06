@@ -27,7 +27,8 @@ cd "$work"
 
 fetch() {
   local url="$1" hash="$2" file="$3"
-  curl --fail --location --proto '=https' --proto-redir '=https' --retry 3 --output "$file" "$url"
+  shift 3
+  curl --fail --location --proto '=https' --proto-redir '=https' --retry 3 "$@" --output "$file" "$url"
   printf '%s  %s\n' "$hash" "$file" | sha256sum --check --strict
 }
 
@@ -36,7 +37,7 @@ fetch 'https://github.com/openssl/openssl/releases/download/openssl-3.5.10/opens
 fetch 'https://github.com/curl/curl/releases/download/curl-8_23_0/curl-8.23.0.tar.xz' \
   '8dadd7d2536a314f982ad05a651b713f426bf7d02cc2c76cffb9796f2218e6c5' curl.tar.xz
 fetch 'https://mirrors.kernel.org/pub/software/scm/git/git-2.56.1.tar.xz' \
-  'f0b0bf89264b9bd2e1c640363e7529643989da76281600473c50745cd34a607f' git.tar.xz
+  'f0b0bf89264b9bd2e1c640363e7529643989da76281600473c50745cd34a607f' git.tar.xz --http1.1 --retry-all-errors
 
 tar -xf openssl.tar.gz
 tar -xf curl.tar.xz
