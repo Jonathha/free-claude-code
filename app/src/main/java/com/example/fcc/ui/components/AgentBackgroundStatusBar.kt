@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.History
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -34,7 +33,7 @@ fun AgentBackgroundStatusBar(
     ) {
         if (running) PulsingCoralDots()
         else {
-            Icon(Icons.Default.History, null, tint = colors.muted, modifier = Modifier.size(18.dp))
+            ChatActivityClock(tint = colors.muted)
         }
         Text(
             displayLabel, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),

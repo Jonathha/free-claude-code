@@ -31,8 +31,8 @@ val MonoTextStyle = TextStyle(
 val EditorialBodyStyle = TextStyle(
     fontFamily = InterFontFamily,
     fontWeight = FontWeight.Normal,
-    fontSize = 15.sp,
-    lineHeight = 24.sp,
+    fontSize = 18.sp,
+    lineHeight = 25.sp,
     letterSpacing = 0.1.sp,
 )
 

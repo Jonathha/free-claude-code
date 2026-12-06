@@ -1,12 +1,14 @@
 package com.example.fcc.ui.screens
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,7 +19,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -28,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -110,11 +112,11 @@ internal fun ChatMessageMenu(
                 .border(1.dp, colors.lineStrong, shape).padding(6.dp),
         ) {
             if (hasText) {
-                ChatMessageMenuRow("Copiar mensagem", COPY_PATH, colors.textStrong, colors.card) { close(onCopy) }
-                ChatMessageMenuRow("Selecionar texto", SELECT_PATH, colors.textStrong, colors.card) { close(onSelect) }
+                ChatMessageMenuRow("Copiar mensagem", COPY_PATH, colors.textStrong) { close(onCopy) }
+                ChatMessageMenuRow("Selecionar texto", SELECT_PATH, colors.textStrong) { close(onSelect) }
             }
             if (onEdit != null) {
-                ChatMessageMenuRow("Editar", EDIT_PATH, colors.textStrong, colors.card) { close(onEdit) }
+                ChatMessageMenuRow("Editar", EDIT_PATH, colors.textStrong) { close(onEdit) }
             }
         }
     }
@@ -125,15 +127,23 @@ private const val SELECT_PATH = "M7 4h12v15H7 M4 2h5 M6.5 2v20 M4 22h5 M11 8h5m-
 private const val EDIT_PATH = "m14 5 5 5 M4 20l5 -1L21 7a2 2 0 0 0 0 -3l-1 -1a2 2 0 0 0 -3 0L5 15z"
 
 @Composable
-private fun ChatMessageMenuRow(label: String, icon: String, tint: Color, pressed: Color, onClick: () -> Unit) {
+private fun ChatMessageMenuRow(label: String, icon: String, tint: Color, onClick: () -> Unit) {
     val path = remember(icon) { PathParser().parsePathString(icon).toPath() }
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val highlight = animateFloatAsState(
+        targetValue = if (pressed) 0.10f else 0f,
+        animationSpec = tween(if (pressed) 90 else 120),
+        label = "chat_message_menu_press",
+    )
     Row(
-        Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(14.dp))
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = ripple(color = pressed),
-                onClick = onClick,
-            ).padding(horizontal = 11.dp),
+        Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(24.dp))
+            .drawBehind {
+                val alpha = highlight.value
+                if (alpha > 0f) drawRect(tint.copy(alpha = alpha))
+            }
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .padding(horizontal = 11.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

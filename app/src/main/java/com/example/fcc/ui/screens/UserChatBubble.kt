@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,9 +30,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.fcc.ui.ChatUiMessage
 import com.example.fcc.ui.components.LocalImageThumbnail
+import com.example.ui.theme.EditorialBodyStyle
 import com.example.ui.theme.FccUserBubbleDark
 import com.example.ui.theme.FccUserBubbleLight
 import com.example.ui.theme.LocalFccColors
@@ -107,14 +106,14 @@ internal fun UserChatBubble(
                     ) {
                         Text(
                             text = message.text,
-                            style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 24.sp),
+                            style = EditorialBodyStyle,
                             color = colors.textStrong,
                             modifier = Modifier
                                 .drawBehind {
                                     val alpha = pressAlpha.value
                                     if (alpha > 0f) drawRect(colors.textStrong.copy(alpha = alpha))
                                 }
-                                .padding(horizontal = 18.dp, vertical = 14.dp),
+                                .padding(horizontal = 18.dp, vertical = 12.dp),
                         )
                     }
                 }
