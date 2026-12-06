@@ -1,0 +1,36 @@
+package com.example.fcc.proxy
+
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+
+internal suspend fun DeepSeekWebSseRelayState.finish(allowTerminalCall: Boolean = false) {
+    if (finished) return
+    finished = true
+    if (requireResponseContent && !receivedResponseContent && streamErrorMessage == null) {
+        streamErrorMessage = "O DeepSeek não retornou conteúdo da mensagem editada."
+        return
+    }
+    if (allowTerminalCall && streamErrorMessage == null) onFinishedNormally?.invoke()
+    if (!started) start()
+    val scanner = terminalScanner
+    scanner?.finish()?.takeIf { it.isNotEmpty() }?.let { emitVisibleText(it) }
+    val frame = scanner?.completedFrame
+    val terminalArgs = if (allowTerminalCall && scanner?.invalidFrame == false) {
+        frame?.let { terminal?.parseCall(it) }
+    } else null
+    if ((frame != null || scanner?.invalidFrame == true) && terminalArgs == null) {
+        emitVisibleText("\n[Chamada de ferramenta inválida ou incompleta; não executada.]")
+    }
+    if (activeKind != null && blockIdx >= 0) emitBlockStop()
+    if (terminalArgs != null) emitTerminalCall(terminalArgs.name, terminalArgs.arguments)
+    val deltaJson = buildJsonObject {
+        put("type", "message_delta")
+        put("delta", buildJsonObject {
+            put("stop_reason", if (terminalArgs != null) "tool_use" else "end_turn")
+            put("stop_sequence", kotlinx.serialization.json.JsonNull)
+        })
+        put("usage", buildJsonObject { put("output_tokens", estimatedOutTokens) })
+    }
+    emitLine("event: message_delta\ndata: $deltaJson\n\n")
+    emitLine("event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n")
+}

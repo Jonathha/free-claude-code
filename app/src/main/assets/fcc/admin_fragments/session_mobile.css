@@ -1,0 +1,37 @@
+
+@media (max-width: 700px) {
+  .session-shell {
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+  }
+
+  .session-library-header {
+    align-items: flex-start;
+  }
+
+  .session-header-row {
+    flex-wrap: wrap;
+  }
+
+  .session-title {
+    order: 3;
+    flex-basis: 100%;
+  }
+
+  .session-controls {
+    grid-template-columns: 1fr;
+  }
+
+  .session-model-control {
+    grid-column: auto;
+  }
+
+  .session-transcript {
+    padding-left: 0;
+    padding-right: 0;
+  }
+
+  .session-composer {
+    margin-left: 0;
+    margin-right: 0;
+  }
+}

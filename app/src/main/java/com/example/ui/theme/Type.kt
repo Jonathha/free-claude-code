@@ -29,10 +29,10 @@ val MonoTextStyle = TextStyle(
 )
 
 val EditorialBodyStyle = TextStyle(
-    fontFamily = FontFamily.Serif,
+    fontFamily = InterFontFamily,
     fontWeight = FontWeight.Normal,
-    fontSize = 16.sp,
-    lineHeight = 25.sp,
+    fontSize = 15.sp,
+    lineHeight = 24.sp,
     letterSpacing = 0.1.sp,
 )
 

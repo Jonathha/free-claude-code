@@ -1,0 +1,49 @@
+
+.session-composer textarea {
+  display: block;
+  width: 100%;
+  min-height: calc(3em + 8px);
+  max-height: calc(9em + 8px);
+  resize: none;
+  overflow-y: hidden;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 4px 2px;
+  line-height: 1.5;
+  outline: none;
+}
+
+.session-composer-actions {
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.code-context-usage {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.code-activity {
+  color: var(--muted);
+  font-size: 14px;
+  padding: 12px 0;
+}
+
+.code-control-error {
+  color: var(--error);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.code-selection-error {
+  grid-column: 1 / -1;
+}
+
+.session-older {
+  display: block;
+  margin: 0 auto 24px;
+}

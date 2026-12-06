@@ -1,0 +1,45 @@
+
+.session-controls {
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.session-control {
+  display: grid;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.session-control select,
+.session-model-input {
+  min-height: 38px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--input);
+  padding: 7px 10px;
+  color: var(--text);
+  text-transform: none;
+}
+
+.session-model-control {
+  flex: 1 1 360px;
+  max-width: 520px;
+}
+
+.session-model-control .model-combobox input[type="text"] {
+  width: 100%;
+  padding-right: 44px;
+}
+
+.session-model-control .model-combobox {
+  text-transform: none;
+}
+
+.session-model-control .model-combobox-toggle {
+  height: 38px;
+}

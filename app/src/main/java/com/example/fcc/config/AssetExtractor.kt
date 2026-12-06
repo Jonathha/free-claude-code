@@ -9,6 +9,7 @@ class AssetExtractor(private val context: Context) {
     val fccHomeDir: File = File(context.filesDir, "fcc")
     val adminStaticDir: File = File(fccHomeDir, "admin_static")
     val workspaceDir: File = File(context.filesDir, "workspace")
+    private val adminFragments = AdminAssetFragments(context.assets)
 
     fun ensureExtracted() {
         workspaceDir.mkdirs()
@@ -17,6 +18,7 @@ class AssetExtractor(private val context: Context) {
     }
 
     fun readAssetText(relativePath: String): String? {
+        if (relativePath == "admin_static/index.html") return adminFragments.html
         val localFile = File(fccHomeDir, relativePath)
         if (localFile.isFile) {
             return runCatching { localFile.readText(Charsets.UTF_8) }.getOrNull()
@@ -28,6 +30,7 @@ class AssetExtractor(private val context: Context) {
 
     fun readAdminStaticBytes(filename: String): ByteArray? {
         val clean = filename.trimStart('/')
+        if (clean == "session_layout.css") return adminFragments.sessionLayout?.toByteArray(Charsets.UTF_8)
         if (clean == "admin.css" || clean in setOf(
                 "admin_part_01.css", "admin_part_02.css", "admin_part_03.css", "admin_part_04.css"
             )) {

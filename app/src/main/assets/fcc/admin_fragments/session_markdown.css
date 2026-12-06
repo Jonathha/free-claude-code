@@ -1,0 +1,41 @@
+
+.session-message-plain,
+.session-markdown {
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+  white-space: pre-wrap;
+}
+
+.session-markdown {
+  white-space: normal;
+}
+
+.session-markdown > :first-child {
+  margin-top: 0;
+}
+
+.session-markdown > :last-child {
+  margin-bottom: 0;
+}
+
+.session-markdown pre {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--input);
+  padding: 13px;
+}
+
+.session-markdown code {
+  border-radius: 4px;
+  background: var(--input);
+  padding: 0.12em 0.3em;
+}
+
+.session-markdown pre code {
+  padding: 0;
+}
+
+.session-markdown a {
+  color: var(--info);
+}

@@ -1,0 +1,45 @@
+
+.session-notice {
+  grid-area: notice;
+  margin-top: 12px;
+  margin-bottom: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 9px 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.session-transcript {
+  grid-area: transcript;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 24px 0 30px;
+  scroll-behavior: auto;
+}
+
+.session-message {
+  max-width: 1120px;
+  margin: 0 0 22px;
+  border-radius: var(--radius-lg);
+}
+
+.user-message {
+  margin-left: auto;
+  max-width: min(680px, 88%);
+  background: var(--panel-strong);
+  padding: 14px 17px;
+}
+
+.assistant-message {
+  padding: 2px 4px;
+}
+
+.session-message-label {
+  gap: 12px;
+  margin-bottom: 8px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
