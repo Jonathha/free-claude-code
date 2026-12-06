@@ -28,6 +28,7 @@ internal fun AgentSummaryDetail(step: AgentStepRecord) {
     val sections = remember(request, result, step.status, step.detail, step.toolName, step.title) {
         activitySections(step, request, result)
     }
+    val web = remember(step, request, result) { agentWebActivity(step, request, result) }
     LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (diff != null) {
             item { AgentDiffHeader(diff) }
@@ -35,6 +36,8 @@ internal fun AgentSummaryDetail(step: AgentStepRecord) {
             if (diff.truncated || diff.note.isNotBlank()) item {
                 AgentDetailText("Detalhes", diff.note.ifBlank { "Visualização parcial das diferenças." })
             }
+        } else if (web != null) {
+            item { AgentWebActivityContent(web, result) }
         } else {
             items(sections) { (label, body) -> AgentDetailText(label, body) }
         }

@@ -11,11 +11,12 @@ internal fun AgentOrchestratorEngine.finishToolCall(
     val status = if (execResult.ok) AgentStepStatus.DONE else AgentStepStatus.ERROR
     if (!execResult.ok) com.example.fcc.diagnostics.DiagnosticLog.record("WARN", "Agent", "Ferramenta falhou: " + toolCall.name.take(64).filter { it.isLetterOrDigit() || it == '_' })
     val isMemory = toolCall.name in PROJECT_MEMORY_TOOLS
-    val finishedPath = if (isMemory) null else state.recordActivity(prepared.detail.copy(title = execResult.stepTitle,
+    val title = completedActivityTitle(toolCall, runningStep, execResult)
+    val finishedPath = if (isMemory) null else state.recordActivity(prepared.detail.copy(title = title,
         result = execResult.output.take(128_000), status = status, diff = execResult.fileDiff))
     state.completedToolIds += toolCall.id
     val finishedStep = runningStep.copy(
-        title = execResult.stepTitle,
+        title = title,
         detail = execResult.stepDetail,
         resultDetail = if (finishedPath == null && !isMemory) execResult.output.take(32_000) else "",
         activityPath = finishedPath ?: runningStep.activityPath,
@@ -27,7 +28,7 @@ internal fun AgentOrchestratorEngine.finishToolCall(
         state.previews.removeAll { it.filePath == artifact.filePath }
         state.previews += artifact
     }
-    state.emit(AgentPhase.ANALYZING_RESULTS, execResult.stepTitle)
+    state.emit(AgentPhase.ANALYZING_RESULTS, title)
     return buildToolResultBlock(toolCall, execResult)
 }
 
