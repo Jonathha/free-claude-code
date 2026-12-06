@@ -60,7 +60,7 @@ internal fun UserChatBubble(
         ) {
             if (!message.imagePath.isNullOrBlank()) {
                 Surface(
-                    modifier = if (message.text.isBlank() && onEdit != null) {
+                    modifier = if (message.text.isNotBlank() || onEdit != null) {
                         Modifier.combinedClickable(
                             onClick = {},
                             onLongClickLabel = "Opções da mensagem",

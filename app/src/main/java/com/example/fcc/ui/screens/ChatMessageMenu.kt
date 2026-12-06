@@ -2,28 +2,51 @@ package com.example.fcc.ui.screens
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.graphicsLayer
-import kotlinx.coroutines.launch
-import androidx.compose.foundation.layout.width
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import com.example.ui.theme.LocalFccColors
+import kotlinx.coroutines.launch
 
 internal object ChatMessageMenuPosition : PopupPositionProvider {
     override fun calculatePosition(
@@ -55,16 +78,12 @@ internal fun ChatMessageMenu(
     onEdit: (() -> Unit)?,
 ) {
     val colors = LocalFccColors.current
-    val canEdit = onEdit != null
-    val rows = (if (hasText) 2 else 0) + (if (canEdit) 1 else 0)
-    if (rows == 0) {
+    if (!hasText && onEdit == null) {
         LaunchedEffect(Unit) { onDismiss() }
         return
     }
-    val html = remember(colors, hasText, canEdit) {
-        chatMenuHtml(colors.panelStrong, colors.textStrong, colors.card, colors.lineStrong, hasText, canEdit)
-    }
-    val opacity = remember { Animatable(1f) }
+    val opacity = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { opacity.animateTo(1f, tween(160)) }
     val scope = rememberCoroutineScope()
     var closing by remember { mutableStateOf(false) }
     fun close(action: (() -> Unit)? = null) {
@@ -72,8 +91,8 @@ internal fun ChatMessageMenu(
         closing = true
         scope.launch {
             opacity.animateTo(0f, tween(120))
-            action?.invoke()
             onDismiss()
+            action?.invoke()
         }
     }
     Popup(
@@ -81,18 +100,48 @@ internal fun ChatMessageMenu(
         onDismissRequest = { close() },
         properties = PopupProperties(focusable = true, dismissOnBackPress = true, dismissOnClickOutside = true),
     ) {
-        Box(Modifier.graphicsLayer {
-            alpha = opacity.value
-            scaleX = 0.96f + 0.04f * opacity.value
-            scaleY = 0.96f + 0.04f * opacity.value
-        }) {
-            ChatMessageLocalWebView(html, Modifier.width(210.dp).height((12 + 48 * rows).dp)) { action ->
-                when (action) {
-                    "copy" -> if (hasText) close(onCopy) else Unit
-                    "select" -> if (hasText) close(onSelect) else Unit
-                    "edit" -> if (onEdit != null) close(onEdit) else Unit
-                }
+        val shape = RoundedCornerShape(23.dp)
+        Column(
+            Modifier.width(210.dp).graphicsLayer {
+                alpha = opacity.value
+                scaleX = 0.96f + 0.04f * opacity.value
+                scaleY = scaleX
+            }.clip(shape).background(colors.panelStrong)
+                .border(1.dp, colors.lineStrong, shape).padding(6.dp),
+        ) {
+            if (hasText) {
+                ChatMessageMenuRow("Copiar mensagem", COPY_PATH, colors.textStrong, colors.card) { close(onCopy) }
+                ChatMessageMenuRow("Selecionar texto", SELECT_PATH, colors.textStrong, colors.card) { close(onSelect) }
+            }
+            if (onEdit != null) {
+                ChatMessageMenuRow("Editar", EDIT_PATH, colors.textStrong, colors.card) { close(onEdit) }
             }
         }
+    }
+}
+
+private const val COPY_PATH = "M10 8h8a2 2 0 0 1 2 2v9a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2v-9a2 2 0 0 1 2 -2z M16 8V5a2 2 0 0 0 -2 -2H5a2 2 0 0 0 -2 2v9a2 2 0 0 0 2 2h3"
+private const val SELECT_PATH = "M7 4h12v15H7 M4 2h5 M6.5 2v20 M4 22h5 M11 8h5m-5 5h5"
+private const val EDIT_PATH = "m14 5 5 5 M4 20l5 -1L21 7a2 2 0 0 0 0 -3l-1 -1a2 2 0 0 0 -3 0L5 15z"
+
+@Composable
+private fun ChatMessageMenuRow(label: String, icon: String, tint: Color, pressed: Color, onClick: () -> Unit) {
+    val path = remember(icon) { PathParser().parsePathString(icon).toPath() }
+    Row(
+        Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(14.dp))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = ripple(color = pressed),
+                onClick = onClick,
+            ).padding(horizontal = 11.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Canvas(Modifier.size(21.dp)) {
+            scale(size.width / 24f, size.height / 24f, pivot = Offset.Zero) {
+                drawPath(path, tint, style = Stroke(width = 1.65f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            }
+        }
+        Text(label, color = tint, fontSize = 15.sp, maxLines = 1)
     }
 }

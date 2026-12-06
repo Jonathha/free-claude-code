@@ -1,14 +1,11 @@
 package com.example.fcc.ui.screens
 
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import com.example.fcc.agent.AgentPhase
 import com.example.fcc.agent.AgentStepRecord
@@ -64,17 +61,10 @@ internal fun buildAssistantTimeline(
 internal fun AssistantTimelineSection(
     message: ChatUiMessage,
     onOpenSummary: () -> Unit,
-    onSelectText: (() -> Unit)? = null,
 ) {
     val items = remember(message.text, message.agentSteps) {
         buildAssistantTimeline(message.text, message.agentSteps)
     }
-    val selectText = rememberUpdatedState(onSelectText)
-    val textLongPress = if (!message.isStreaming && onSelectText != null) {
-        Modifier.pointerInput(message.id) {
-            detectTapGestures(onLongPress = { selectText.value?.invoke() })
-        }
-    } else Modifier
     // Indicador de atividade só existe quando a IA realmente usou ferramenta (há passos).
     val showTail = message.isStreaming &&
         message.agentSteps.isNotEmpty() &&
@@ -92,7 +82,6 @@ internal fun AssistantTimelineSection(
             when (item) {
                 is AssistantTimelineItem.Text -> ChatMarkdownContent(
                     text = item.text,
-                    modifier = textLongPress,
                     isStreaming = message.isStreaming,
                 )
                 is AssistantTimelineItem.Activity -> {
