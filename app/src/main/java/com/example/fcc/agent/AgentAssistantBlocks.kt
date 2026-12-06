@@ -10,8 +10,10 @@ internal fun buildAssistantContentBlocks(
     text: String,
     thinking: String,
     toolCalls: List<ParsedToolCall>,
+    nativeThinkingBlocks: List<JsonObject> = emptyList(),
 ): JsonArray = buildJsonArray {
-    if (thinking.isNotBlank()) {
+    if (nativeThinkingBlocks.isNotEmpty()) nativeThinkingBlocks.forEach { add(it) }
+    else if (thinking.isNotBlank()) {
         add(buildJsonObject {
             put("type", "thinking")
             put("thinking", thinking)
@@ -35,9 +37,13 @@ internal fun buildAssistantContentBlocks(
 
 internal fun appendAssistantTurn(conversation: MutableList<JsonObject>, outcome: StreamTurnOutcome) {
     val assistantBlocks = buildAssistantContentBlocks(
-        text = outcome.turnText,
+        text = if (outcome.workNotes.isBlank()) outcome.turnText else buildString {
+            append("[[FCC_WORK_BEGIN]]\n").append(outcome.workNotes.trimEnd())
+            append("\n[[FCC_WORK_END]]\n").append(outcome.turnText)
+        },
         thinking = outcome.turnThinking,
         toolCalls = outcome.toolCalls,
+        nativeThinkingBlocks = outcome.nativeThinkingBlocks,
     )
     if (assistantBlocks.isNotEmpty()) {
         conversation += buildJsonObject {

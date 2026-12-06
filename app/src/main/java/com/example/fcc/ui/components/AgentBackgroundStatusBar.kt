@@ -31,14 +31,17 @@ fun AgentBackgroundStatusBar(
             .padding(vertical = 4.dp, horizontal = 2.dp).testTag("agent_status_bar"),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (running) PulsingCoralDots()
-        else {
-            ChatActivityClock(tint = colors.muted)
+        Box(Modifier.width(22.dp).height(18.dp), contentAlignment = Alignment.Center) {
+            if (running) PulsingCoralDots()
+            else ChatActivityClock(tint = colors.muted)
         }
         Text(
             displayLabel, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
             color = if (running) colors.textStrong.copy(alpha = 0.84f) else colors.muted,
-            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false).then(
+                if (running) Modifier.agentActivityShimmer(colors.muted, colors.textStrong) else Modifier,
+            ),
         )
         Icon(Icons.Default.ChevronRight, "Ver resumo da execução", tint = colors.muted.copy(alpha = 0.85f), modifier = Modifier.size(16.dp))
     }

@@ -47,8 +47,21 @@ internal fun StreamAccumulator.handleBlockStart(evt: JsonObject) {
             emitProgress(AgentPhase.PLANNING_STEP, redact(title))
         }
         "thinking" -> {
-            flushPublicActivityText()
-            activeBlocks[index] = StreamActiveBlock("thinking", "", "", UUID.randomUUID().toString())
+            val thinking = StreamActiveBlock("thinking", "", "", UUID.randomUUID().toString())
+            val initial = block["thinking"]?.jsonPrimitiveOrNull()?.contentOrNull.orEmpty()
+            thinking.buffer.append(initial)
+            thinking.signature.append(block["signature"]?.jsonPrimitiveOrNull()?.contentOrNull.orEmpty())
+            activeBlocks[index] = thinking
+            if (initial.isNotEmpty()) {
+                turnThinking.append(initial)
+                thinkingText.append(initial)
+            }
+            publishDelta(AgentPhase.PLANNING_STEP, turnThinking.length)
+        }
+        "redacted_thinking" -> {
+            if (!block["data"]?.jsonPrimitiveOrNull()?.contentOrNull.isNullOrBlank())
+                nativeThinkingBlocks += block
+            publishDelta(AgentPhase.PLANNING_STEP, turnThinking.length)
         }
         else -> {
             activeBlocks[index] = StreamActiveBlock("text", "", "", "")

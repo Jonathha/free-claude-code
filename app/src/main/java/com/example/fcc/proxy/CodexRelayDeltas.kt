@@ -17,6 +17,7 @@ internal suspend fun CodexSseAnthropicRelay.handleCodexReasoningDelta(chunk: Jso
                 put("delta", buildJsonObject {
                     put("type", "thinking_delta")
                     put("thinking", delta)
+                    put("fcc_public_summary", true)
                 })
             }
         }\n\n")

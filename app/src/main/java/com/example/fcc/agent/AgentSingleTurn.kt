@@ -37,14 +37,20 @@ internal suspend fun AgentOrchestratorEngine.runSingleAgentTurn(
         emitProgress = { phase, label -> state.emit(phase, label) },
     )
     if (turnOutcome.errorMessage != null) {
+        state.steps.indices.forEach { index ->
+            if (state.steps[index].status == AgentStepStatus.RUNNING)
+                state.steps[index] = state.steps[index].copy(status = AgentStepStatus.ERROR)
+        }
         return TurnStep.Failed(turnOutcome.errorMessage)
     }
     appendAssistantTurn(conversation, turnOutcome)
     if (turnOutcome.toolCalls.isNotEmpty()) {
         return TurnStep.ToolCalls(turnOutcome.toolCalls)
     }
-    if (turnOutcome.stopReason == "max_tokens" && allowTokenContinuation) {
-        return TurnStep.ContinueTokens
+    if (turnOutcome.stopReason == "max_tokens") {
+        if (allowTokenContinuation) return TurnStep.ContinueTokens
+        if (turnOutcome.turnText.isBlank() && turnOutcome.workNotes.isNotBlank())
+            return TurnStep.Failed("O limite de geração foi atingido antes da resposta final.")
     }
     return TurnStep.Completed
 }

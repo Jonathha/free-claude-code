@@ -48,6 +48,7 @@ internal suspend fun GeminiSseAnthropicRelay.handleGeminiPart(p: JsonObject) {
                 put("delta", buildJsonObject {
                     put("type", if (isThought) "thinking_delta" else "text_delta")
                     put(targetKind, text)
+                    if (isThought) put("fcc_public_summary", true)
                 })
             }
         }\n\n")

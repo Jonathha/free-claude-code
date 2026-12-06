@@ -26,7 +26,9 @@ fun AgentSummaryBottomSheet(
     isStreaming: Boolean, onDismiss: () -> Unit,
 ) {
     val colors = LocalFccColors.current
-    val maxHeight = (LocalConfiguration.current.screenHeightDp * 0.90f).dp
+    val screenHeight = LocalConfiguration.current.screenHeightDp
+    val maxHeight = (screenHeight * 0.90f).dp
+    val minHeight = (screenHeight * 0.44f).dp
     var selectedId by remember { mutableStateOf<String?>(null) }
     val selected = steps.firstOrNull { it.id == selectedId && hasActivityDetails(it) }
     ModalBottomSheet(
@@ -40,7 +42,7 @@ fun AgentSummaryBottomSheet(
         },
         modifier = Modifier.testTag("agent_summary_sheet"),
     ) {
-        Column(Modifier.fillMaxWidth().heightIn(max = maxHeight).padding(bottom = 16.dp)) {
+        Column(Modifier.fillMaxWidth().heightIn(min = minHeight, max = maxHeight).padding(bottom = 16.dp)) {
             AgentSummarySheetHeader(
                 title = selected?.let { if (it.status == AgentStepStatus.ERROR && !activityTitle(it).startsWith("Falhou:")) "Falhou: ${activityTitle(it)}" else activityTitle(it) } ?: "Resumo",
                 onDismiss = onDismiss,

@@ -11,7 +11,12 @@ internal fun applyCodexReasoning(
     req: JsonObject,
     target: ModelTarget,
 ) {
-    val effort = resolveEffortString(target.reasoning, req)
+    val model = target.modelId.lowercase()
+    val modern = model.startsWith("gpt-6") || model.startsWith("gpt-5.6")
+    val known = model.startsWith("gpt-5") || modern
+    val selected = agentNativeEffort(target, req, known, modern, modern)
+    val effort = if (selected == "off" && model.startsWith("gpt-6") &&
+        isBuiltInAgentEffortRequest(req)) "low" else selected
     if (effort != null && effort != "off") {
         out["reasoning"] = buildJsonObject {
             put("effort", effort)

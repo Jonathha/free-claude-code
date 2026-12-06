@@ -21,7 +21,7 @@ internal fun summaryTextData(element: JsonElement): JsonElement = when (element)
     is JsonArray -> JsonArray(element.map(::summaryTextData))
     is JsonObject -> when ((element["type"] as? JsonPrimitive)?.contentOrNull) {
         "image" -> JsonPrimitive("[imagem preservada no histórico local]")
-        "thinking" -> JsonPrimitive("[raciocínio omitido]")
+        "thinking", "redacted_thinking" -> JsonPrimitive("[raciocínio omitido]")
         else -> JsonObject(element.mapValues { summaryTextData(it.value) })
     }
     is JsonPrimitive -> element

@@ -23,11 +23,36 @@ class AgentPublicActivityParserTest {
         check("[[FCC_ACTIVITY: Analisando]]", "", listOf("Analisando"))
     }
 
-    @Test fun ordinaryMarkdownAndMalformedActivityArePreserved() {
+    @Test fun ordinaryMarkdownIsPreservedAndMalformedActivityIsHidden() {
         val ordinary = "Texto [com colchetes]\n[link](https://x.com)\n[[FCC_ACTIVITY: inválido\nResposta"
-        check(ordinary, ordinary, emptyList())
+        check(ordinary, "Texto [com colchetes]\n[link](https://x.com)\nResposta", emptyList())
         val oversized = "[[FCC_ACTIVITY: " + "x".repeat(300) + "]]\nfim"
-        check(oversized, oversized, emptyList())
+        check(oversized, "fim", emptyList())
+    }
+
+    @Test fun workNotesAndUpdatesAreSeparatedAtEveryChunkSize() {
+        val input = "[[FCC_WORK_BEGIN]]\n[[FCC_ACTIVITY: Entendendo]]\nNota de trabalho\n" +
+            "[[FCC_ACTIVITY_UPDATE: Revisando]]\nOutra nota\n[[FCC_WORK_END]]\nResposta"
+        for (size in 1..input.length) {
+            val parser = AgentPublicActivityParser()
+            val visible = StringBuilder()
+            val work = StringBuilder()
+            val events = mutableListOf<String>()
+            val text: (String) -> Unit = { visible.append(it) }
+            val create: (String) -> Unit = { events.add("create:" + it) }
+            val update: (String) -> Unit = { events.add("update:" + it) }
+            val done: () -> Unit = { events.add("done") }
+            val note: (String) -> Unit = { work.append(it) }
+            input.chunked(size).forEach { parser.accept(it, text, create, update, done, note) }
+            parser.finish(text, create, update, done, note)
+            assertEquals("Resposta", visible.toString())
+            assertEquals("Nota de trabalho\nOutra nota\n", work.toString())
+            assertEquals(listOf("create:Entendendo", "update:Revisando", "done"), events)
+        }
+    }
+
+    @Test fun incompleteWorkNeverLeaksIntoAnswer() {
+        check("[[FCC_WORK_BEGIN]]\nNota incompleta\n[[FCC_ACTIVITY_UPDATE: parcial", "", emptyList())
     }
 
     @Test fun fencedCodeIsNotAnActivity() {

@@ -31,6 +31,6 @@ internal fun buildAnthropicMessagesRequest(
         .header("x-api-key", apiKey)
         .header("anthropic-version", "2023-06-01")
         .header("content-type", "application/json")
-        .post(payload.toString().toRequestBody(mediaJson))
+        .post(applyAnthropicAgentThinking(payload, target).toString().toRequestBody(mediaJson))
         .build()
 }

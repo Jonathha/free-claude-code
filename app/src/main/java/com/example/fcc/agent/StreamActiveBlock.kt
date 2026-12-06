@@ -6,4 +6,6 @@ internal data class StreamActiveBlock(
     val name: String,
     val stepId: String,
     val buffer: StringBuilder = StringBuilder(),
+    val signature: StringBuilder = StringBuilder(),
+    var isPublicSummary: Boolean = false,
 )

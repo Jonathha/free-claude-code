@@ -28,7 +28,10 @@ internal suspend fun AgentOrchestratorEngine.executeStreamAttempt(
         if (cancelledFlag.get() || !currentCoroutineContext().isActive) {
             throw CancellationException("Execução cancelada", ioe)
         }
-        if (attempt < maxRetries) {
+        if (attempt < maxRetries && accumulator.turnText.isEmpty() &&
+            accumulator.turnThinking.isEmpty() && accumulator.turnWorkNotes.isEmpty() &&
+            accumulator.activeBlocks.isEmpty() && accumulator.toolCalls.isEmpty() &&
+            accumulator.steps.size == accumulator.initialStepCount) {
             val retryError = ioe.message
             delay(600L * (attempt + 1))
             StreamAttemptResult.Retry(retryError)

@@ -1,10 +1,14 @@
 package com.example.fcc.agent
 
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+
 internal fun StreamAccumulator.finishThinkingStep(block: StreamActiveBlock) {
-    val idx = steps.indexOfFirst { it.id == block.stepId }
-    if (idx < 0) return
-    steps[idx] = steps[idx].copy(
-        title = if (errorMessage == null) "Análise concluída" else "Análise interrompida",
-        status = if (errorMessage == null) AgentStepStatus.DONE else AgentStepStatus.ERROR,
-    )
+    if (block.signature.isNotEmpty()) nativeThinkingBlocks += buildJsonObject {
+        put("type", "thinking")
+        put("thinking", block.buffer.toString())
+        put("signature", block.signature.toString())
+    }
+    if (block.isPublicSummary && errorMessage == null)
+        reportNativePublicActivity(block.buffer.toString())
 }

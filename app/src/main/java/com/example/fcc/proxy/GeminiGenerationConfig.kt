@@ -22,14 +22,42 @@ internal fun applyGeminiGenerationConfig(
     req["top_p"]?.jsonPrimitiveOrNull()?.doubleOrNull?.let { genCfg["topP"] = JsonPrimitive(it) }
     (req["stop_sequences"] as? JsonArray)?.takeIf { it.isNotEmpty() }?.let { genCfg["stopSequences"] = it }
 
-    val effort = resolveEffortString(target.reasoning, req)
-    if (effort == "off") {
-        genCfg["thinkingConfig"] = buildJsonObject { put("thinkingBudget", 0) }
+    val model = target.modelId.lowercase()
+    val gemini25 = model.startsWith("gemini-2.5-") &&
+        (model.contains("flash") || model.contains("pro")) &&
+        listOf("image", "tts", "audio", "live").none { model.contains(it) }
+    val gemini3 = (model.startsWith("gemini-3-") || model.startsWith("gemini-3.1-")) &&
+        (model.contains("flash") || model.contains("pro")) &&
+        listOf("image", "tts", "audio", "live").none { model.contains(it) }
+    val agent = isBuiltInAgentEffortRequest(req)
+    val effort = agentNativeEffort(target, req, gemini25 || gemini3, gemini25, gemini25)
+    if (agent && gemini3 && effort != null) {
+        val flash = model.contains("flash")
+        val level = when (effort) {
+            "off" -> if (flash) "MINIMAL" else "LOW"
+            "low" -> "LOW"
+            "medium" -> if (flash || model.startsWith("gemini-3.1-pro")) "MEDIUM" else "HIGH"
+            else -> "HIGH"
+        }
+        genCfg["thinkingConfig"] = buildJsonObject {
+            put("thinkingLevel", level)
+            put("includeThoughts", effort != "off")
+        }
+    } else if (effort == "off") {
+        genCfg["thinkingConfig"] = buildJsonObject {
+            put("thinkingBudget", if (agent && gemini25 && model.contains("pro")) 128 else 0)
+        }
     } else if (effort != null) {
         val budget = when (effort) {
             "low" -> 2048
             "medium" -> 8192
+            "xhigh" -> 20480
+            "max" -> 24576
             else -> 16384
+        }
+        if (agent && gemini25) {
+            val output = req["max_tokens"]?.jsonPrimitiveOrNull()?.intOrNull ?: 8192
+            genCfg["maxOutputTokens"] = JsonPrimitive((output.toLong() + budget).coerceAtMost(65536L).toInt())
         }
         genCfg["thinkingConfig"] = buildJsonObject {
             put("thinkingBudget", budget)

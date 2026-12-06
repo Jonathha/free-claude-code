@@ -23,6 +23,6 @@ internal fun AgentSummaryActiveTail(activePhase: AgentPhase, activePhaseLabel: S
         }
         Spacer(Modifier.width(12.dp))
         Text(activePhaseLabel.ifBlank { activePhase.defaultLabel.ifBlank { "Pensando" } },
-            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp, lineHeight = 24.sp), color = colors.textStrong)
+            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp, lineHeight = 24.sp), color = colors.muted)
     }
 }

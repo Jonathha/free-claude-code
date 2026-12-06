@@ -11,10 +11,14 @@ internal class StreamAccumulator(
     val steps: MutableList<AgentStepRecord>,
     val emitProgress: (AgentPhase, String) -> Unit,
 ) {
+    val initialStepCount = steps.size
     val publicActivityParser = AgentPublicActivityParser()
     var activePublicActivityId: String? = null
+    var nativePublicActivityId: String? = null
+    val nativeThinkingBlocks = mutableListOf<JsonObject>()
     val turnText = StringBuilder()
     val turnThinking = StringBuilder()
+    val turnWorkNotes = StringBuilder()
     val toolCalls = mutableListOf<ParsedToolCall>()
     val activeBlocks = mutableMapOf<Int, StreamActiveBlock>()
     private var lastPublishedAt = 0L
@@ -33,7 +37,7 @@ internal class StreamAccumulator(
         val activityLabel = if (phase == AgentPhase.PLANNING_STEP) {
             steps.lastOrNull { it.id == activePublicActivityId }?.title
         } else null
-        emitProgress(phase, activityLabel ?: phase.defaultLabel)
+        emitProgress(phase, activityLabel ?: if (phase == AgentPhase.PLANNING_STEP) "Pensando" else phase.defaultLabel)
     }
 
     var separatedParagraphForTurn = false
@@ -54,9 +58,13 @@ internal class StreamAccumulator(
     }
 
     fun flushUnfinished() {
-        flushPublicActivityText()
-        finishPublicActivity()
         activeBlocks.values.filter { it.type == "thinking" }.forEach { finishThinkingStep(it) }
+        val incompleteWork = flushPublicActivityText()
+        if (incompleteWork && stopReason != "max_tokens" && toolCalls.isEmpty() &&
+            activeBlocks.values.none { it.type == "tool_use" } && errorMessage == null) {
+            errorMessage = "O modelo não concluiu o bloco de planejamento."
+        }
+        finishPublicActivity()
         activeBlocks.values.filter { it.type == "tool_use" }.forEach { unfinished ->
             toolCalls += unfinished.toParsedToolCall(unfinished = true)
         }
@@ -65,6 +73,8 @@ internal class StreamAccumulator(
     fun toOutcome(): StreamTurnOutcome = StreamTurnOutcome(
         turnText = turnText.toString(),
         turnThinking = turnThinking.toString(),
+        workNotes = toolExecutor.secretRedactor.redact(turnWorkNotes.toString()),
+        nativeThinkingBlocks = nativeThinkingBlocks.toList(),
         toolCalls = if (errorMessage != null) emptyList() else toolCalls,
         stopReason = stopReason,
         errorMessage = errorMessage,

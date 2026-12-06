@@ -6,4 +6,6 @@ internal data class StreamTurnOutcome(
     val toolCalls: List<ParsedToolCall>,
     val stopReason: String,
     val errorMessage: String? = null,
+    val workNotes: String = "",
+    val nativeThinkingBlocks: List<kotlinx.serialization.json.JsonObject> = emptyList(),
 )

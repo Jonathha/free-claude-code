@@ -10,6 +10,8 @@ internal fun StreamAccumulator.handleBlockDelta(evt: JsonObject) {
     when (delta["type"]?.jsonPrimitiveOrNull()?.contentOrNull) {
         "text_delta" -> applyTextDelta(delta)
         "thinking_delta" -> applyThinkingDelta(index, delta)
+        "signature_delta" -> activeBlocks[index]?.takeIf { it.type == "thinking" }
+            ?.signature?.append(delta["signature"]?.jsonPrimitiveOrNull()?.contentOrNull.orEmpty())
         "input_json_delta" -> applyInputDelta(index, delta)
     }
 }

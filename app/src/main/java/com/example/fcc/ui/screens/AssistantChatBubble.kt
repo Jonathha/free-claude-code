@@ -147,7 +147,7 @@ internal fun AssistantChatBubble(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        if (message.agentSteps.none { it.iconKind == com.example.fcc.agent.AgentStepIconKind.THINKING }) {
+        if (!message.isStreaming && message.agentSteps.isEmpty()) {
             AssistantThinkingSection(message = message)
         }
         if (message.isError) {
@@ -155,7 +155,6 @@ internal fun AssistantChatBubble(
         } else {
             val waitingFirstToken = message.isStreaming &&
                 message.text.isEmpty() &&
-                message.thinking.isEmpty() &&
                 message.agentSteps.isEmpty() &&
                 message.previewArtifacts.isEmpty()
             if (waitingFirstToken) {

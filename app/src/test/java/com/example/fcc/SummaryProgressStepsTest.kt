@@ -15,19 +15,16 @@ class SummaryProgressStepsTest {
         iconKind = AgentStepIconKind.FILE, detail = "arquivo",
     )
 
-    @Test fun publicUpdatesArePlainNonExpandableRows() {
+    @Test fun visibleTextDoesNotCreateInventedProgressRows() {
         val first = "Verificando o arquivo."
         val second = "Conferindo o resultado."
         val text = first + "\n\n" + second + "\n\nResposta final."
         val a = tool("a", first.length)
         val b = tool("b", first.length + 2 + second.length)
         val rows = summaryProgressSteps(text, listOf(a, b))
-        assertEquals(listOf(first, a.title, second, b.title), rows.map { activityTitle(it) })
-        assertFalse(hasActivityDetails(rows[0]))
+        assertEquals(listOf(a, b), rows)
+        assertTrue(hasActivityDetails(rows[0]))
         assertTrue(hasActivityDetails(rows[1]))
-        assertFalse(hasActivityDetails(rows[2]))
-        assertEquals(a, rows[1])
-        assertEquals(b, rows[3])
     }
 
     @Test fun rawThinkingIsNotShownOrExpandable() {
@@ -62,9 +59,7 @@ class SummaryProgressStepsTest {
         val a = tool("a", 999)
         val b = tool("b", 0)
         val rows = summaryProgressSteps(text, listOf(a, b))
-        assertEquals(3, rows.size)
-        assertEquals(text, rows.first().title)
-        assertEquals(listOf(a, b), rows.drop(1))
+        assertEquals(listOf(a, b), rows)
     }
 
     @Test fun finalTextAndLongOrCodeTextAreNotProgressNotes() {

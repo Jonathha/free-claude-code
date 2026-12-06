@@ -26,7 +26,7 @@ internal suspend fun AgentOrchestratorEngine.handleStreamResponse(
         }
     }
 
+    throwIfTurnCancelled()
     accumulator.flushUnfinished()
-    accumulator.emitProgress(AgentPhase.STREAMING_FINAL, AgentPhase.STREAMING_FINAL.defaultLabel)
     return StreamAttemptResult.Completed(accumulator.toOutcome())
 }

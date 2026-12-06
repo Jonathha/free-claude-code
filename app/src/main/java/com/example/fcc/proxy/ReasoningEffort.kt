@@ -1,8 +1,10 @@
 package com.example.fcc.proxy
 
+import com.example.fcc.agent.AGENT_EFFORT_GUIDE
 import com.example.fcc.model.ModelTarget
 import com.example.fcc.model.ReasoningPreference
 import com.example.fcc.proxy.WireTranslators.jsonPrimitiveOrNull
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -16,7 +18,11 @@ internal fun applyOpenAiReasoning(
     originalReq: JsonObject,
     target: ModelTarget,
 ) {
-    val effort = resolveEffortString(target.reasoning, originalReq)
+    val model = target.modelId.lowercase()
+    val modernOpenAi = target.providerId == "openai" && (model.startsWith("gpt-6") || model.startsWith("gpt-5.6"))
+    val selected = agentNativeEffort(target, originalReq, modernOpenAi, modernOpenAi, modernOpenAi)
+    val effort = if (selected == "off" && modernOpenAi && model.startsWith("gpt-6") &&
+        isBuiltInAgentEffortRequest(originalReq)) "low" else selected
     if (target.providerId == "nvidia_nim") {
         if (effort == "off") {
             out["chat_template_kwargs"] = buildJsonObject { put("enable_thinking", false) }
@@ -55,5 +61,25 @@ internal fun resolveEffortString(pref: ReasoningPreference, originalReq: JsonObj
                 else -> originalReq["reasoning_effort"]?.jsonPrimitiveOrNull()?.contentOrNull
             }
         }
+    }
+}
+
+internal fun isBuiltInAgentEffortRequest(request: JsonObject): Boolean {
+    val system = request["system"] as? JsonArray ?: return false
+    val first = system.firstOrNull() as? JsonObject ?: return false
+    if (first["text"]?.jsonPrimitiveOrNull()?.contentOrNull
+            ?.contains("[IDENTIDADE E FLUXO DO AGENTE]") != true) return false
+    return system.any { (it as? JsonObject)?.get("text")?.jsonPrimitiveOrNull()?.contentOrNull == AGENT_EFFORT_GUIDE }
+}
+
+internal fun agentNativeEffort(target: ModelTarget, request: JsonObject,
+                               supportedDefault: Boolean, supportsExtra: Boolean, supportsMax: Boolean): String? {
+    val wire = resolveEffortString(target.reasoning, request)
+    if (!isBuiltInAgentEffortRequest(request)) return wire
+    return when (target.reasoning) {
+        ReasoningPreference.CLIENT, ReasoningPreference.INHERIT -> wire ?: if (supportedDefault) "medium" else null
+        ReasoningPreference.XHIGH -> if (supportsExtra) "xhigh" else wire
+        ReasoningPreference.MAX -> if (supportsMax) "max" else if (supportsExtra) "xhigh" else wire
+        else -> wire
     }
 }
