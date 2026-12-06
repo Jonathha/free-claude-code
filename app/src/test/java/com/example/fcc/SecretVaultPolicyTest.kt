@@ -26,8 +26,11 @@ class SecretVaultPolicyTest {
             val parsed = request(entry)
             assertNull(parsed.spec)
             assertTrue(parsed.error.orEmpty().contains("sem https://"))
+            assertTrue(parsed.error.orEmpty().contains("hosts[0]"))
+            assertTrue(parsed.error.orEmpty().contains("execute request_secret novamente"))
+            assertFalse(parsed.error.orEmpty().contains(entry))
         }
-        assertEquals(listOf("api.example.com"), request("api.example.com").spec?.hosts)
+        assertEquals(listOf("api.github.com"), request("api.github.com").spec?.hosts)
     }
 
     @Test

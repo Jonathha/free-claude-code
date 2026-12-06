@@ -15,10 +15,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
@@ -75,19 +80,34 @@ internal fun ColumnScope.ChatScreenMessageList(
     // Ao enviar, a mensagem do usuário fica fixa no topo e a resposta cresce para baixo, sem a tela se mover sozinha.
     val viewportPx = remember { mutableIntStateOf(0) }
     val itemHeights = remember { mutableStateMapOf<String, Int>() }
-    val pinIds = remember(messages.size, messages.firstOrNull()?.id) {
+    val firstId = messages.firstOrNull()?.id
+    val lastUserId = messages.lastOrNull { it.role == "user" }?.id
+    val keepPinned = remember(listState, firstId, lastUserId) { mutableStateOf(lastUserId != null) }
+    val manualScroll = remember(keepPinned) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (source == NestedScrollSource.UserInput && available.y != 0f && keepPinned.value) {
+                    keepPinned.value = false
+                }
+                return Offset.Zero
+            }
+        }
+    }
+    val pinIds = remember(messages.size, firstId, lastUserId) {
         val lastUser = messages.indexOfLast { it.role == "user" }
         if (lastUser < 0) emptyList() else messages.subList(lastUser, messages.size).map { it.id }
     }
-    LaunchedEffect(messages.firstOrNull()?.id, messages.size) {
+    LaunchedEffect(firstId, lastUserId, messages.size) {
         val target = messages.indexOfLast { it.role == "user" }
-        if (target < 0) return@LaunchedEffect
+        if (target < 0 || !keepPinned.value) return@LaunchedEffect
         listState.scrollToItem(target)
         val anchorIndex = listState.firstVisibleItemIndex
         val anchorOffset = listState.firstVisibleItemScrollOffset
         // Com o último turno medido, o espaço final deixa a mensagem encostar no topo.
-        snapshotFlow { viewportPx.intValue > 0 && pinIds.all { itemHeights.containsKey(it) } }.first { it }
-        if (!listState.isScrollInProgress &&
+        snapshotFlow {
+            !keepPinned.value || (viewportPx.intValue > 0 && pinIds.all { itemHeights.containsKey(it) })
+        }.first { it }
+        if (keepPinned.value && !listState.isScrollInProgress &&
             listState.firstVisibleItemIndex == anchorIndex &&
             listState.firstVisibleItemScrollOffset == anchorOffset
         ) {
@@ -99,6 +119,7 @@ internal fun ColumnScope.ChatScreenMessageList(
         modifier = Modifier
             .weight(1f)
             .fillMaxWidth()
+            .nestedScroll(manualScroll)
             .onSizeChanged { viewportPx.intValue = it.height },
         contentPadding = PaddingValues(
             start = 18.dp,
@@ -149,11 +170,15 @@ internal fun ColumnScope.ChatScreenMessageList(
                 modifier = Modifier
                     .fillMaxWidth()
                     .layout { _, constraints ->
-                        val gap = 20.dp.roundToPx()
-                        val pad = 14.dp.roundToPx()
-                        val used = pinIds.fold(0) { acc, id -> acc + (itemHeights[id] ?: 0) } + pinIds.size * gap
-                        val h = (viewportPx.intValue - 2 * pad - used)
-                            .coerceAtLeast(bottomOverlayHeightPx().coerceAtLeast(0))
+                        val overlayHeight = bottomOverlayHeightPx().coerceAtLeast(0)
+                        val h = if (keepPinned.value) {
+                            val gap = 20.dp.roundToPx()
+                            val pad = 14.dp.roundToPx()
+                            val used = pinIds.fold(0) { acc, id -> acc + (itemHeights[id] ?: 0) } + pinIds.size * gap
+                            (viewportPx.intValue - 2 * pad - used).coerceAtLeast(overlayHeight)
+                        } else {
+                            overlayHeight
+                        }
                         layout(constraints.maxWidth, h) {}
                     },
             )

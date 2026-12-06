@@ -7,7 +7,6 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 
 data class SecretSpecParseResult(
     val spec: SecretRequestSpec? = null,
@@ -60,10 +59,12 @@ object SecretSpecParser {
 
         val rawHosts = args["hosts"]?.jsonArray.orEmpty()
         require(rawHosts.size <= 12) { "O limite é de 12 hosts autorizados." }
-        val hosts = rawHosts.map { raw ->
-            val host = raw.jsonPrimitive.contentOrNull.orEmpty().trim().lowercase()
+        val hosts = rawHosts.mapIndexed { index, raw ->
+            val host = (raw as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull.orEmpty().trim().lowercase()
             require(isValidHostRule(host)) {
-                "Host autorizado inválido. Informe apenas o domínio exato, sem https://, porta, caminho ou curinga."
+                "Host autorizado inválido em hosts[$index]. Informe apenas o domínio exato, " +
+                    "sem https://, porta, caminho ou curinga (por exemplo: api.github.com). " +
+                    "Corrija hosts e execute request_secret novamente; nenhum formulário foi aberto."
             }
             host
         }.distinct()

@@ -217,7 +217,7 @@ object LocalToolRegistry {
                     })
                     put("hosts", buildJsonObject {
                         put("type", "array")
-                        put("description", "Hosts HTTPS exatos, sem protocolo, porta, caminho ou curingas. Use [] para não autorizar nenhum host.")
+                        put("description", "Domínios HTTPS exatos que receberão a credencial, por exemplo api.github.com para a API do GitHub. Não use a página onde a chave é criada, protocolo, porta, caminho ou curingas. Use [] somente para salvar sem autorizar nenhum host.")
                         put("items", buildJsonObject { put("type", "string") })
                     })
                     put("submit_label", buildJsonObject { put("type", "string") })
