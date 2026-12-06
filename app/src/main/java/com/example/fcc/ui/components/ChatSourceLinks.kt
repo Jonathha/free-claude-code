@@ -40,43 +40,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.theme.LocalFccColors
-import java.net.URI
-
-internal data class ChatSourceLink(
-    val title: String,
-    val url: String,
-    val host: String,
-)
-
-private val MARKDOWN_SOURCE_LINK = Regex("""(`+)[^\n]*?\1(?!`)|\[([^\]\n]+)]\((https?://[^)\s]+)\)""")
-// During streaming, keep the label visible until the closing parenthesis turns it into a chip.
-private val STREAMING_LINK = Regex(MARKDOWN_SOURCE_LINK.pattern + """|\[([^\]\n]+)]\(https?://[^)\s]*\z""")
-
-internal fun streamingSourceText(raw: String): String =
-    STREAMING_LINK.replace(raw) { match -> match.groups[4]?.value ?: match.value }
-
-private const val SOURCE_LABEL = "Fonte:"
-
-private fun MatchResult.sourceLink(): ChatSourceLink? {
-    val title = groupValues[2].trim().removePrefix(SOURCE_LABEL).trim()
-    val url = groupValues[3]
-    val host = runCatching { URI(url).host }.getOrNull()?.removePrefix("www.")
-    if (title.isBlank() || host.isNullOrBlank()) return null
-    return ChatSourceLink(title = title, url = url, host = host)
-}
-
-internal fun extractChatSourceLinks(markdown: String): List<ChatSourceLink> =
-    MARKDOWN_SOURCE_LINK.findAll(markdown).mapNotNull { it.sourceLink() }.distinctBy { it.url }.toList()
-
-internal fun removeSourceMarkdownLinks(markdown: String): String =
-    MARKDOWN_SOURCE_LINK.replace(markdown) {
-        val label = it.groupValues[2].trim()
-        when {
-            it.sourceLink() == null -> it.value
-            label.startsWith(SOURCE_LABEL) -> ""
-            else -> it.groupValues[2]
-        }
-    }
 
 @Composable
 internal fun ChatSourceChips(
