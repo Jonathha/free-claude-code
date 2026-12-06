@@ -1,6 +1,7 @@
 package com.example.fcc.auth
 
 import com.example.fcc.proxy.WireTranslators.jsonPrimitiveOrNull
+import com.example.fcc.model.openAiPickerModelRefs
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.longOrNull
@@ -26,7 +27,9 @@ internal fun WebAccountAuthManager.saveOpenAiTokens(obj: JsonObject, updateActiv
             ?: ((System.currentTimeMillis() / 1000L) + 7 * 24 * 3600L)
 
         val discovered = fetchCodexModels(http, access, accountId)
-        val defaultCodexModel = discovered.firstOrNull { it.contains("codex") }
+        val compatible = openAiPickerModelRefs(discovered.map { if (it.startsWith("openai/")) it else "openai/$it" })
+        val defaultCodexModel = compatible.firstOrNull()?.substringAfter('/')
+            ?: discovered.firstOrNull { it.contains("codex") }
             ?: discovered.firstOrNull()
             ?: "gpt-5.3-codex"
 

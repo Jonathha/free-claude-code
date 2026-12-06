@@ -231,7 +231,7 @@ data class FccConfig(
 
         val lower = clean.lowercase()
         val (selectedRef, routeEffort) = when {
-            lower.isEmpty() || lower == "default" -> model to reasoningPolicy
+            lower.isEmpty() || lower == "default" || clean == model -> model to reasoningPolicy
             lower.contains("fable") -> (modelFable?.takeIf { it.isNotBlank() } ?: model) to effectiveEffort(reasoningFable)
             lower.contains("opus") -> (modelOpus?.takeIf { it.isNotBlank() } ?: model) to effectiveEffort(reasoningOpus)
             lower.contains("sonnet") -> (modelSonnet?.takeIf { it.isNotBlank() } ?: model) to effectiveEffort(reasoningSonnet)

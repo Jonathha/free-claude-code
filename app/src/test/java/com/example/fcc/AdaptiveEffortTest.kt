@@ -3,6 +3,8 @@ package com.example.fcc
 import com.example.fcc.agent.AGENT_EFFORT_GUIDE
 import com.example.fcc.agent.AGENT_EFFORT_LEVEL_HEADER
 import com.example.fcc.agent.agentEffortBlocks
+import com.example.fcc.agent.withActualAgentEffort
+import com.example.fcc.ui.components.pickerCustomModelRef
 import com.example.fcc.agent.buildAgentRequestPayload
 import com.example.fcc.auth.DeepSeekWebChatSessions
 import com.example.fcc.auth.DeepSeekWebFingerprint
@@ -51,6 +53,39 @@ class AdaptiveEffortTest {
         assertEquals(5, pickerEfforts.size)
         assertEquals(ReasoningPreference.MEDIUM, pickerEffort(ReasoningPreference.CLIENT))
         assertTrue(pickerModels(FccConfig(model = "openai/gpt-5.3"), "openai").isEmpty())
+    }
+
+    @Test fun explicitActiveRouteKeepsItsModelAndEffortEvenWithTierName() {
+        val config = FccConfig(model = "anthropic/claude-opus-4", modelOpus = "openai/gpt-6.2",
+            reasoningPolicy = ReasoningPreference.HIGH, reasoningOpus = ReasoningPreference.LOW)
+        assertEquals(config.model, config.resolveRoute(config.model).primary.fullRef)
+        assertEquals(ReasoningPreference.HIGH, config.resolveRoute(config.model).primary.reasoning)
+        assertEquals("openai/gpt-6.2", config.resolveRoute("claude-opus").primary.fullRef)
+    }
+
+    @Test fun fallbackEffortMatchesActualRouteAndExternalPayloadIsPreserved() {
+        val request = buildAgentRequestPayload("openai/gpt-6.2", "## [IDENTIDADE E FLUXO DO AGENTE]",
+            JsonArray(emptyList()), emptyList(), agentEffortBlocks(ReasoningPreference.HIGH))
+        val fallback = withActualAgentEffort(request, ReasoningPreference.LOW)
+        assertEquals(request["messages"], fallback["messages"])
+        assertEquals(request["tools"], fallback["tools"])
+        assertEquals(listOf(AGENT_EFFORT_GUIDE, "$AGENT_EFFORT_LEVEL_HEADER\nNível atual: Baixo."),
+            deepSeekAgentInstructionBlocks(fallback))
+        assertSame(fallback, withActualAgentEffort(fallback, ReasoningPreference.LOW))
+        val external = buildAgentRequestPayload("x", "Externo", JsonArray(emptyList()), emptyList())
+        assertSame(external, withActualAgentEffort(external, ReasoningPreference.HIGH))
+        assertEquals(ReasoningPreference.OFF, pickerEffort(ReasoningPreference.OFF))
+    }
+
+    @Test fun rejectsInvalidCustomModelAndDoesNotListStaleOpenAiIds() {
+        assertNull(pickerCustomModelRef("deepseek", "deepseek/ "))
+        assertNull(pickerCustomModelRef("deepseek", "a b"))
+        assertNull(pickerCustomModelRef("deepseek", "a:no_thinking"))
+        assertNull(pickerCustomModelRef("deepseek_web", "abc"))
+        assertEquals("deepseek/custom-v3", pickerCustomModelRef("deepseek", " deepseek/custom-v3 "))
+        val config = FccConfig(model = "openai/gpt-6.2-old", discoveredModels = mapOf(
+            "openai" to listOf("gpt-5.6", "gpt-6.0-luna", "gpt-6.2")))
+        assertFalse("openai/gpt-6.2-old" in pickerModels(config, "openai"))
     }
 
     @Test fun effortGuideConfirmationSurvivesSessionPersistenceAndOldDiskMigration() {

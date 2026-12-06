@@ -1,6 +1,7 @@
 package com.example.fcc.proxy
 
 import com.example.fcc.model.FccConfig
+import com.example.fcc.agent.withActualAgentEffort
 import com.example.fcc.model.ModelTarget
 import com.example.fcc.model.ProviderApiFormat
 import kotlinx.coroutines.sync.withPermit
@@ -17,10 +18,12 @@ internal suspend fun ProviderHttpClient.trySingleAttempt(
 ): AttemptResult = semaphoreFor(cfg).withPermit {
     acquireRateSlot(cfg, target.providerId)
     val format = resolveApiFormat(cfg, target.providerId)
+    val effectiveRequest = if (clientFormat == ClientWireFormat.ANTHROPIC_MESSAGES)
+        withActualAgentEffort(requestJson, target.reasoning) else requestJson
     if (format == ProviderApiFormat.DEEPSEEK_WEB) {
         val handler = onDeepSeekWebDispatch
             ?: return@withPermit AttemptResult.HttpError(500, "DeepSeek Web bridge indisponível.")
-        val sourceAsAnthropic = resolveSourceAsAnthropic(clientFormat, requestJson, target)
+        val sourceAsAnthropic = resolveSourceAsAnthropic(clientFormat, effectiveRequest, target)
         return@withPermit handler(clientFormat, sourceAsAnthropic, target, requestedModel, stream)
     }
     if (format == ProviderApiFormat.OPENAI_CODEX) {
@@ -45,7 +48,7 @@ internal suspend fun ProviderHttpClient.trySingleAttempt(
         format = format,
         baseUrl = baseUrl,
         clientFormat = clientFormat,
-        requestJson = requestJson,
+        requestJson = effectiveRequest,
         target = target,
         apiKey = effectiveKey,
         stream = stream,
