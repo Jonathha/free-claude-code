@@ -47,6 +47,7 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
             val requestedInstructions = deepSeekAgentInstructionBlocks(sourceAsAnthropic)
             val hasCustomization = requestedInstructions.any(::isDeepSeekCustomizationBlock)
             val hasInvestigation = requestedInstructions.any(::isDeepSeekInvestigationBlock)
+            val hasEffortGuide = requestedInstructions.any { it == com.example.fcc.agent.AGENT_EFFORT_GUIDE }
             val accountKey = DeepSeekWebFingerprint.sha256Hex(cfg.deepseekWebToken)
             val localRun = DeepSeekWebLocalRuns.find(sourceAsAnthropic)
             val firstLocalRequest = localRun != null && !localRun.firstRequestStarted &&
@@ -80,6 +81,8 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
                                 sourceAsAnthropic,
                                 includeInvestigation = prior?.investigationSeen != true,
                                 clearCustomization = prior?.customizationApplied == true,
+                                // Replacing an earlier turn can remove the original instructions.
+                                includeEffortGuide = true,
                             ),
                         )
                     else -> null
@@ -91,6 +94,7 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
                     DeepSeekWebPendingLink(localRun, editTarget.fullPrompt, editTarget.freshCount, null),
                     investigationSeen = prior?.investigationSeen == true || (replacement != null && hasInvestigation),
                     customizationApplied = if (replacement != null) hasCustomization else prior?.customizationApplied == true,
+                    effortGuideSeen = if (replacement != null) hasEffortGuide else prior?.effortGuideSeen == true,
                 )
                 editDeepSeekPrompt(reqId, editTarget, localRun.userText, replacement)
                 val firstEvent = withTimeoutOrNull(30_000L) { channel.receive() }
@@ -129,6 +133,7 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
                 sourceAsAnthropic,
                 includeInvestigation = follow?.investigationSeen != true,
                 clearCustomization = follow?.customizationApplied == true,
+                includeEffortGuide = follow?.effortGuideSeen != true,
             )
             val promptText = if (follow != null) {
                 logBuffer.info("DeepSeek-Web", "[$reqId] continuando chat existente (${follow.newTurns.size} mensagem(ns) nova(s)).")
@@ -148,6 +153,7 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
                     hashes.last(), target.modelId, accountKey, link,
                     investigationSeen = follow?.investigationSeen == true || hasInvestigation,
                     customizationApplied = hasCustomization,
+                    effortGuideSeen = follow?.effortGuideSeen == true || hasEffortGuide,
                 )
             }
             sendDeepSeekPrompt(reqId, promptText, follow?.chatId)

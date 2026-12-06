@@ -14,7 +14,7 @@ internal class DeepSeekWebSessionDisk(private val file: File) {
         return runCatching {
             DataInputStream(BufferedInputStream(file.inputStream())).use { input ->
                 val magic = input.readInt()
-                if (magic != MAGIC && magic != LEGACY_MAGIC) return@use emptyList()
+                if (magic != MAGIC && magic != PREVIOUS_MAGIC && magic != LEGACY_MAGIC) return@use emptyList()
                 val count = input.readInt()
                 if (count !in 0..maxEntries) return@use emptyList()
                 List(count) {
@@ -22,9 +22,10 @@ internal class DeepSeekWebSessionDisk(private val file: File) {
                     val chat = input.readUTF()
                     val model = input.readUTF()
                     val account = input.readUTF()
-                    val investigationSeen = magic == MAGIC && input.readBoolean()
-                    val customizationApplied = magic == MAGIC && input.readBoolean()
-                    key to DeepSeekWebChatSessions.Entry(chat, model, account, investigationSeen, customizationApplied)
+                    val investigationSeen = magic != LEGACY_MAGIC && input.readBoolean()
+                    val customizationApplied = magic != LEGACY_MAGIC && input.readBoolean()
+                    val effortGuideSeen = magic == MAGIC && input.readBoolean()
+                    key to DeepSeekWebChatSessions.Entry(chat, model, account, investigationSeen, customizationApplied, effortGuideSeen)
                 }
             }
         }.getOrDefault(emptyList())
@@ -44,6 +45,7 @@ internal class DeepSeekWebSessionDisk(private val file: File) {
                     output.writeUTF(entry.accountKey)
                     output.writeBoolean(entry.investigationSeen)
                     output.writeBoolean(entry.customizationApplied)
+                    output.writeBoolean(entry.effortGuideSeen)
                 }
             }
             if (!temporary.renameTo(file)) {
@@ -54,6 +56,7 @@ internal class DeepSeekWebSessionDisk(private val file: File) {
 
     private companion object {
         const val LEGACY_MAGIC = 0x44534331
-        const val MAGIC = 0x44534332
+        const val PREVIOUS_MAGIC = 0x44534332
+        const val MAGIC = 0x44534333
     }
 }

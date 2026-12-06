@@ -59,6 +59,7 @@ internal suspend fun DeepSeekWebBridge.finishDeepSeekTurn(reqId: String) {
                         pending.key,
                         DeepSeekWebChatSessions.Entry(
                             chatId, pending.modelId, pending.accountKey, pending.investigationSeen, pending.customizationApplied,
+                            pending.effortGuideSeen,
                         ),
                     )
                     if (!saved) logBuffer.warn("DeepSeek-Web", "Falha ao persistir a associação do chat.")

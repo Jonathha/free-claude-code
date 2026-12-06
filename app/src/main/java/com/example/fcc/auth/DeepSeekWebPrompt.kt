@@ -1,6 +1,10 @@
 package com.example.fcc.auth
 
 import com.example.fcc.agent.AGENT_CUSTOMIZATION_HEADER
+import com.example.fcc.agent.AGENT_EFFORT_GUIDE
+import com.example.fcc.agent.AGENT_EFFORT_GUIDE_HEADER
+import com.example.fcc.agent.AGENT_EFFORT_LEVEL_HEADER
+import com.example.fcc.agent.isAgentEffortLevelBlock
 import com.example.fcc.agent.AGENT_ENGINEERING_GUIDANCE
 import com.example.fcc.agent.AGENT_ENGINEERING_HEADER
 import com.example.fcc.agent.AGENT_INVESTIGATION_HEADER
@@ -129,6 +133,7 @@ private fun deepSeekBaseSystem(request: JsonObject): String {
 
 internal fun deepSeekAgentInstructionBlocks(
     request: JsonObject, includeInvestigation: Boolean = true, clearCustomization: Boolean = false,
+    includeEffortGuide: Boolean = true,
 ): List<String> {
     val blocks = request["system"] as? JsonArray
     if ("[IDENTIDADE E FLUXO DO AGENTE]" !in deepSeekBaseSystem(request)) return emptyList()
@@ -138,6 +143,8 @@ internal fun deepSeekAgentInstructionBlocks(
         val text = obj["text"]?.jsonPrimitiveOrNull()?.contentOrNull ?: return@mapNotNull null
         when (text.substringBefore('\n')) {
             AGENT_ENGINEERING_HEADER -> text.takeIf { it == AGENT_ENGINEERING_GUIDANCE }
+            AGENT_EFFORT_GUIDE_HEADER -> text.takeIf { includeEffortGuide && it == AGENT_EFFORT_GUIDE }
+            AGENT_EFFORT_LEVEL_HEADER -> text.takeIf(::isAgentEffortLevelBlock)
             AGENT_CUSTOMIZATION_HEADER -> text
             AGENT_INVESTIGATION_HEADER -> text.takeIf { includeInvestigation }
             else -> null
