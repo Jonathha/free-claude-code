@@ -85,7 +85,7 @@ internal fun SettingsMemoryPage(
                 val html = remember(source, dark, state, projectNames) {
                     settingsMemoryHtml(source, dark, state ?: MemorySnapshot(0, emptyList(), 0), projectNames, unavailable = state == null)
                 }
-                SettingsHtmlView(html, initialScroll = { scroll }, onScroll = { scroll = it }, onUrl = action@{ url ->
+                SettingsHtmlView(html, initialScroll = { scroll }, onScroll = { scroll = it }, allowTextSelection = true, onUrl = action@{ url ->
                     if (!isActive()) return@action
                     when (val action = MemorySettingsAction.fromUrl(url)) {
                         MemorySettingsAction.Back -> onBack()

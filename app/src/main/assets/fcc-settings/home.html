@@ -15,7 +15,8 @@
     --muted:#64646c;--line:rgba(15,23,42,.12);--focus:#1d5ec5;--check:#1d5ec5}
   body.dark{color-scheme:dark;--bg:#141414;--card:#1e1e21;--pressed:#2a2a2e;--text:#ececee;
     --muted:#a0a0a7;--line:rgba(255,255,255,.12);--focus:#78b7ff;--check:#78b7ff}
-  a{color:inherit;text-decoration:none;touch-action:manipulation}
+  a{color:inherit;text-decoration:none;touch-action:manipulation;
+    -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
   a:focus-visible{outline:2px solid var(--focus);outline-offset:-3px}
   .top{position:sticky;top:0;z-index:1;background:var(--bg);
     padding-top:env(safe-area-inset-top,0px)}
@@ -26,7 +27,7 @@
   .close:active{background:var(--pressed);transform:scale(.94)}
   .compact-title{display:none;margin-inline-start:13px;font-size:17px;font-weight:600}
   @supports(animation-timeline:scroll(root block)){
-    .compact-title{display:block;animation:compact-title linear both;
+    .compact-title{display:block;opacity:0;animation:compact-title linear both;
       animation-timeline:scroll(root block);animation-range:44px 62px}
     @keyframes compact-title{from{opacity:0}to{opacity:1}}
   }
