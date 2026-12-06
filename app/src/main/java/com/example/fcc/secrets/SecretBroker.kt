@@ -76,9 +76,10 @@ class SecretBroker(private val store: SecretStore) {
 
         return synchronized(lock) {
             if (_pending.value?.id != requestId) return@synchronized false
+            val waiter = completion?.takeUnless { it.isCompleted } ?: return@synchronized false
             runCatching {
                 store.putAll(entries)
-                completion?.complete(SecretRequestOutcome.Saved(entries.map { it.name })) == true
+                waiter.complete(SecretRequestOutcome.Saved(entries.map { it.name }))
             }.getOrDefault(false)
         }
     }
@@ -87,6 +88,24 @@ class SecretBroker(private val store: SecretStore) {
         if (_pending.value?.id != requestId) return@synchronized false
         if (completion?.complete(SecretRequestOutcome.Cancelled) != true) return@synchronized false
         true
+    }
+
+    internal fun addLocalCredential(name: String, host: String, value: String): String? {
+        val entry = try {
+            localVaultCredential(name, host, value)
+        } catch (error: IllegalArgumentException) {
+            return error.message ?: "Preencha os dados da credencial."
+        }
+        return synchronized(lock) {
+            runCatching {
+                if (store.get(entry.name) != null) return@synchronized "Já existe uma credencial com esse nome."
+                if (_pending.value?.spec?.fields?.any { it.name == entry.name } == true) {
+                    return@synchronized "Esse nome está numa solicitação pendente do agente."
+                }
+                store.putAll(listOf(entry))
+                null
+            }.getOrElse { "Não foi possível salvar a credencial no cofre." }
+        }
     }
 
     private fun matchesCharset(value: String, charset: SecretCharset): Boolean = when (charset) {

@@ -20,18 +20,22 @@ internal fun SettingsBackTitle(ui: AppUiState) {
     val colors = LocalFccColors.current
     Row(verticalAlignment = Alignment.CenterVertically) {
         IconButton(
-            onClick = { ui.showSettings = false },
+            onClick = {
+                if (ui.settingsPage == AppSettingsPage.TECHNICAL || ui.settingsPage == AppSettingsPage.TECHNICAL_DIRECT) {
+                    ui.closeSettingsPage()
+                }
+            },
             modifier = Modifier
                 .size(48.dp)
                 .testTag("close_settings_button"),
         ) {
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = "Voltar ao Chat",
+                contentDescription = "Voltar",
             )
         }
         Text(
-            text = "Configurações",
+            text = "Painel técnico",
             style = MaterialTheme.typography.titleMedium,
             color = colors.textStrong,
         )

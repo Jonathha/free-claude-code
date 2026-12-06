@@ -17,11 +17,13 @@ internal suspend fun AgentOrchestratorEngine.executeSubagent(args: JsonObject): 
     val evidence = mutableListOf<JsonObject>()
     val guard = AgentLoopGuard()
     val budget = contextBudget(cfg, maxEstimatedContextTokens).inputLimit
+    var hasInvestigationResult = false
     repeat(6) {
         throwIfTurnCancelled()
-        if (estimateAnthropicTokens(system, tools, conversation) > budget)
+        val instructions = agentInstructionBlocks(cfg, hasInvestigationResult, includeCustomization = false)
+        if (estimateAnthropicTokens((listOf(system) + instructions).joinToString("\n"), tools, conversation) > budget)
             return subagentReport(false, "Limite de contexto atingido.", evidence)
-        val payload = buildAgentRequestPayload(cfg.model, system, tools, conversation)
+        val payload = buildAgentRequestPayload(cfg.model, system, tools, conversation, instructions)
         val outcome = streamSingleModelCall(cfg, payload, StringBuilder(), StringBuilder(), mutableListOf()) { _, _ -> }
         throwIfTurnCancelled()
         if (outcome.errorMessage != null)
@@ -37,7 +39,9 @@ internal suspend fun AgentOrchestratorEngine.executeSubagent(args: JsonObject): 
             throwIfTurnCancelled()
             val result = if (call.name !in SUBAGENT_READ_TOOLS || call.validationError != null) {
                 ToolExecutionResult(false, "Ferramenta não autorizada ou argumentos inválidos.", stepTitle = "Leitura recusada")
-            } else executePreparedTool(call)
+            } else executePreparedTool(call).also {
+                if (call.producesInvestigationResult(it.ok)) hasInvestigationResult = true
+            }
             evidence += buildJsonObject {
                 put("tool", call.name)
                 put("request", redact(call.input.toString()).take(500))

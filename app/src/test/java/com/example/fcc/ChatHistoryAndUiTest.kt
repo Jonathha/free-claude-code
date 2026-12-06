@@ -112,11 +112,12 @@ class ChatHistoryAndUiTest {
         composeRule.onNodeWithTag("chat_sidebar_drawer").assertIsDisplayed()
         composeRule.onNodeWithTag("sidebar_settings_button").assertIsDisplayed().performClick()
 
-        // Existing settings overlay opens with all 5 preserved sections
+        // The gear opens app preferences; the technical tabs remain on a separate screen.
         composeRule.onNodeWithTag("settings_overlay").assertIsDisplayed()
-        composeRule.onNodeWithTag("tab_providers").assertIsDisplayed()
-        composeRule.onNodeWithTag("tab_models").assertIsDisplayed()
-        composeRule.onNodeWithTag("tab_server").assertIsDisplayed()
+        composeRule.onNodeWithTag("app_settings_home").assertIsDisplayed()
+        composeRule.onNodeWithTag("tab_providers").assertDoesNotExist()
+        composeRule.onNodeWithTag("tab_models").assertDoesNotExist()
+        composeRule.onNodeWithTag("tab_server").assertDoesNotExist()
     }
 
     @Test

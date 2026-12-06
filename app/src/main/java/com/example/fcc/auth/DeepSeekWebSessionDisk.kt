@@ -13,7 +13,8 @@ internal class DeepSeekWebSessionDisk(private val file: File) {
         if (!file.isFile || file.length() > 2_000_000L) return emptyList()
         return runCatching {
             DataInputStream(BufferedInputStream(file.inputStream())).use { input ->
-                if (input.readInt() != MAGIC) return@use emptyList()
+                val magic = input.readInt()
+                if (magic != MAGIC && magic != LEGACY_MAGIC) return@use emptyList()
                 val count = input.readInt()
                 if (count !in 0..maxEntries) return@use emptyList()
                 List(count) {
@@ -21,7 +22,9 @@ internal class DeepSeekWebSessionDisk(private val file: File) {
                     val chat = input.readUTF()
                     val model = input.readUTF()
                     val account = input.readUTF()
-                    key to DeepSeekWebChatSessions.Entry(chat, model, account)
+                    val investigationSeen = magic == MAGIC && input.readBoolean()
+                    val customizationApplied = magic == MAGIC && input.readBoolean()
+                    key to DeepSeekWebChatSessions.Entry(chat, model, account, investigationSeen, customizationApplied)
                 }
             }
         }.getOrDefault(emptyList())
@@ -39,6 +42,8 @@ internal class DeepSeekWebSessionDisk(private val file: File) {
                     output.writeUTF(entry.chatId)
                     output.writeUTF(entry.modelId)
                     output.writeUTF(entry.accountKey)
+                    output.writeBoolean(entry.investigationSeen)
+                    output.writeBoolean(entry.customizationApplied)
                 }
             }
             if (!temporary.renameTo(file)) {
@@ -48,6 +53,7 @@ internal class DeepSeekWebSessionDisk(private val file: File) {
         }.isSuccess
 
     private companion object {
-        const val MAGIC = 0x44534331
+        const val LEGACY_MAGIC = 0x44534331
+        const val MAGIC = 0x44534332
     }
 }

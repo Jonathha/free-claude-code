@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Voz e ditado</title>
+<style>
+  *{box-sizing:border-box}
+  html{margin:0;min-height:100%}
+  body{margin:0;min-height:100vh;background:var(--bg);color:var(--text);
+    font:16px/1.4 Roboto,Arial,sans-serif;-webkit-tap-highlight-color:transparent}
+  body.light{color-scheme:light;--bg:#f6f6f5;--card:#fff;--pressed:#f2f2ef;--text:#161618;
+    --muted:#64646c;--line:rgba(15,23,42,.12);--focus:#1d5ec5;--check:#1d5ec5}
+  body.dark{color-scheme:dark;--bg:#141414;--card:#1e1e21;--pressed:#2a2a2e;--text:#ececee;
+    --muted:#a0a0a7;--line:rgba(255,255,255,.12);--focus:#78b7ff;--check:#78b7ff}
+  a{color:inherit;text-decoration:none;touch-action:manipulation}
+  a:focus-visible{outline:2px solid var(--focus);outline-offset:-3px}
+  .top{position:sticky;top:0;z-index:1;background:var(--bg);
+    padding-top:env(safe-area-inset-top,0px)}
+  .top-inner{display:flex;align-items:center;max-width:592px;min-height:58px;margin:auto;
+    padding-inline:max(18px,env(safe-area-inset-left,0px)) max(18px,env(safe-area-inset-right,0px))}
+  .close{display:grid;place-items:center;width:44px;height:44px;border:1px solid var(--line);
+    border-radius:50%;background:var(--card);transition:background-color .13s ease,transform .13s ease}
+  .close:active{background:var(--pressed);transform:scale(.94)}
+  .compact-title{display:none;margin-inline-start:13px;font-size:17px;font-weight:600}
+  @supports(animation-timeline:scroll(root block)){
+    .compact-title{display:block;animation:compact-title linear both;
+      animation-timeline:scroll(root block);animation-range:44px 62px}
+    @keyframes compact-title{from{opacity:0}to{opacity:1}}
+  }
+  .icon{flex:none;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;
+    stroke-linecap:round;stroke-linejoin:round}
+  main{max-width:592px;margin:auto;padding:9px max(18px,env(safe-area-inset-right,0px))
+    max(24px,env(safe-area-inset-bottom,0px)) max(18px,env(safe-area-inset-left,0px))}
+  h1{margin:0 0 22px;font-size:34px;line-height:1.12;letter-spacing:-1px;font-weight:650}
+  .description{margin:-8px 0 21px;color:var(--muted)}
+  h2{margin:0 0 8px;padding-inline:4px;color:var(--muted);
+    font-size:14px;line-height:1.4;letter-spacing:.15px;font-weight:600}
+  .card{overflow:hidden;border:1px solid var(--line);border-radius:19px;background:var(--card)}
+  .row{position:relative;display:flex;align-items:center;gap:13px;min-height:57px;
+    padding:10px 14px;transition:background-color .13s ease}
+  .row+.row::before{content:"";position:absolute;inset:0 14px auto 49px;height:1px;background:var(--line)}
+  .row:active{background:var(--pressed)}
+  .row>.label{flex:1;min-width:0;overflow-wrap:anywhere}
+  .chevron{width:17px;height:17px;color:var(--muted)}
+  @media(prefers-reduced-motion:reduce){
+    .close,.row{transition:none}.close:active{transform:none}
+    .compact-title{animation-timing-function:steps(1,end)}
+  }
+  @media(max-width:320px){h1{font-size:30px}main{padding-inline:14px}}
+</style>
+</head>
+<body class="__THEME_CLASS__">
+<header class="top">
+  <div class="top-inner">
+    <a class="close" href="fcc-settings://action/close" aria-label="Voltar para Configurações">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>
+    </a>
+    <span class="compact-title" aria-hidden="true">Voz e ditado</span>
+  </div>
+</header>
+<main>
+  <h1>Voz e ditado</h1>
+  <p class="description">O ditado usa o microfone para transcrever sua fala. Para ouvir uma resposta, toque no botão de leitura no chat.</p>
+  <div class="card">
+    <a class="row" href="fcc-settings://action/microphone-permission">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="9" y="3" width="6" height="12" rx="3"/><path d="M6 11v1a6 6 0 0 0 12 0v-1m-6 7v3m-3 0h6"/>
+      </svg>
+      <span class="label">Permissão do microfone</span>
+      <svg class="icon chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+    </a>
+  </div>
+</main>
+</body>
+</html>

@@ -43,10 +43,7 @@ internal fun AppDialogs(viewModel: FccViewModel, config: FccConfig, ui: AppUiSta
             onDisconnectOpenAi = viewModel::disconnectOpenAi,
             onConnectDeepSeekWeb = viewModel::connectDeepSeekWeb,
             onDisconnectDeepSeekWeb = viewModel::disconnectDeepSeekWeb,
-            onOpenAdvancedProviders = {
-                ui.settingsSection = SettingsSection.PROVIDERS
-                ui.showSettings = true
-            },
+            onOpenAdvancedProviders = ui::openProviderPanel,
             onDismiss = {
                 viewModel.resetWebAuth()
                 ui.connectTarget = null

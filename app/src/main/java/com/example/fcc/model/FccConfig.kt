@@ -157,8 +157,10 @@ data class FccConfig(
     val logLevel: String = "INFO",
     val themeMode: ThemeMode = ThemeMode.DARK,
     val shizukuAutoManage: Boolean = true,
+    val agentCustomization: String = "",
 ) {
     companion object {
+        const val AGENT_CUSTOMIZATION_MAX_CHARS = 2_000
         const val DEFAULT_MODEL = "gemini/gemini-2.5-flash"
     }
 

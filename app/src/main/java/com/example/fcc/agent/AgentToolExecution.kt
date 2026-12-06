@@ -20,6 +20,7 @@ internal suspend fun AgentOrchestratorEngine.executeToolCalls(
     state.checkpoint(conversation + resultMessage())
     suspend fun finish(index: Int, prepared: PreparedAgentToolCall, result: ToolExecutionResult) {
         results[index] = finishToolCall(prepared, result, state)
+        if (prepared.call.producesInvestigationResult(result.ok)) state.hasInvestigationResult = true
         state.checkpoint(conversation + resultMessage())
     }
     if (toolCalls.size > 1 && toolCalls.all { it.name in PARALLEL_READ_TOOLS }) {

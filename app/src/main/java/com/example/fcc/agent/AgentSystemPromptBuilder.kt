@@ -26,7 +26,7 @@ object AgentSystemPromptBuilder {
         )
         return modules.joinToString("\n\n") { mod ->
             "## [${mod.title}]\n${mod.content.trim()}"
-        } + (capabilities.conversationScope?.let { "\n\n[FCC_SESSION_SCOPE:$it]" } ?: "") + "\n\n" + buildAgentResearchPrompt()
+        } + (capabilities.conversationScope?.let { "\n\n[FCC_SESSION_SCOPE:$it]" } ?: "") + "\n\n" + buildAgentInitialResearchCue()
     }
 
     private fun coreIdentityModule() = PromptModule(

@@ -21,9 +21,11 @@ internal fun rememberAppUiState(viewModel: FccViewModel): AppUiState {
     val snackbarHostState = remember { SnackbarHostState() }
     val keyboardController = LocalSoftwareKeyboardController.current
     val showSettings = rememberSaveable { mutableStateOf(false) }
+    val settingsPage = rememberSaveable { mutableStateOf(AppSettingsPage.HOME) }
+    val settingsScrollY = rememberSaveable { mutableStateOf(0) }
     val settingsSection = rememberSaveable { mutableStateOf(SettingsSection.PROVIDERS) }
     val state = remember(scope, drawerState, snackbarHostState) {
-        AppUiState(scope, drawerState, snackbarHostState, showSettings, settingsSection)
+        AppUiState(scope, drawerState, snackbarHostState, showSettings, settingsPage, settingsScrollY, settingsSection)
     }
     state.statusBanner = statusBanner
     state.keyboardController = keyboardController

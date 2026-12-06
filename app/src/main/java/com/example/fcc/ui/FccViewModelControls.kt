@@ -1,6 +1,7 @@
 package com.example.fcc.ui
 
 import android.app.Application
+import com.example.fcc.model.FccConfig
 import com.example.fcc.model.ThemeMode
 
 open class FccViewModelControls(application: Application) : FccViewModelProviders(application) {
@@ -41,6 +42,11 @@ open class FccViewModelControls(application: Application) : FccViewModelProvider
     fun setThemeMode(mode: ThemeMode) {
         runtime.configStore.update { it.copy(themeMode = mode) }
     }
+
+    internal fun saveAgentCustomization(value: String): Boolean = runCatching {
+        val customization = value.take(FccConfig.AGENT_CUSTOMIZATION_MAX_CHARS)
+        runtime.configStore.update { it.copy(agentCustomization = customization) }
+    }.isSuccess
 
     fun clearLogs() {
         runtime.logBuffer.clear()

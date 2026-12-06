@@ -38,7 +38,7 @@ internal fun AppSidebar(config: FccConfig, viewModel: FccViewModel, ui: AppUiSta
         onOpenSettings = {
             ui.scope.launch {
                 ui.drawerState.close()
-                ui.showSettings = true
+                ui.openSettings()
             }
         },
     )

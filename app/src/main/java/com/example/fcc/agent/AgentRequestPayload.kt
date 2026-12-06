@@ -10,11 +10,15 @@ internal fun buildAgentRequestPayload(
     systemPrompt: String,
     toolsSchema: JsonArray,
     messages: List<JsonObject>,
+    instructionBlocks: List<String> = emptyList(),
 ): JsonObject = buildJsonObject {
     put("model", model)
     put("max_tokens", 8192)
     put("stream", true)
-    put("system", systemPrompt)
+    if (instructionBlocks.isEmpty()) put("system", systemPrompt)
+    else put("system", JsonArray((listOf(systemPrompt) + instructionBlocks).map { text ->
+        buildJsonObject { put("type", "text"); put("text", text) }
+    }))
     put("tools", toolsSchema)
     put("messages", JsonArray(messages))
 }

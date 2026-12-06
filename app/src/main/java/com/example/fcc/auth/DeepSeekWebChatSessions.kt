@@ -9,6 +9,8 @@ internal data class DeepSeekWebPendingTurn(
     val modelId: String,
     val accountKey: String,
     val messageLink: DeepSeekWebPendingLink? = null,
+    val investigationSeen: Boolean = false,
+    val customizationApplied: Boolean = false,
 )
 
 internal object DeepSeekWebFingerprint {
@@ -51,9 +53,15 @@ internal class DeepSeekWebChatSessions(
     private val disk: DeepSeekWebSessionDisk? = null,
 ) {
 
-    data class Entry(val chatId: String, val modelId: String, val accountKey: String)
+    data class Entry(
+        val chatId: String, val modelId: String, val accountKey: String,
+        val investigationSeen: Boolean = false, val customizationApplied: Boolean = false,
+    )
 
-    data class Continuation(val chatId: String, val newTurns: List<DeepSeekTurn>)
+    data class Continuation(
+        val chatId: String, val newTurns: List<DeepSeekTurn>,
+        val investigationSeen: Boolean = false, val customizationApplied: Boolean = false,
+    )
 
     private val entries = object : LinkedHashMap<String, Entry>(16, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, DeepSeekWebChatSessions.Entry>?): Boolean =
@@ -104,7 +112,7 @@ internal class DeepSeekWebChatSessions(
                 entries.remove(hashes[k])
                 disk?.save(entries)
             }
-            return Continuation(entry.chatId, fresh.toList())
+            return Continuation(entry.chatId, fresh.toList(), entry.investigationSeen, entry.customizationApplied)
         }
         return null
     }

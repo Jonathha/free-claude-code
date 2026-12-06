@@ -1,5 +1,7 @@
 package com.example.fcc.auth
 
+import com.example.fcc.agent.AGENT_CUSTOMIZATION_HEADER
+import com.example.fcc.agent.AGENT_INVESTIGATION_HEADER
 import com.example.fcc.agent.AGENT_RESEARCH_HEADER
 import com.example.fcc.proxy.WireTranslators.jsonPrimitiveOrNull
 import kotlinx.serialization.json.JsonArray
@@ -10,7 +12,7 @@ internal fun buildDeepSeekWebPrompt(
     sourceAsAnthropic: JsonObject,
     terminal: DeepSeekWebTerminal? = null,
 ): String {
-    val systemRaw = extractSystemString(sourceAsAnthropic["system"]).trim()
+    val systemRaw = deepSeekBaseSystem(sourceAsAnthropic)
     val isBuiltInAgentPrompt = systemRaw.contains("[IDENTIDADE E FLUXO DO AGENTE]")
     val customSystem = if (isBuiltInAgentPrompt) {
         val research = systemRaw.substringAfter(AGENT_RESEARCH_HEADER, "").trim()
@@ -23,7 +25,7 @@ internal fun buildDeepSeekWebPrompt(
                 "## [AMBIENTE ANDROID DETECTADO]\n$it"
             },
             research.takeIf { it.isNotEmpty() }?.let { "$AGENT_RESEARCH_HEADER\n$it" },
-        ).joinToString("\n\n")
+        ).plus(deepSeekAgentInstructionBlocks(sourceAsAnthropic)).joinToString("\n\n")
     } else {
         systemRaw
     }
@@ -66,7 +68,7 @@ internal fun deepSeekWebTurns(sourceAsAnthropic: JsonObject): List<DeepSeekTurn>
 }
 
 internal fun deepSeekWebConversationScope(request: JsonObject): String? {
-    val system = extractSystemString(request["system"])
+    val system = deepSeekBaseSystem(request)
     if ("[IDENTIDADE E FLUXO DO AGENTE]" !in system) return null
     return Regex("""\[FCC_SESSION_SCOPE:([0-9a-fA-F-]{36})\]""").find(system)?.groupValues?.get(1)
 }
@@ -81,7 +83,7 @@ private const val DEEPSEEK_BUILT_IN_AGENT_KEY = "[agente-embutido]"
  * mas só vale na primeira mensagem do chat, então entra como chave fixa.
  */
 internal fun deepSeekWebSystemKey(sourceAsAnthropic: JsonObject): String {
-    val systemRaw = extractSystemString(sourceAsAnthropic["system"]).trim()
+    val systemRaw = deepSeekBaseSystem(sourceAsAnthropic)
     if (!systemRaw.contains("[IDENTIDADE E FLUXO DO AGENTE]")) return systemRaw
     val scope = Regex("""\[FCC_SESSION_SCOPE:([0-9a-fA-F-]{36})]""").find(systemRaw)?.groupValues?.get(1)
     val base = scope?.let { "$DEEPSEEK_BUILT_IN_AGENT_KEY:$it" } ?: DEEPSEEK_BUILT_IN_AGENT_KEY
@@ -93,6 +95,7 @@ internal fun deepSeekWebSystemKey(sourceAsAnthropic: JsonObject): String {
 internal fun buildDeepSeekWebFollowUp(
     newTurns: List<DeepSeekTurn>,
     terminal: DeepSeekWebTerminal? = null,
+    instructionBlocks: List<String> = emptyList(),
 ): String {
     val body = if (newTurns.size == 1) {
         newTurns.first().second
@@ -105,9 +108,44 @@ internal fun buildDeepSeekWebFollowUp(
             append("Usuário: ").append(newTurns.last().second)
         }
     }
-    val notice = terminal?.followUpNotice ?: return body.trim()
-    return "[Instruções]\n$notice\n\n$body".trim()
+    val guidance = (listOfNotNull(terminal?.followUpNotice) + instructionBlocks).joinToString("\n\n")
+    if (guidance.isBlank()) return body.trim()
+    return "[Instruções]\n$guidance\n\n$body".trim()
 }
+
+private fun deepSeekBaseSystem(request: JsonObject): String {
+    val system = request["system"]
+    val first = (system as? JsonArray)?.firstOrNull() as? JsonObject
+    val text = first?.get("text")?.jsonPrimitiveOrNull()?.contentOrNull
+    if (text != null && "[IDENTIDADE E FLUXO DO AGENTE]" in text) return text.trim()
+    return extractSystemString(system).trim()
+}
+
+internal fun deepSeekAgentInstructionBlocks(
+    request: JsonObject, includeInvestigation: Boolean = true, clearCustomization: Boolean = false,
+): List<String> {
+    val blocks = request["system"] as? JsonArray
+    if ("[IDENTIDADE E FLUXO DO AGENTE]" !in deepSeekBaseSystem(request)) return emptyList()
+    val additions = blocks.orEmpty().drop(1).mapNotNull { block ->
+        val obj = block as? JsonObject ?: return@mapNotNull null
+        if (obj["type"]?.jsonPrimitiveOrNull()?.contentOrNull != "text") return@mapNotNull null
+        val text = obj["text"]?.jsonPrimitiveOrNull()?.contentOrNull ?: return@mapNotNull null
+        when (text.substringBefore('\n')) {
+            AGENT_CUSTOMIZATION_HEADER -> text
+            AGENT_INVESTIGATION_HEADER -> text.takeIf { includeInvestigation }
+            else -> null
+        }
+    }
+    if (!clearCustomization || additions.any(::isDeepSeekCustomizationBlock)) return additions
+    return listOf("$AGENT_CUSTOMIZATION_HEADER\nA preferência definida nas configurações anteriores foi limpa. " +
+        "Ignore apenas aquela preferência, preserve a conversa e não mencione este ajuste.") + additions
+}
+
+internal fun isDeepSeekCustomizationBlock(text: String): Boolean =
+    text.substringBefore('\n') == AGENT_CUSTOMIZATION_HEADER
+
+internal fun isDeepSeekInvestigationBlock(text: String): Boolean =
+    text.substringBefore('\n') == AGENT_INVESTIGATION_HEADER
 
 private fun extractSystemString(el: kotlinx.serialization.json.JsonElement?): String {
     if (el == null) return ""

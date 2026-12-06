@@ -17,6 +17,8 @@ internal class AppUiState(
     val drawerState: DrawerState,
     val snackbarHostState: SnackbarHostState,
     private val showSettingsState: MutableState<Boolean>,
+    private val settingsPageState: MutableState<AppSettingsPage>,
+    private val settingsScrollState: MutableState<Int>,
     private val settingsSectionState: MutableState<SettingsSection>,
 ) {
     var statusBanner: String? = null
@@ -28,7 +30,30 @@ internal class AppUiState(
     var connectTarget by mutableStateOf<ConnectInitialTarget?>(null)
     var previewArtifact by mutableStateOf<PreviewArtifactRecord?>(null)
     var showSettings by showSettingsState
+    var settingsPage by settingsPageState
+        private set
+    var settingsScrollY by settingsScrollState
     var settingsSection by settingsSectionState
+
+    fun openSettings() {
+        settingsScrollY = 0
+        openSettingsPage(AppSettingsPage.HOME)
+    }
+
+    fun openSettingsPage(page: AppSettingsPage) {
+        settingsPage = page
+        showSettings = true
+    }
+
+    fun openProviderPanel() {
+        settingsSection = SettingsSection.PROVIDERS
+        openSettingsPage(AppSettingsPage.TECHNICAL_DIRECT)
+    }
+
+    fun closeSettingsPage() {
+        val page = settingsPage.parent
+        if (page == null) showSettings = false else settingsPage = page
+    }
 
     fun closeDrawer() {
         scope.launch { drawerState.close() }

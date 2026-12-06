@@ -6,6 +6,7 @@ internal class AgentRunState(
     private val saveArchive: (List<kotlinx.serialization.json.JsonObject>) -> Unit = {},
     private val saveActivity: (AgentActivityDetail) -> String? = { null },
 ) {
+    var hasInvestigationResult = false
     val completedToolIds = mutableSetOf<String>()
     fun recordActivity(detail: AgentActivityDetail) = saveActivity(detail)
     fun checkpoint(messages: List<kotlinx.serialization.json.JsonObject>) = saveTranscript(messages, completedToolIds)

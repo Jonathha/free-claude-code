@@ -44,6 +44,9 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
             }
             val turns = deepSeekWebTurns(sourceAsAnthropic)
             val hashes = DeepSeekWebFingerprint.chain(deepSeekWebSystemKey(sourceAsAnthropic), turns)
+            val requestedInstructions = deepSeekAgentInstructionBlocks(sourceAsAnthropic)
+            val hasCustomization = requestedInstructions.any(::isDeepSeekCustomizationBlock)
+            val hasInvestigation = requestedInstructions.any(::isDeepSeekInvestigationBlock)
             val accountKey = DeepSeekWebFingerprint.sha256Hex(cfg.deepseekWebToken)
             val localRun = DeepSeekWebLocalRuns.find(sourceAsAnthropic)
             val firstLocalRequest = localRun != null && !localRun.firstRequestStarted &&
@@ -66,10 +69,19 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
                     cleanupRequest(reqId)
                     return AttemptResult.HttpError(409, "O contexto original da mensagem não está disponível.")
                 }
+                val prior = chatSessions.find(hashes, turns, target.modelId, accountKey)
+                    ?.takeIf { !editTarget.fullPrompt && it.chatId == editTarget.chatId }
                 val replacement = when {
                     editTarget.fullPrompt -> buildDeepSeekWebPrompt(sourceAsAnthropic, terminal)
                     editTarget.freshCount in 1..turns.size ->
-                        buildDeepSeekWebFollowUp(turns.takeLast(editTarget.freshCount), terminal)
+                        buildDeepSeekWebFollowUp(
+                            turns.takeLast(editTarget.freshCount), terminal,
+                            deepSeekAgentInstructionBlocks(
+                                sourceAsAnthropic,
+                                includeInvestigation = prior?.investigationSeen != true,
+                                clearCustomization = prior?.customizationApplied == true,
+                            ),
+                        )
                     else -> null
                 }
                 localRun.firstRequestStarted = true
@@ -77,6 +89,8 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
                 pendingTurn = DeepSeekWebPendingTurn(
                     hashes.last(), target.modelId, accountKey,
                     DeepSeekWebPendingLink(localRun, editTarget.fullPrompt, editTarget.freshCount, null),
+                    investigationSeen = prior?.investigationSeen == true || (replacement != null && hasInvestigation),
+                    customizationApplied = if (replacement != null) hasCustomization else prior?.customizationApplied == true,
                 )
                 editDeepSeekPrompt(reqId, editTarget, localRun.userText, replacement)
                 val firstEvent = withTimeoutOrNull(30_000L) { channel.receive() }
@@ -111,9 +125,14 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
                 cleanupRequest(reqId)
                 return deepSeekPageFailure("Não foi possível preparar o chat anterior no DeepSeek Web.")
             }
+            val instructionBlocks = deepSeekAgentInstructionBlocks(
+                sourceAsAnthropic,
+                includeInvestigation = follow?.investigationSeen != true,
+                clearCustomization = follow?.customizationApplied == true,
+            )
             val promptText = if (follow != null) {
                 logBuffer.info("DeepSeek-Web", "[$reqId] continuando chat existente (${follow.newTurns.size} mensagem(ns) nova(s)).")
-                buildDeepSeekWebFollowUp(follow.newTurns, terminal)
+                buildDeepSeekWebFollowUp(follow.newTurns, terminal, instructionBlocks)
             } else {
                 buildDeepSeekWebPrompt(sourceAsAnthropic, terminal)
             }
@@ -125,7 +144,11 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
                         deepSeekWebPromptHash(promptText),
                     )
                 } else null
-                pendingTurn = DeepSeekWebPendingTurn(hashes.last(), target.modelId, accountKey, link)
+                pendingTurn = DeepSeekWebPendingTurn(
+                    hashes.last(), target.modelId, accountKey, link,
+                    investigationSeen = follow?.investigationSeen == true || hasInvestigation,
+                    customizationApplied = hasCustomization,
+                )
             }
             sendDeepSeekPrompt(reqId, promptText, follow?.chatId)
 

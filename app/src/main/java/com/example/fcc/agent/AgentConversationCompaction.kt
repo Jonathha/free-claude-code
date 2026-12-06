@@ -6,10 +6,12 @@ import kotlinx.serialization.json.JsonObject
 
 internal suspend fun AgentOrchestratorEngine.compactActiveConversation(
     system: String, tools: JsonArray, conversation: MutableList<JsonObject>, state: AgentRunState,
+    instructionBlocks: List<String> = emptyList(),
 ) {
     val cfg = configProvider()
     val budget = contextBudget(cfg, maxEstimatedContextTokens)
-    val estimated = estimateAnthropicTokens(system, tools, conversation) +
+    val systemForBudget = (listOf(system) + instructionBlocks).joinToString("\n")
+    val estimated = estimateAnthropicTokens(systemForBudget, tools, conversation) +
         if (budget.deepSeekWeb) conversation.count { it["role"]?.toString() == "\"user\"" } * 250 else 0
     val trigger = budget.inputLimit - minOf(4_000, budget.inputLimit / 12)
     if (estimated <= trigger) return
@@ -40,7 +42,7 @@ internal suspend fun AgentOrchestratorEngine.compactActiveConversation(
             }
         } else summarizeStateless(cfg, prefix, budget.inputLimit)
         val replacement = listOf(compactedMemoryMessage(summary)) + recent
-        check(estimateAnthropicTokens(system, tools, replacement) <= budget.inputLimit) {
+        check(estimateAnthropicTokens(systemForBudget, tools, replacement) <= budget.inputLimit) {
             "A memória compactada ainda excede o limite do modelo."
         }
         replacement

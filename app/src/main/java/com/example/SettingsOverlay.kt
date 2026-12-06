@@ -6,7 +6,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -27,9 +26,7 @@ internal fun SettingsOverlay(viewModel: FccViewModel, config: FccConfig, ui: App
         enter = fadeIn() + slideInVertically { it / 12 },
         exit = fadeOut() + slideOutVertically { it / 12 },
     ) {
-        BackHandler(enabled = ui.showSettings) {
-            ui.showSettings = false
-        }
+        BackHandler(enabled = ui.showSettings, onBack = ui::closeSettingsPage)
         Surface(
             modifier = Modifier
                 .fillMaxSize()
@@ -39,10 +36,7 @@ internal fun SettingsOverlay(viewModel: FccViewModel, config: FccConfig, ui: App
                 .testTag("settings_overlay"),
             color = colors.bg,
         ) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                SettingsOverlayHeader(viewModel = viewModel, config = config, ui = ui)
-                SettingsSectionContent(viewModel = viewModel, config = config, ui = ui)
-            }
+            AppSettingsContent(viewModel = viewModel, config = config, ui = ui)
         }
     }
 }

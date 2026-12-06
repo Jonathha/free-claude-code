@@ -30,8 +30,8 @@ object SecretSpecParser {
 
         val fields = rawFields.map { raw ->
             val field = raw.jsonObject
-            val name = field.string("name").trim().uppercase()
-            require(namePattern.matches(name)) { "Identificador de campo inválido." }
+            val name = canonicalFieldName(field.string("name"))
+                ?: error("Identificador de campo inválido.")
             val label = clean(field.string("label"), 64).ifBlank { name }
             val charset = SecretCharset.fromWire(field.string("charset").ifBlank { "any" })
                 ?: error("Formato de campo inválido.")
@@ -63,7 +63,7 @@ object SecretSpecParser {
         val hosts = rawHosts.map { raw ->
             val host = raw.jsonPrimitive.contentOrNull.orEmpty().trim().lowercase()
             require(isValidHostRule(host)) {
-                "Host autorizado inválido."
+                "Host autorizado inválido. Informe apenas o domínio exato, sem https://, porta, caminho ou curinga."
             }
             host
         }.distinct()
@@ -84,7 +84,10 @@ object SecretSpecParser {
         onFailure = { SecretSpecParseResult(error = it.message ?: "Pedido de credencial inválido.") },
     )
 
-    private fun isValidHostRule(rule: String): Boolean {
+    internal fun canonicalFieldName(raw: String): String? =
+        raw.trim().uppercase().takeIf(namePattern::matches)
+
+    internal fun isValidHostRule(rule: String): Boolean {
         val host = rule
         if (host.isBlank() || host.length > 253 || host.endsWith(".")) return false
         return host.split('.').all { label ->

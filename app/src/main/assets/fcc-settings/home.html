@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Configurações</title>
+<style>
+  *{box-sizing:border-box}
+  html{margin:0;min-height:100%}
+  body{margin:0;min-height:100vh;background:var(--bg);color:var(--text);
+    font:16px/1.4 Roboto,Arial,sans-serif;-webkit-tap-highlight-color:transparent}
+  body.light{color-scheme:light;--bg:#f6f6f5;--card:#fff;--pressed:#f2f2ef;--text:#161618;
+    --muted:#64646c;--line:rgba(15,23,42,.12);--focus:#1d5ec5;--check:#1d5ec5}
+  body.dark{color-scheme:dark;--bg:#141414;--card:#1e1e21;--pressed:#2a2a2e;--text:#ececee;
+    --muted:#a0a0a7;--line:rgba(255,255,255,.12);--focus:#78b7ff;--check:#78b7ff}
+  a{color:inherit;text-decoration:none;touch-action:manipulation}
+  a:focus-visible{outline:2px solid var(--focus);outline-offset:-3px}
+  .top{position:sticky;top:0;z-index:1;background:var(--bg);
+    padding-top:env(safe-area-inset-top,0px)}
+  .top-inner{display:flex;align-items:center;max-width:592px;min-height:58px;margin:auto;
+    padding-inline:max(18px,env(safe-area-inset-left,0px)) max(18px,env(safe-area-inset-right,0px))}
+  .close{display:grid;place-items:center;width:44px;height:44px;border:1px solid var(--line);
+    border-radius:50%;background:var(--card);transition:background-color .13s ease,transform .13s ease}
+  .close:active{background:var(--pressed);transform:scale(.94)}
+  .compact-title{display:none;margin-inline-start:13px;font-size:17px;font-weight:600}
+  @supports(animation-timeline:scroll(root block)){
+    .compact-title{display:block;animation:compact-title linear both;
+      animation-timeline:scroll(root block);animation-range:44px 62px}
+    @keyframes compact-title{from{opacity:0}to{opacity:1}}
+  }
+  .icon{flex:none;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;
+    stroke-linecap:round;stroke-linejoin:round}
+  main{max-width:592px;margin:auto;padding:9px max(18px,env(safe-area-inset-right,0px))
+    max(24px,env(safe-area-inset-bottom,0px)) max(18px,env(safe-area-inset-left,0px))}
+  h1{margin:0 0 22px;font-size:34px;line-height:1.12;letter-spacing:-1px;font-weight:650}
+  section+section{margin-top:21px}
+  h2{margin:0 0 8px;padding-inline:4px;color:var(--muted);
+    font-size:14px;line-height:1.4;letter-spacing:.15px;font-weight:600}
+  .card{overflow:hidden;border:1px solid var(--line);border-radius:19px;background:var(--card)}
+  .row{position:relative;display:flex;align-items:center;gap:13px;min-height:57px;
+    padding:10px 14px;transition:background-color .13s ease}
+  .row+.row::before{content:"";position:absolute;inset:0 14px auto 49px;height:1px;background:var(--line)}
+  .row:active{background:var(--pressed)}
+  .row>.label{flex:1;min-width:0;overflow-wrap:anywhere}
+  .chevron{width:17px;height:17px;color:var(--muted)}
+  .themes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:8px}
+  .theme{display:flex;flex-direction:column;align-items:center;gap:7px;
+    min-width:0;padding:8px 3px;border:1px solid transparent;border-radius:12px;
+    color:var(--muted);font-size:13px;font-weight:500;text-align:center;
+    transition:background-color .13s ease,border-color .13s ease}
+  .theme:active{background:var(--pressed)}
+  .theme.is-selected{border-color:var(--check);color:var(--text)}
+  .swatch{position:relative;overflow:hidden;display:block;width:100%;max-width:82px;height:44px;
+    border:1px solid rgba(127,127,127,.32);border-radius:8px}
+  .swatch--light{background:#f6f6f5}
+  .swatch--dark{background:#232326}
+  .swatch--system{background:linear-gradient(110deg,#f6f6f5 0%,#f6f6f5 50%,#232326 50%,#232326 100%)}
+  .swatch::before,.swatch::after{content:"";position:absolute;height:3px;border-radius:3px}
+  .swatch::before{top:13px;left:15%;width:42%;background:#99999f}
+  .swatch::after{top:24px;right:15%;width:52%;background:#73737b}
+  .swatch--dark::before{background:#94949b}
+  .swatch--dark::after{background:#5f5f66}
+  .technical{margin-top:21px}
+  @media(prefers-reduced-motion:reduce){
+    .close,.row,.theme{transition:none}.close:active{transform:none}
+    .compact-title{animation-timing-function:steps(1,end)}
+  }
+  @media(max-width:320px){h1{font-size:30px}main{padding-inline:14px}.themes{gap:3px;padding:6px}}
+</style>
+</head>
+<body class="__THEME_CLASS__">
+<header class="top">
+  <div class="top-inner">
+    <a class="close" href="fcc-settings://action/close" aria-label="Fechar configurações">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+    </a>
+    <span class="compact-title" aria-hidden="true">Configurações</span>
+  </div>
+</header>
+<main>
+  <h1>Configurações</h1>
+  <section aria-label="Personalização">
+    <div class="card">
+      <a class="row" href="fcc-settings://action/personalization">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 6h10m4 0h2M4 12h3m4 0h9M4 18h11m4 0h1"/>
+          <circle cx="16" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>
+        </svg>
+        <span class="label">Personalização</span>
+        <svg class="icon chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+      </a>
+    </div>
+  </section>
+  <section aria-labelledby="app-title">
+    <h2 id="app-title">App</h2>
+    <div class="card">
+      <a class="row" href="fcc-settings://action/voice">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="9" y="3" width="6" height="12" rx="3"/><path d="M6 11v1a6 6 0 0 0 12 0v-1m-6 7v3m-3 0h6"/>
+        </svg>
+        <span class="label">Voz e ditado</span>
+        <svg class="icon chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+      </a>
+      <a class="row" href="fcc-settings://action/vault">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/>
+        </svg>
+        <span class="label">Cofre de credenciais</span>
+        <svg class="icon chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+      </a>
+    </div>
+  </section>
+  <section aria-labelledby="appearance-title">
+    <h2 id="appearance-title">Aparência</h2>
+    <div class="card themes">
+      <a class="theme __LIGHT_SELECTED__" href="fcc-settings://action/theme-light" aria-current="__LIGHT_PRESSED__">
+        <span class="swatch swatch--light" aria-hidden="true"></span><span>Claro</span>
+      </a>
+      <a class="theme __DARK_SELECTED__" href="fcc-settings://action/theme-dark" aria-current="__DARK_PRESSED__">
+        <span class="swatch swatch--dark" aria-hidden="true"></span><span>Escuro</span>
+      </a>
+      <a class="theme __SYSTEM_SELECTED__" href="fcc-settings://action/theme-system" aria-current="__SYSTEM_PRESSED__">
+        <span class="swatch swatch--system" aria-hidden="true"></span><span>Sistema</span>
+      </a>
+    </div>
+  </section>
+  <section class="technical" aria-label="Painel técnico">
+    <div class="card">
+      <a class="row" href="fcc-settings://action/technical">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="3" y="5" width="18" height="14" rx="2"/><path d="m7 9 3 3-3 3m6 0h4"/>
+        </svg>
+        <span class="label">Painel técnico</span>
+        <svg class="icon chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+      </a>
+    </div>
+  </section>
+</main>
+</body>
+</html>

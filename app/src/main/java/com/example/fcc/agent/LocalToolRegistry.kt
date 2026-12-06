@@ -182,7 +182,7 @@ object LocalToolRegistry {
             put("name", "request_secret")
             put(
                 "description",
-                "Solicita uma ou mais credenciais sem pedir que o usuário as envie no chat. Use quando precisar de um token, chave, senha, cookie, certificado ou outro dado sensível. A interface mostrará um botão para o usuário abrir um formulário seguro; a ferramenta aguarda o envio. Os valores nunca são retornados ao modelo, somente os nomes dos campos salvos. Declare os hosts HTTPS exatos em que cada credencial poderá ser usada."
+                "Solicita uma ou mais credenciais sem pedir que o usuário as envie no chat. Use quando precisar de um token, chave, senha, cookie, certificado ou outro dado sensível. A interface mostrará um botão para o usuário abrir um formulário seguro; a ferramenta aguarda o envio. Os valores nunca são retornados ao modelo, somente os nomes dos campos salvos. Preencha hosts com os domínios HTTPS exatos em que as credenciais serão usadas, sem protocolo, porta, caminho ou curingas. Sem hosts, as credenciais ficam salvas no Cofre, mas não autorizam envio por fetch_url."
             )
             put("input_schema", buildJsonObject {
                 put("type", "object")
@@ -217,6 +217,7 @@ object LocalToolRegistry {
                     })
                     put("hosts", buildJsonObject {
                         put("type", "array")
+                        put("description", "Hosts HTTPS exatos, sem protocolo, porta, caminho ou curingas. Use [] para não autorizar nenhum host.")
                         put("items", buildJsonObject { put("type", "string") })
                     })
                     put("submit_label", buildJsonObject { put("type", "string") })
