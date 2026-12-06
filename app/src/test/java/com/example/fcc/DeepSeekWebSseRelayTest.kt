@@ -108,7 +108,7 @@ class DeepSeekWebSseRelayTest {
         relay.start()
 
         assertTrue(relay.onSseLine("""data: {"v":{"response":{"search_enabled":true,"search_triggered":true}}}"""))
-        assertTrue(relay.onSseLine("""data: {"p":"response","o":"BATCH","v":[{"p":"response/search_results","v":[{"title":"Primeira","url":"https://example.org/um"},{"url":"https://example.org/dois"}]},{"p":"response/search_results","v":[{"url":"https://example.org/um"}]},{"p":"response/fragments","v":[{"type":"RESPONSE","content":"Resumo."}]},{"p":"status","v":"FINISHED"}]}"""))
+        assertFalse(relay.onSseLine("""data: {"p":"response","o":"BATCH","v":[{"p":"response/search_results","v":[{"title":"Primeira","url":"https://example.org/um"},{"url":"https://example.org/dois"}]},{"p":"response/search_results","v":[{"url":"https://example.org/um"}]},{"p":"response/fragments","v":[{"type":"RESPONSE","content":"Resumo."}]},{"p":"status","v":"FINISHED"}]}"""))
 
         val metadata = relay.searchMetadata()
         assertEquals(true, metadata.enabled)
