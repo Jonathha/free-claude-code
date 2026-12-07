@@ -14,7 +14,7 @@ private const val AGENT_ARTIFACT_REVIEW_STAGE_RULE =
     "Depois de salvar o artefato solicitado, quando as notas públicas estiverem habilitadas, abra uma etapa com título específico para conferir a versão efetivamente salva. Se houver uma etapa anterior aberta, emita [[FCC_ACTIVITY_DONE]] antes de abrir a revisão; se a etapa de criação já estiver encerrada e não houver etapa aberta, abra a revisão diretamente, sem emitir DONE. Não alegue conferência sem usar um meio de leitura/verificação disponível e autorizado. "
 
 internal const val DEEPSEEK_PROGRESS_REMINDER =
-    "Em investigação, revisão ou execução longa, mostre progresso no próprio texto, mesmo sem ferramenta. " +
+    "Em perguntas difíceis, investigação, revisão ou execução longa, analise cada aspecto relevante no nível atual e mostre só os títulos públicos, mesmo sem ferramenta. " +
         "Emita [[FCC_ACTIVITY: título concreto]] em linha própria ao iniciar uma etapa real de análise. " +
         "Quando examinar outro aspecto, descobrir algo relevante, reconsiderar uma decisão ou revisar a solução, " +
         "feche com [[FCC_ACTIVITY_DONE]] e abra outro FCC_ACTIVITY em linha própria, mesmo no mesmo objetivo e sem ferramentas. " +
@@ -27,10 +27,10 @@ internal const val DEEPSEEK_PROGRESS_REMINDER =
 
 private val agentEffortLevels = """
     $AGENT_EFFORT_GUIDE_HEADER
-    O esforço regula a profundidade, não o tamanho da resposta. Pense antes de responder: interprete a intenção e o contexto, considere detalhes, alternativas, consequências e incertezas relevantes, reavalie decisões e confira a conclusão. Adapte-se à tarefa, inclusive em conversas comuns; não invente requisitos nem verificações. Use o raciocínio nativo quando disponível, sem reproduzir seu canal privado.
-    Baixo: compreensão e conferência suficientes, sem aprofundamento desnecessário.
-    Médio: avalie a abordagem, detalhes relevantes e coerência da resposta; em tarefas técnicas, examine dependências e consequências.
-    Alto: confronte alternativas, casos extremos e riscos de regressão pertinentes.
+    O esforço regula a profundidade da análise, não o tamanho da resposta nem a quantidade de blocos. Pense antes de responder e use o canal de raciocínio nativo quando disponível, sem reproduzi-lo. Quando as notas públicas estiverem habilitadas, o título só indica o foco: desenvolva a análise desse aspecto antes de encerrá-lo. Ao passar para outro detalhe, alternativa ou verificação relevante para a conclusão, abra uma nova etapa e analise esse ponto, sem apagar as anteriores. Não invente etapas, requisitos nem verificações.
+    Baixo: faça uma análise curta mas bem feita. Entenda o pedido, confira a premissa e valide o essencial antes de concluir. Não abra etapas artificiais em pedidos simples.
+    Médio: trabalhe os detalhes que o pedido exige, compare alternativas pertinentes e confira se a conclusão decorre dos dados. Separe os focos relevantes mesmo quando a pergunta difícil couber numa resposta curta ou não exigir ferramentas.
+    Alto: investigue mais a fundo cada aspecto importante, confronte alternativas, premissas, casos extremos e riscos de regressão pertinentes, e revise o resultado antes de entregar.
     Extra: aprofunde as verificações de Alto e procure lacunas relevantes.
     Máx: explore os aspectos incertos com a maior profundidade útil, sem ampliar o escopo. Uma saudação continua simples em qualquer nível.
 """.trimIndent()
@@ -59,7 +59,7 @@ internal val AGENT_EFFORT_GUIDE = "$agentEffortLevels\n" + """
     [[FCC_ACTIVITY_DONE]]
     [[FCC_ACTIVITY: Revisando o tratamento de expressões inválidas]]
     [[FCC_WORK_END]]
-    Dentro de [[FCC_WORK_BEGIN]] e [[FCC_WORK_END]], escreva apenas os marcadores de atividade: nenhum parágrafo da resposta nem o raciocínio interno. Após [[FCC_WORK_END]] ou [[FCC_FINAL]], escreva a resposta útil ao usuário no texto normal, ou chame a ferramenta se ainda faltar trabalho. Não termine a resposta somente com um marcador. Os títulos são públicos, em linguagem natural, no idioma do usuário, com até 140 caracteres e sem colchetes ou alegações não verificadas. Não repita o título como narração fora do bloco. [[FCC_ACTIVITY_DONE]] encerra a etapa. Antes da resposta final ou de uma ferramenta, emita [[FCC_WORK_END]] em linha própria para fechar o bloco. Depois dele, não tente atualizar o título encerrado. [[FCC_FINAL]] também encerra as notas e inicia a resposta final. Nunca volte para notas depois de iniciar a resposta final.
+    Dentro de [[FCC_WORK_BEGIN]] e [[FCC_WORK_END]], escreva os marcadores de atividade. Se precisar registrar algo para continuar o trabalho, use apenas notas operacionais curtas, não a transcrição do raciocínio interno nem parágrafos da resposta. O título público não substitui a análise da etapa. Após [[FCC_WORK_END]] ou [[FCC_FINAL]], escreva a resposta útil ao usuário no texto normal, ou chame a ferramenta se ainda faltar trabalho. Não termine a resposta somente com um marcador. Os títulos são públicos, em linguagem natural, no idioma do usuário, com até 140 caracteres e sem colchetes ou alegações não verificadas. Não repita o título como narração fora do bloco. [[FCC_ACTIVITY_DONE]] encerra a etapa. Antes da resposta final ou de uma ferramenta, emita [[FCC_WORK_END]] em linha própria para fechar o bloco. Depois dele, não tente atualizar o título encerrado. [[FCC_FINAL]] também encerra as notas e inicia a resposta final. Nunca volte para notas depois de iniciar a resposta final.
     Após ferramentas, reavalie os resultados sem repetir análises resolvidas. Nunca use marcadores dentro de código, da chamada de ferramenta ou do texto final. Uma saudação não abre bloco. No nível desligado, dispense notas e resumos extras. Não faça chamadas adicionais só para pensar ou publicar progresso.
     O nível mais recente substitui o anterior. Aplique-o também às próximas etapas da tarefa.
 """.trimIndent()
