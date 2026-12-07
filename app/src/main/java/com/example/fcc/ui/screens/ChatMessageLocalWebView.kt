@@ -1,6 +1,5 @@
 package com.example.fcc.ui.screens
 
-import android.util.Base64
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -11,6 +10,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import java.io.ByteArrayInputStream
+
+private const val CHAT_SELECTION_DOCUMENT = "https://fcc-chat.invalid/selection"
 
 @Composable
 internal fun ChatMessageLocalWebView(
@@ -38,6 +39,7 @@ internal fun ChatMessageLocalWebView(
                     webViewClient = object : WebViewClient() {
                         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                             val uri = request.url
+                            if (request.isForMainFrame && uri.toString() == CHAT_SELECTION_DOCUMENT) return false
                             if (request.isForMainFrame && uri.scheme == "fcc-chat" && uri.host == "action") {
                                 uri.lastPathSegment?.let { action.value(it) }
                             }
@@ -45,10 +47,11 @@ internal fun ChatMessageLocalWebView(
                         }
 
                         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
-                            if (request.isForMainFrame && request.url.scheme == "data") null
+                            if (request.isForMainFrame && request.url.toString() == CHAT_SELECTION_DOCUMENT)
+                                WebResourceResponse("text/html", "UTF-8", html.byteInputStream(Charsets.UTF_8))
                             else WebResourceResponse("text/plain", "UTF-8", ByteArrayInputStream(ByteArray(0)))
                     }
-                    loadData(Base64.encodeToString(html.toByteArray(Charsets.UTF_8), Base64.NO_WRAP), "text/html", "base64")
+                    loadDataWithBaseURL(CHAT_SELECTION_DOCUMENT, html, "text/html", "UTF-8", null)
                 }
             },
             onReset = null,

@@ -53,6 +53,7 @@ internal fun ComposerInputRow(
     onOpenModelPicker: () -> Unit = {},
     editFocusKey: String? = null,
 ) {
+    val (editor, publishDraft) = rememberComposerEditor(draft, editFocusKey, onDraftChange)
     var focused by remember { mutableStateOf(false) }
     var needsExpandedSpace by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
@@ -68,7 +69,7 @@ internal fun ComposerInputRow(
     var wasImeVisible by remember { mutableStateOf(false) }
     val keyboardDismissed = focused && wasImeVisible && !imeTargetVisible
     val showModelPicker = focused && !keyboardDismissed && !isVoiceListening
-    val expanded = !isVoiceListening && (editFocusKey != null || showModelPicker || (draft.isNotEmpty() && needsExpandedSpace))
+    val expanded = !isVoiceListening && (editFocusKey != null || showModelPicker || (editor.text.isNotEmpty() && needsExpandedSpace))
     LaunchedEffect(focused, imeTargetVisible) {
         if (!focused) {
             wasImeVisible = false
@@ -111,12 +112,8 @@ internal fun ComposerInputRow(
         ).clipToBounds().testTag("composer_input_row"),
         content = {
             ComposerTextField(
-                draft = draft,
-                onDraftChange = onDraftChange,
+                editor = editor,
                 isVoiceListening = isVoiceListening,
-                canSend = canSend,
-                isStreaming = isStreaming,
-                onSend = onSend,
                 minHeight = 36.dp,
                 topPadding = 8.dp,
                 onFocusChanged = { focused = it },
@@ -138,9 +135,9 @@ internal fun ComposerInputRow(
                 isStreaming = isStreaming,
                 isPreparingImage = isPreparingImage,
                 canSend = canSend,
-                onToggleVoice = onToggleVoice,
+                onToggleVoice = { publishDraft(); onToggleVoice() },
                 onPickImage = onPickImage,
-                onSend = onSend,
+                onSend = { publishDraft(); onSend() },
                 onStop = onStop,
                 modelLabel = modelLabel,
                 showModelPicker = showModelPicker && chipReady,
