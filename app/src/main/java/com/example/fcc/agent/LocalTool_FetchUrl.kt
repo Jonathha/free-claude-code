@@ -18,6 +18,10 @@ internal suspend fun LocalToolExecutor.executeFetchUrl(args: JsonObject): ToolEx
         if (method !in setOf("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE")) {
             return ToolExecutionResult(false, "Método HTTP não permitido.", stepTitle = "Método inválido")
         }
+        val responseFormat = (args["response_format"] as? kotlinx.serialization.json.JsonPrimitive)
+            ?.takeIf { it.isString }?.content ?: if ("response_format" in args) "" else "raw"
+        if (responseFormat !in setOf("raw", "text")) return ToolExecutionResult(false,
+            "response_format deve ser raw ou text.", stepTitle = "Formato inválido")
         val bodyText = args["body"]?.jsonPrimitiveOrNull()?.contentOrNull
         val rawHeaders = (args["headers"] as? JsonObject)?.mapNotNull { (name, value) ->
             value.jsonPrimitiveOrNull()?.contentOrNull?.let { name to it }
@@ -26,6 +30,9 @@ internal suspend fun LocalToolExecutor.executeFetchUrl(args: JsonObject): ToolEx
             rawHeaders.values.joinToString("\n") + "\n" + bodyText.orEmpty()
         ).map { it.value.removePrefix("{{secret:").removeSuffix("}}") }.toSet()
         val hasSecretPlaceholders = names.isNotEmpty()
+        if (responseFormat == "text" && (method != "GET" || bodyText != null || hasSecretPlaceholders))
+            return ToolExecutionResult(false, "response_format=text somente em GET público sem corpo ou credenciais do cofre; use raw.",
+                stepTitle = "Formato incompatível")
         val resolved = if (hasSecretPlaceholders) {
             val target = url.toHttpUrlOrNull()
             if (target == null || !target.isHttps || target.port != 443 || target.fragment != null ||
@@ -51,5 +58,5 @@ internal suspend fun LocalToolExecutor.executeFetchUrl(args: JsonObject): ToolEx
         }
 
         if (hasSecretPlaceholders) currentCoroutineContext().ensureActive()
-        return performFetchUrlRequest(url, method, hasSecretPlaceholders, resolved)
+        return performFetchUrlRequest(url, method, hasSecretPlaceholders, resolved, responseFormat == "text")
     }

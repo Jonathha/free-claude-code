@@ -248,7 +248,7 @@ object LocalToolRegistry {
             put("name", "fetch_url")
             put(
                 "description",
-                "Faz uma requisição HTTP/HTTPS e retorna status, final_url, content_type e body (truncado). Para usar credenciais, coloque {{secret:NOME}} somente em headers ou body: o app injeta o valor apenas em HTTPS para hosts autorizados e redige valores nas respostas. Quando houver placeholders, a interface pede permissão para uma única requisição e redirecionamentos não são seguidos."
+                "Faz uma requisição HTTP/HTTPS e retorna status, final_url, content_type e body (truncado). response_format=text extrai conteúdo legível de páginas HTML em GET público; raw (padrão) preserva HTML original, código, RSS e respostas de APIs. Para usar credenciais, coloque {{secret:NOME}} somente em headers ou body: o app injeta o valor apenas em HTTPS para hosts autorizados e redige valores nas respostas. Quando houver placeholders, a interface pede permissão para uma única requisição e redirecionamentos não são seguidos."
             )
             put("input_schema", buildJsonObject {
                 put("type", "object")
@@ -268,6 +268,14 @@ object LocalToolRegistry {
                     put("body", buildJsonObject {
                         put("type", "string")
                         put("description", "Corpo da requisição (opcional). Placeholders {{secret:NOME}} são substituídos apenas para hosts HTTPS autorizados.")
+                    })
+                    put("response_format", buildJsonObject {
+                        put("type", "string")
+                        put("enum", buildJsonArray {
+                            add(kotlinx.serialization.json.JsonPrimitive("raw"))
+                            add(kotlinx.serialization.json.JsonPrimitive("text"))
+                        })
+                        put("description", "raw (padrão) mantém o corpo original; text para GET público sem corpo nem placeholders, extrai conteúdo HTML, título e metadados disponíveis.")
                     })
                 })
                 put("required", buildJsonArray { add(kotlinx.serialization.json.JsonPrimitive("url")) })

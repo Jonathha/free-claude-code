@@ -5,24 +5,43 @@ import android.util.Xml
 import kotlinx.serialization.json.*
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
-import okhttp3.Request
+import java.util.concurrent.TimeUnit
 import org.xmlpull.v1.XmlPullParser
 import java.io.InputStream
 
 internal fun LocalToolExecutor.executeWebSearch(args: JsonObject): ToolExecutionResult {
     val query = (args["query"] as? JsonPrimitive)?.takeIf { it.isString }?.content.orEmpty().trim()
-    if (query.isBlank() || query.length > 600 || query.split(Regex("\\s+")).size > 75)
+    val mode = (args["mode"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: "web"
+    val daysArg = args["days"] as? JsonPrimitive
+    val days = daysArg?.intOrNull ?: 1
+    val provider = (args["provider"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: "auto"
+    if (mode !in setOf("web", "news") || ("mode" in args && (args["mode"] as? JsonPrimitive)?.isString != true) ||
+        ("days" in args && (daysArg == null || daysArg.isString || daysArg.intOrNull == null || days !in 1..30 || mode != "news")) ||
+        ("provider" in args && (mode != "web" || (args["provider"] as? JsonPrimitive)?.isString != true || provider !in setOf("auto", "bing", "duckduckgo"))))
+        return ToolExecutionResult(false, "Use mode web ou news; days (1..30) somente para news; provider auto, bing ou duckduckgo somente para web.", stepTitle = "Pesquisa inválida")
+    if ((query.isBlank() && mode != "news") || query.length > 600 || query.split(Regex("\\s+")).size > 75)
         return ToolExecutionResult(false, "Consulta vazia ou acima do limite de pesquisa.", stepTitle = "Pesquisa inválida")
     if (secretRedactor.redact(query) != query || LOCAL_TOOL_SECRET_PLACEHOLDER_PATTERN.containsMatchIn(query))
         return ToolExecutionResult(false, "Não envie credenciais em consultas públicas.", stepTitle = "Pesquisa bloqueada")
+    if (mode == "news") return executeNewsSearch(query, days)
+    if (provider == "duckduckgo") return executeAlternateWebSearch(query)
+    val primary = executeBingWebSearch(query)
+    if (primary.ok || provider == "bing") return primary
+    val alternate = executeAlternateWebSearch(query)
+    return if (alternate.ok) alternate else alternate.copy(output = primary.output + "\n" + alternate.output)
+}
+
+private fun LocalToolExecutor.executeBingWebSearch(query: String): ToolExecutionResult {
     val url = "https://www.bing.com/search".toHttpUrl().newBuilder()
         .addQueryParameter("q", query).addQueryParameter("format", "rss").build()
     return runCatching {
-        val request = Request.Builder().url(url).header("Accept", "application/rss+xml, application/xml, text/xml").build()
-        http.newCall(request).execute().use { response ->
+        val request = publicRssRequest(url)
+        http.newCall(request).apply { timeout().timeout(15, TimeUnit.SECONDS) }.execute().use { response ->
             if (!response.isSuccessful) return@use ToolExecutionResult(false,
                 "Pesquisa retornou HTTP ${response.code}. Use outra fonte pública.", stepTitle = "Falha na pesquisa")
-            val results = response.peekBody(512 * 1024L).byteStream().use(::parseWebSearchRss)
+            val results = response.peekBody(512 * 1024L).byteStream().use { parseWebSearchRss(it, maxResults = 12) }
+            if (results.isEmpty()) return@use ToolExecutionResult(false,
+                "A busca web não retornou resultados. Refine os termos ou consulte outra fonte pública com fetch_url; para notícias use mode=news.", stepTitle = "Pesquisa sem resultados")
             ToolExecutionResult(true, results.toString(), stepTitle = "Pesquisa concluída",
                 stepDetail = "${results.size} resultado(s)")
         }
@@ -30,7 +49,7 @@ internal fun LocalToolExecutor.executeWebSearch(args: JsonObject): ToolExecution
         stepTitle = "Erro de pesquisa") }
 }
 
-internal fun parseWebSearchRss(input: InputStream): JsonArray {
+internal fun parseWebSearchRss(input: InputStream, maxResults: Int = 8, fallbackSource: String? = null): JsonArray {
     val parser = Xml.newPullParser()
     parser.setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL, false)
     parser.setInput(input, null)
@@ -44,8 +63,11 @@ internal fun parseWebSearchRss(input: InputStream): JsonArray {
             when {
                 parser.depth == 2 && parser.name == "channel" -> channelSeen = true
                 channelSeen && parser.depth == 3 && parser.name == "item" -> item = mutableMapOf()
-                parser.depth == 4 && item != null && parser.name in fields ->
-                    item[parser.name] = parser.nextText().trim()
+                parser.depth == 4 && item != null && parser.name in fields -> {
+                    val field = parser.name
+                    if (field == "source") parser.getAttributeValue(null, "url")?.let { item["source_url"] = it }
+                    item[field] = parser.nextText().trim()
+                }
             }
         } else if (parser.eventType == XmlPullParser.END_TAG && parser.depth == 3 && parser.name == "item") {
             val entry = item
@@ -55,10 +77,12 @@ internal fun parseWebSearchRss(input: InputStream): JsonArray {
                 put("title", entry["title"].orEmpty().take(300))
                 put("description", webSearchSnippet(entry["description"].orEmpty()))
                 entry["pubDate"]?.takeIf(String::isNotBlank)?.let { put("published_at", it.take(100)) }
-                entry["source"]?.takeIf(String::isNotBlank)?.let { put("source", it.take(160)) }
+                (entry["source"]?.takeIf(String::isNotBlank) ?: fallbackSource)?.let { put("source", it.take(160)) }
+                entry["source_url"]?.toHttpUrlOrNull()?.let { put("source_url", it.toString()) }
+                if (isNewsAggregatorLink(link)) put("link_kind", "aggregator")
             })
             item = null
-            if (results.size == 8) break
+            if (results.size >= maxResults) break
         }
     }
     require(channelSeen)

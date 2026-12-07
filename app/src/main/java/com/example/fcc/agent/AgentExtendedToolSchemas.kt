@@ -4,8 +4,14 @@ import kotlinx.serialization.json.*
 
 internal fun extendedAgentToolSchemas(): List<JsonObject> = listOf(
     agentToolSchema("web_search",
-        "Pesquisa páginas públicas na internet via RSS público, sem chave de API nem cadastro. Retorna títulos, URLs e trechos reais. Não envie dados privados na consulta.",
-        mapOf("query" to stringSchema()), listOf("query")),
+        "Pesquisa pública sem chave nem cadastro. mode=web (padrão) para documentação e busca geral (Bing RSS e alternativa HTML pública DuckDuckGo); mode=news para notícias com data de publicação e filtro de dias. Para manchetes gerais em news, query pode ser vazia; para um tema, informe termos específicos. Não envie dados privados.",
+        mapOf("query" to stringSchema(),
+            "mode" to buildJsonObject { put("type", "string"); put("enum", JsonArray(listOf("web", "news").map(::JsonPrimitive))) },
+            "provider" to buildJsonObject { put("type", "string"); put("enum", JsonArray(listOf("auto", "bing", "duckduckgo").map(::JsonPrimitive)))
+                put("description", "Somente web: auto (padrão) tenta Bing e alternativa em caso de falha; duckduckgo para verificar outra fonte quando os resultados Bing forem irrelevantes.") },
+            "days" to buildJsonObject { put("type", "integer"); put("minimum", 1); put("maximum", 30)
+                put("description", "Somente news: últimas N janelas de 24h (padrão 1). Para hoje, confira o dia local nos resultados.") }),
+        listOf("query")),
     agentToolSchema("git_clone",
         "Clona um repositório HTTPS público para um caminho novo no workspace. Requer git instalado e terminal autorizado; não recebe credenciais. Não substitua por fetch_url de um ZIP: essa ferramenta só lê uma amostra da resposta.",
         mapOf("url" to stringSchema(), "path" to stringSchema()), listOf("url", "path")),

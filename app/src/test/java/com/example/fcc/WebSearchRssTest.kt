@@ -27,6 +27,7 @@ class WebSearchRssTest {
         assertEquals("Um fato confirmado.", result.getValue("description").jsonPrimitive.content)
         assertEquals("Sat, 05 Dec 2026 18:35:00 -0300", result.getValue("published_at").jsonPrimitive.content)
         assertEquals("Redação", result.getValue("source").jsonPrimitive.content)
+        assertEquals("https://example.com/", result.getValue("source_url").jsonPrimitive.content)
     }
 
     @Test
@@ -38,6 +39,17 @@ class WebSearchRssTest {
         assertEquals("Texto simples", result.getValue("description").jsonPrimitive.content)
         assertFalse(result.containsKey("published_at"))
         assertFalse(result.containsKey("source"))
+    }
+
+    @Test
+    fun labelsAggregatorWithoutInventingPublisherArticleUrl() {
+        val result = parse("""
+            <item><title>Fato - Jornal</title><link>https://news.google.com/rss/articles/CBMiExemplo</link>
+                <description>Manchete</description><source url="https://example.com">Jornal</source></item>
+        """)
+        assertEquals("aggregator", result.getValue("link_kind").jsonPrimitive.content)
+        assertEquals("https://news.google.com/rss/articles/CBMiExemplo", result.getValue("url").jsonPrimitive.content)
+        assertFalse(result.containsKey("published_at"))
     }
 
     private fun parse(item: String) =

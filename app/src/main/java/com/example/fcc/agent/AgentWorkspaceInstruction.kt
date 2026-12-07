@@ -23,9 +23,7 @@ internal fun LocalToolExecutor.workspaceInstruction(readOnly: Boolean = false): 
     else {
         appendLine("Para publicar uma prévia de HTML autocontido já salvo, use publish_preview com title e path (sem html/filename).")
         if (isAgentTerminalAvailable()) {
-            appendLine("Terminal disponível. Para temporários no shell local, use ${'
-}
-}TMPDIR; não presuma /tmp nem /mnt/data. As ferramentas de arquivo continuam limitadas ao workspace.")
+            appendLine("Terminal disponível. Para temporários no shell local, use \$TMPDIR; não presuma /tmp nem /mnt/data. As ferramentas de arquivo continuam limitadas ao workspace.")
         } else appendLine("Terminal indisponível nesta sessão. Use as ferramentas declaradas de arquivo e rede, sem contornar o bloqueio.")
     }
 }
