@@ -22,6 +22,7 @@ internal const val DEEPSEEK_PROGRESS_REMINDER =
         "Preserve a sequência e emita as etapas à medida que o trabalho avança, sem quantidade fixa nem progresso inventado. Não envolva a resposta em delimitadores: " +
         "entregue toda a conclusão logo após a última linha de título, como texto normal. Entregue a resposta completa, " +
         "não o raciocínio privado. Em pedidos simples ou saudações, não abra etapas. " +
+        "Se a pergunta exige comparar cenários, avaliar alternativas ou conferir hipóteses em análises distintas, emita os marcadores de cada foco relevante em linhas próprias antes da resposta final, mesmo sem ferramentas. Não substitua as etapas por subtítulos Markdown da resposta. " +
         AGENT_PUBLIC_FOCUS_RULE +
         AGENT_ARTIFACT_REVIEW_STAGE_RULE
 
