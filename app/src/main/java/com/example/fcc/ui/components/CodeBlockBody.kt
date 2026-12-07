@@ -18,6 +18,7 @@ import com.example.ui.theme.MonoTextStyle
 
 @Composable
 internal fun CodeBlockBody(block: MarkdownBlock.CodeBlock, colors: FccSemanticColors) {
+    val streaming = LocalMarkdownStreaming.current
     val chunker = remember { CodeBlockChunks() }
     Box(
         modifier = Modifier
@@ -27,7 +28,10 @@ internal fun CodeBlockBody(block: MarkdownBlock.CodeBlock, colors: FccSemanticCo
     ) {
         SelectionContainer {
             val code = block.code.ifEmpty { if (block.isOpenStream) " " else "" }
-            val chunks = remember(code) { chunker.update(code) }
+            val chunks = remember(code, streaming, block.isOpenStream) {
+                if (streaming || block.isOpenStream) chunker.update(code)
+                else cachedFinishedCodeChunks(code)
+            }
             Column {
                 chunks.forEachIndexed { index, chunk ->
                     val trim = when {
@@ -62,6 +66,12 @@ private fun CodeBlockText(
     )
 }
 
+
+private val finishedCodeChunks = LruMemo<String, List<String>>(maxEntries = 24)
+
+internal fun cachedFinishedCodeChunks(code: String): List<String> =
+    if (code.length > 128_000) CodeBlockChunks().update(code)
+    else finishedCodeChunks.getOrPut(code) { CodeBlockChunks().update(code) }
 
 private class CodeBlockChunks {
     private var previous = ""

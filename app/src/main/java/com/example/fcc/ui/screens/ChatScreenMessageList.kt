@@ -13,7 +13,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
@@ -25,6 +26,10 @@ import com.example.fcc.ui.components.prewarmChatMarkdown
 import com.example.ui.theme.LocalFccColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.yield
 import kotlinx.coroutines.withContext
 
 @Composable
@@ -39,34 +44,41 @@ internal fun ColumnScope.ChatScreenMessageList(
     onSelectText: (String) -> Unit = {},
     onEditMessage: ((String) -> Unit)? = null,
 ) {
-    // Parse finished answers off the main thread so scrolling them back into view is only cache lookups.
-    // Keyed on what changes when answers finish or the conversation switches, not on every streamed token.
+    // Warm nearby finished messages off the UI thread, not just the newest answers.
     val colors = LocalFccColors.current
+    val latestMessages = rememberUpdatedState(messages)
     LaunchedEffect(
+        listState,
         messages.size,
         messages.firstOrNull()?.id,
+        messages.lastOrNull()?.id,
         messages.lastOrNull()?.isStreaming,
         colors.panelStrong,
         colors.textStrong,
     ) {
-        val snapshot = messages
-        withContext(Dispatchers.Default) {
-            // Newest first: those are the ones on screen right after opening a conversation.
-            var warmed = 0
-            for (msg in snapshot.asReversed()) {
-                ensureActive()
-                if (msg.role == "user" || msg.isStreaming || msg.isError) continue
-                if (warmed++ >= 12) break
-                buildAssistantTimeline(msg.text, msg.agentSteps).forEach { item ->
+        snapshotFlow {
+            val visible = listState.layoutInfo.visibleItemsInfo
+            val first = visible.firstOrNull()?.index
+            val last = visible.lastOrNull()?.index
+            if (first != null && last != null) first..last else null
+        }.filterNotNull().conflate().collect { visible ->
+            val snapshot = latestMessages.value
+            withContext(Dispatchers.Default) {
+                for (index in chatWarmupIndices(snapshot.size, visible.first, visible.last)) {
                     ensureActive()
-                    if (item is AssistantTimelineItem.Text) {
-                        prewarmChatMarkdown(item.text, colors.panelStrong, colors.textStrong)
+                    val msg = snapshot[index]
+                    if (msg.role == "user" || msg.isStreaming || msg.isError) continue
+                    cachedAssistantTimeline(msg.text, msg.agentSteps).forEach { item ->
+                        ensureActive()
+                        if (item is AssistantTimelineItem.Text) {
+                            prewarmChatMarkdown(item.text, colors.panelStrong, colors.textStrong)
+                        }
                     }
+                    yield()
                 }
             }
         }
     }
-    val recentPrompts = remember(listState, messages.firstOrNull()?.id) { RecentPromptItems() }
     val firstId = messages.firstOrNull()?.id
     val lastUserId = messages.lastOrNull { it.role == "user" }?.id
     // Reposiciona somente ao abrir a conversa ou enviar outra mensagem, nunca por token.
@@ -101,7 +113,6 @@ internal fun ColumnScope.ChatScreenMessageList(
                     .fillMaxWidth()
             ) {
                 if (msg.role == "user") {
-                    recentPrompts.RetainItem(msg.id)
                     UserChatBubble(
                         message = msg,
                         onSelectText = onSelectText,

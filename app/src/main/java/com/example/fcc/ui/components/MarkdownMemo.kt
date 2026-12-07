@@ -13,7 +13,7 @@ import androidx.compose.ui.text.AnnotatedString
  *
  * Streaming text is never stored here: it changes every token and would only evict finished entries.
  */
-private class LruMemo<K : Any, V : Any>(private val maxEntries: Int) {
+internal class LruMemo<K : Any, V : Any>(private val maxEntries: Int) {
     private val map = object : LinkedHashMap<K, V>(maxEntries, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<K, V>?): Boolean = size > maxEntries
     }
@@ -80,7 +80,10 @@ internal fun prewarmChatMarkdown(text: String, codeBg: Color, codeFg: Color) {
             is MarkdownBlock.Quote -> warmInlineWithSources(block.text)
             is MarkdownBlock.BulletList -> block.items.forEach(::warmInlineWithSources)
             is MarkdownBlock.NumberedList -> block.items.forEach { warmInlineWithSources(it.second) }
-            is MarkdownBlock.Divider, is MarkdownBlock.CodeBlock -> Unit
+            is MarkdownBlock.CodeBlock -> {
+                if (!block.isOpenStream) cachedFinishedCodeChunks(block.code)
+            }
+            is MarkdownBlock.Divider -> Unit
         }
     }
 }

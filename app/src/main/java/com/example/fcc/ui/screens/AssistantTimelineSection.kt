@@ -13,6 +13,7 @@ import com.example.fcc.agent.AgentStepStatus
 import com.example.fcc.ui.ChatUiMessage
 import com.example.fcc.ui.components.AgentBackgroundStatusBar
 import com.example.fcc.ui.components.ChatMarkdownContent
+import com.example.fcc.ui.components.LruMemo
 
 internal sealed interface AssistantTimelineItem {
     data class Text(val text: String) : AssistantTimelineItem
@@ -57,13 +58,20 @@ internal fun buildAssistantTimeline(
     return items
 }
 
+private data class TimelineKey(val text: String, val steps: List<AgentStepRecord>)
+private val assistantTimelineMemo = LruMemo<TimelineKey, List<AssistantTimelineItem>>(maxEntries = 32)
+
+internal fun cachedAssistantTimeline(text: String, steps: List<AgentStepRecord>): List<AssistantTimelineItem> =
+    assistantTimelineMemo.getOrPut(TimelineKey(text, steps)) { buildAssistantTimeline(text, steps) }
+
 @Composable
 internal fun AssistantTimelineSection(
     message: ChatUiMessage,
     onOpenSummary: () -> Unit,
 ) {
-    val items = remember(message.text, message.agentSteps) {
-        buildAssistantTimeline(message.text, message.agentSteps)
+    val items = remember(message.text, message.agentSteps, message.isStreaming) {
+        if (message.isStreaming) buildAssistantTimeline(message.text, message.agentSteps)
+        else cachedAssistantTimeline(message.text, message.agentSteps)
     }
     // O estado ativo só aparece quando existe atividade registrada.
     val showTail = message.isStreaming &&
