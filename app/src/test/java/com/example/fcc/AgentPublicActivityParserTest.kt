@@ -1,5 +1,7 @@
 package com.example.fcc
 
+import com.example.fcc.agent.AGENT_EFFORT_GUIDE
+import com.example.fcc.agent.DEEPSEEK_AGENT_EFFORT_GUIDE
 import com.example.fcc.agent.AgentPublicActivityParser
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -85,6 +87,57 @@ class AgentPublicActivityParserTest {
         check(input, "Resultado", listOf("Avaliando entradas", "Conferindo precedência", "Revisando erros"))
         check("[[FCC_WORK_BEGIN]]\n" + input.substringBefore("Resultado") + "[[FCC_WORK_END]]\nResultado",
             "Resultado", listOf("Avaliando entradas", "Conferindo precedência", "Revisando erros"))
+    }
+
+    @Test fun promptExampleContainsWorkInEveryStageAndOnlyFinalTextIsVisible() {
+        for (guide in listOf(AGENT_EFFORT_GUIDE, DEEPSEEK_AGENT_EFFORT_GUIDE)) {
+            val lines = guide.lines()
+            val begin = lines.indexOf("[[FCC_WORK_BEGIN]]")
+            val end = lines.indexOf("[[FCC_WORK_END]]")
+            check(begin >= 0 && end > begin)
+            assertEquals(1, lines.count { it == "[[FCC_WORK_BEGIN]]" })
+            assertEquals(1, lines.count { it == "[[FCC_WORK_END]]" })
+            val input = lines.subList(begin, end + 1).joinToString("\n") + "\nResposta final"
+            for (size in 1..input.length) {
+                val parser = AgentPublicActivityParser()
+                val visible = StringBuilder()
+                val notes = linkedMapOf<String, StringBuilder>()
+                val events = mutableListOf<String>()
+                var active: String? = null
+                val onText: (String) -> Unit = { visible.append(it) }
+                val onActivity: (String) -> Unit = { title ->
+                    check(active == null)
+                    active = title
+                    notes[title] = StringBuilder()
+                    events += "open:$title"
+                }
+                val onDone: () -> Unit = {
+                    active?.let { title ->
+                        check(notes.getValue(title).isNotBlank())
+                        events += "close:$title"
+                    }
+                    active = null
+                }
+                val onWork: (String) -> Unit = { chunk ->
+                    val title = active
+                    if (title == null) check(chunk.isBlank())
+                    else notes.getValue(title).append(chunk)
+                }
+                input.chunked(size).forEach {
+                    parser.accept(it, onText, onActivity, onDone = onDone, onWork = onWork)
+                }
+                assertEquals(false, parser.finish(onText, onActivity, onDone = onDone, onWork = onWork))
+                assertEquals("Resposta final", visible.toString())
+                assertEquals(listOf(
+                    "open:Definindo a aparência da água", "close:Definindo a aparência da água",
+                    "open:Desenvolvendo o movimento das ondas", "close:Desenvolvendo o movimento das ondas",
+                ), events)
+                assertEquals("A superfície utilizará transparência, reflexos e variações de profundidade para representar a água de maneira natural.\n",
+                    notes.getValue("Definindo a aparência da água").toString())
+                assertEquals("Combinar ondas com amplitudes e velocidades diferentes para evitar movimentos repetitivos. Atualizar as normais da superfície durante a animação.\n",
+                    notes.getValue("Desenvolvendo o movimento das ondas").toString())
+            }
+        }
     }
 
     @Test fun incompleteWorkNeverLeaksIntoAnswer() {

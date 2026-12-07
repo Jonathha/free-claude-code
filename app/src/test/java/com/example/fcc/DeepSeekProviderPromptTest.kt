@@ -60,12 +60,19 @@ class DeepSeekProviderPromptTest {
         val high = request(ReasoningPreference.HIGH)
         val initial = buildDeepSeekWebPrompt(high)
         assertTrue(initial.contains(DEEPSEEK_PROGRESS_REMINDER))
+        assertTrue(initial.contains("[[FCC_WORK_BEGIN]]"))
+        assertTrue(initial.contains("[[FCC_WORK_END]]"))
+        assertEquals(1, initial.split("Exemplo de protocolo (adapte títulos e conteúdo ao pedido):").size - 1)
         assertTrue(initial.contains("antes da primeira ferramenta"))
         assertTrue(initial.contains("Refinamentos do mesmo foco"))
         assertTrue(initial.contains("conteúdo efetivamente gravado"))
         val follow = buildDeepSeekWebFollowUp(turns, instructionBlocks =
             deepSeekAgentInstructionBlocks(high, includeEffortGuide = false))
         assertTrue(follow.contains(DEEPSEEK_PROGRESS_REMINDER))
+        assertTrue(follow.contains("[[FCC_WORK_BEGIN]]"))
+        assertTrue(follow.contains("[[FCC_WORK_END]]"))
+        assertTrue(follow.contains("Não gere blocos vazios"))
+        assertFalse(follow.contains("Exemplo de protocolo (adapte títulos e conteúdo ao pedido):"))
         assertTrue(follow.contains("antes da primeira ferramenta"))
         assertTrue(follow.contains("Refinamentos do mesmo foco"))
         assertTrue(follow.contains("se a etapa de criação já estiver encerrada"))
@@ -76,7 +83,9 @@ class DeepSeekProviderPromptTest {
         val fullFollow = buildDeepSeekWebFollowUp(turns, instructionBlocks =
             deepSeekAgentInstructionBlocks(high, includeEffortGuide = true))
         assertEquals(1, fullFollow.split(DEEPSEEK_PROGRESS_REMINDER).size - 1)
-        assertFalse(fullFollow.contains("[[FCC_WORK_BEGIN]]"))
+        assertTrue(fullFollow.contains("[[FCC_WORK_BEGIN]]"))
+        assertTrue(fullFollow.contains("[[FCC_WORK_END]]"))
+        assertEquals(1, fullFollow.split("Exemplo de protocolo (adapte títulos e conteúdo ao pedido):").size - 1)
         assertTrue(fullFollow.contains("[[FCC_ACTIVITY_UPDATE:"))
 
         val offFollow = buildDeepSeekWebFollowUp(turns, instructionBlocks =
