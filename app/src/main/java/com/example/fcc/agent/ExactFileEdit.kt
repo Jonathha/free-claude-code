@@ -29,6 +29,7 @@ internal fun replaceExactFileText(
 
 internal fun exactEditWithLineEndings(
     text: String, old: String, replacement: String, all: Boolean, readRanges: List<IntRange>,
+    readOffsets: List<IntRange> = emptyList(),
 ): String {
     val useCrLf = text.contains("\r\n") && !text.replace("\r\n", "").contains('\n') && !old.contains('\r')
     val match = if (useCrLf) old.replace("\n", "\r\n") else old
@@ -49,8 +50,14 @@ internal fun exactEditWithLineEndings(
         val joinsNextLine = end < text.length && atLineEnd &&
             result.lastOrNull() != '\r' && result.lastOrNull() != '\n'
         val last = lineAt(if (joinsNextLine) end else end - 1)
-        require(readRanges.any { first in it && last in it }) {
-            "Leia as linhas $first..$last com read_file antes de editar esse trecho."
+        val lastOffset = if (joinsNextLine) {
+            val nextBreak = text.indexOfAny(charArrayOf('\r', '\n'), end)
+            if (nextBreak < 0) text.lastIndex else nextBreak +
+                (if (text[nextBreak] == '\r' && text.getOrNull(nextBreak + 1) == '\n') 1 else 0)
+        } else end - 1
+        require(readRanges.any { first in it && last in it } ||
+            readOffsets.any { start in it && lastOffset in it }) {
+            "Leia as linhas $first..$last com read_file (ou start_char=$start para linha extensa) antes de editar esse trecho."
         }
     }
 }

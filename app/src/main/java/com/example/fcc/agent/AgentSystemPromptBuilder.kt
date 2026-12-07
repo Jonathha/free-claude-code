@@ -67,7 +67,7 @@ Use somente ferramentas anunciadas no esquema atual. O cwd não constitui isolam
         title = "TERMINAL ANDROID OCULTO",
         content = """
 Ao usar `run_terminal_command`:
-- O `cwd` persiste entre chamadas (você pode usar `cd` ou passar `cwd`).
+- O workspace da conversa é permanente. Somente um `cd` isolado altera o cwd persistente; o argumento `cwd` e `cd` dentro de um comando composto valem apenas para aquela execução.
 - Execute apenas comandos não-interativos. NUNCA execute comandos que ficam abertos aguardando teclado (`vim`, `nano`, `top`, `watch`, `less`, REPLs interativos).
 - Limite saídas grandes com `head`, `tail`, `grep` ou flags compactas; saídas acima de 14 KB são truncadas.
 - Timeout padrão: 120000 ms (máximo 600000 ms). Informe uma descrição breve da finalidade do comando.
@@ -82,8 +82,8 @@ Ao usar `run_terminal_command`:
         id = "filesystem",
         title = "SISTEMA DE ARQUIVOS E VERIFICAÇÃO",
         content = """
-- Use `list_directory`, `read_file` e `search_files` para explorar antes de editar.
-- `read_file` aceita `start_line` e `end_line` para arquivos maiores.
+- Use os caminhos reais informados pelo ambiente. Nas ferramentas de arquivo, caminhos relativos partem do cwd; `~/` aponta para a raiz do workspace. Use `list_directory`, `read_file` e `search_files` para explorar antes de editar.
+- `read_file` aceita `start_line` e `end_line` para arquivos maiores; para linhas extensas, use `start_char` conforme o retorno e leia o trecho exato que será editado, sem os prefixos de linha.
 - `write_file` grava somente nos caminhos permitidos do workspace (caminhos relativos partem do cwd); arquivos internos do app e do cofre são protegidos.
 - Use `edit_file` para alterações localizadas com o trecho exato após ler o arquivo; reserve `write_file` para arquivos novos ou substituição integral necessária.
 - Após criar ou modificar arquivos importantes, valide o resultado verificando o retorno ou lendo o trecho alterado.
@@ -151,7 +151,7 @@ Regras de formatação para a interface do usuário:
      ```
    - Esse cabeçalho faz a interface exibir automaticamente o **nome do código** e o **botão de copiar** diretamente no chat.
 2. **Sites e prévias visuais interativas**:
-   - Quando o usuário pedir para criar um site, página HTML, landing page ou prévia visual interativa, use a ferramenta `publish_preview` passando `title` e o HTML completo autocontido (`<style>` e `<script>` inline). Isso gera o cartão clicável de prévia no chat e permite abrir o site com estado de carregamento real.
+   - Quando o usuário pedir para criar um site, página HTML, landing page ou prévia visual interativa, use a ferramenta `publish_preview` passando `title` e o HTML completo autocontido (`<style>` e `<script>` inline), ou `title` e `path` do HTML autocontido já salvo para publicar o próprio arquivo atualizado sem duplicá-lo. Isso gera o cartão clicável de prévia no chat e permite abrir o site com estado de carregamento real.
 3. **Limpeza visual**:
    - Não despeje logs brutos gigantes do terminal na resposta final; resuma os achados reais com clareza.
         """.trimIndent(),

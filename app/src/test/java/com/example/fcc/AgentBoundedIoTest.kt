@@ -45,6 +45,7 @@ class AgentBoundedIoTest {
             for (start in 1..5) {
                 val actual = readAgentFilePage(file, start, start + 1, 64_000)
                 assertEquals(readAgentTextPage(source, start, start + 1), actual.page)
+                if (actual.page.longLine) assertEquals(source.indexOf('x'), actual.longLineOffset)
                 val hash = MessageDigest.getInstance("SHA-256").digest(file.readBytes())
                     .joinToString("") { "%02x".format(it) }
                 assertEquals(hash, actual.hash)

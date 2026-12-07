@@ -21,7 +21,7 @@ internal suspend fun AgentOrchestratorEngine.runSingleAgentTurn(
 ): TurnStep {
     val cfg = configProvider()
     val instructions = withAgentEngineeringGuidance(
-        agentEffortBlocks(cfg.reasoningPolicy) + agentInstructionBlocks(cfg, state.hasInvestigationResult),
+        agentEffortBlocks(cfg.reasoningPolicy) + toolExecutor.workspaceInstruction() + agentInstructionBlocks(cfg, state.hasInvestigationResult),
     )
     if (!deepSeekToolFormatRepair) compactActiveConversation(systemPrompt, toolsSchema, conversation, state, instructions)
     val requestPayload = buildAgentRequestPayload(

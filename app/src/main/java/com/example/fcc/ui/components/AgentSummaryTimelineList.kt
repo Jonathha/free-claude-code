@@ -2,6 +2,7 @@ package com.example.fcc.ui.components
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.material3.Text
@@ -15,12 +16,14 @@ import com.example.fcc.agent.AgentStepStatus
 @Composable
 internal fun AgentSummaryTimelineList(
     steps: List<AgentStepRecord>, isStreaming: Boolean, activePhase: AgentPhase, activePhaseLabel: String,
+    listState: LazyListState,
     onOpen: (AgentStepRecord) -> Unit,
 ) {
     val showTail = isStreaming && steps.none { it.status == AgentStepStatus.RUNNING } &&
         activePhase != AgentPhase.IDLE && activePhase != AgentPhase.STREAMING_FINAL &&
         activePhase != AgentPhase.COMPLETED && activePhase != AgentPhase.FAILED && activePhase != AgentPhase.CANCELLED
-    LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
+    LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 20.dp), state = listState,
+        contentPadding = PaddingValues(vertical = 8.dp)) {
         itemsIndexed(steps, key = { _, item -> item.id }) { idx, step ->
             val hasNext = idx < steps.lastIndex || showTail
             AgentSummaryTimelineRow(step, hasNext, isStreaming && step.status == AgentStepStatus.RUNNING, onOpen)

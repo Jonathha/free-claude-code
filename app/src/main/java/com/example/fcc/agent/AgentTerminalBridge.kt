@@ -33,6 +33,8 @@ class AgentTerminalBridge(
         context, configStore, assetExtractor, proxyServer, shizukuManager, workspaceDir, workspaceStateFile, directory,
     )
 
+    internal val terminalAvailable: Boolean get() = !policy.secretVaultArtifactsPresent
+
     fun currentWorkingDirectory(): String = directory.currentWorkingDirectory()
 
     fun resetWorkingDirectory() = directory.resetWorkingDirectory()

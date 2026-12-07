@@ -40,13 +40,7 @@ internal class AgentTerminalWorkingDirectory(
     }
 
     fun resolveCandidateDir(base: File, rawPath: String): File? {
-        val expanded = if (rawPath == "~" || rawPath.startsWith("~/")) {
-            workspaceDir.absolutePath + rawPath.removePrefix("~")
-        } else {
-            rawPath
-        }
-        val f = if (expanded.startsWith("/")) File(expanded) else File(base, expanded)
-        return runCatching { f.canonicalFile }.getOrNull()
+        return resolveWorkspaceFilePath(workspaceDir, base, rawPath)
     }
 
     fun parsePureCd(command: String): String? {

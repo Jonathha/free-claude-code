@@ -9,6 +9,8 @@ internal suspend fun LocalToolExecutor.executeCapabilities(): ToolExecutionResul
         val json = buildJsonObject {
             put("workspace_path", snap.workspacePath)
             put("current_working_dir", snap.currentWorkingDir)
+            put("terminal_available", isAgentTerminalAvailable())
+            terminalBridge.agentInternalDir?.let { put("terminal_tmp_dir", java.io.File(it, "tmp").absolutePath) }
             put("shizuku_ready", snap.shizukuReady)
             put("shizuku_status", snap.shizukuStatusLabel)
             if (snap.shizukuUid != null) put("shizuku_uid", snap.shizukuUid)

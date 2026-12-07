@@ -33,7 +33,8 @@ internal suspend fun LocalToolExecutor.executeTool(toolName: String, args: JsonO
         }
         val redact = secretRedactor.snapshot()
         result.copy(
-            output = redact(result.output),
+            output = redact(if (!result.ok && toolName in FILE_PATH_TOOLS)
+                result.output + "\n" + workspaceRecoveryHint() else result.output),
             stepTitle = redact(result.stepTitle),
             stepDetail = redact(result.stepDetail),
             fileDiff = result.fileDiff?.redact(redact),

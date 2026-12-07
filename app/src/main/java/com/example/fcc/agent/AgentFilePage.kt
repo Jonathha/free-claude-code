@@ -7,7 +7,7 @@ import java.security.DigestInputStream
 import java.security.MessageDigest
 import java.nio.charset.CodingErrorAction
 
-internal data class AgentFilePage(val page: AgentTextPage, val hash: String)
+internal data class AgentFilePage(val page: AgentTextPage, val hash: String, val longLineOffset: Int? = null)
 
 internal fun readAgentFilePage(file: File, start: Int, end: Int, maxBytes: Long, limit: Int = 15_000): AgentFilePage {
     val digest = MessageDigest.getInstance("SHA-256")
@@ -20,13 +20,16 @@ internal fun readAgentFilePage(file: File, start: Int, end: Int, maxBytes: Long,
     var lineOverflow = false
     var hasChars = false
     var skipLf = false
+    var offset = 0
+    var lineStartOffset = 0
+    var longLineOffset: Int? = null
     fun wanted() = !full && total + 1 in start..end
     fun finishLine() {
         total++
         if (!full && total in start..end) {
             val prefix = "$total: "
             if (lineOverflow || prefix.length + line.length + 1 > limit) {
-                full = true; longLine = true
+                full = true; longLine = true; longLineOffset = lineStartOffset
             } else if (out.length + prefix.length + line.length + 1 > limit) {
                 full = true
             } else {
@@ -49,9 +52,13 @@ internal fun readAgentFilePage(file: File, start: Int, end: Int, maxBytes: Long,
             if (count < 0) break
             for (i in 0 until count) {
                 val ch = chunk[i]
-                if (skipLf && ch == '\n') { skipLf = false; continue }
+                offset++
+                if (skipLf && ch == '\n') { skipLf = false; lineStartOffset = offset; continue }
                 skipLf = ch == '\r'
-                if (ch == '\r' || ch == '\n') finishLine() else {
+                if (ch == '\r' || ch == '\n') {
+                    finishLine()
+                    lineStartOffset = offset
+                } else {
                     hasChars = true
                     if (wanted()) { if (line.length < limit) line.append(ch) else lineOverflow = true }
                 }
@@ -60,5 +67,5 @@ internal fun readAgentFilePage(file: File, start: Int, end: Int, maxBytes: Long,
         if (hasChars) finishLine()
     }
     val hash = digest.digest().joinToString("") { "%02x".format(it) }
-    return AgentFilePage(AgentTextPage(out.toString(), last, total, longLine), hash)
+    return AgentFilePage(AgentTextPage(out.toString(), last, total, longLine), hash, longLineOffset)
 }

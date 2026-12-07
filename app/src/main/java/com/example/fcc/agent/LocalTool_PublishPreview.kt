@@ -12,6 +12,12 @@ internal fun LocalToolExecutor.executePublishPreview(args: JsonObject): ToolExec
         val title = args["title"]?.jsonPrimitiveOrNull()?.contentOrNull?.trim().orEmpty()
             .ifBlank { "Prévia" }
         val html = args["html"]?.jsonPrimitiveOrNull()?.contentOrNull.orEmpty()
+        val path = args["path"]?.jsonPrimitiveOrNull()?.contentOrNull?.trim().orEmpty()
+        if (path.isNotEmpty()) {
+            if ("html" in args || "filename" in args)
+                return ToolExecutionResult(false, "Use path ou html/filename, não ambos.", stepTitle = "Prévia inválida")
+            return publishExistingPreview(title, path)
+        }
         if (html.isBlank()) {
             return ToolExecutionResult(false, "Erro de validação: 'html' não pode estar vazio.", stepTitle = "Prévia inválida")
         }
@@ -26,7 +32,11 @@ internal fun LocalToolExecutor.executePublishPreview(args: JsonObject): ToolExec
             return ToolExecutionResult(false, "Caminho da prévia inválido.", stepTitle = "Prévia inválida")
         }
         return runCatching {
-            outFile.writeText(html, Charsets.UTF_8)
+            synchronized(fileReadVersions) {
+                outFile.writeText(html, Charsets.UTF_8)
+                if (outFile.length() <= MAX_EDITABLE_FILE_BYTES)
+                    fileReadVersions.record(outFile, html.toByteArray(Charsets.UTF_8), true)
+            }
             val artifact = PreviewArtifactRecord(
                 title = title,
                 filePath = outFile.absolutePath,

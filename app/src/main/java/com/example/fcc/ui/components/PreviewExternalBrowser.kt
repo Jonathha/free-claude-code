@@ -12,14 +12,12 @@ internal fun openArtifactInExternalBrowser(
     onError: (String) -> Unit,
 ) {
     runCatching {
-        val targetFile = File(artifact.filePath).let { f ->
-            if (f.exists() && f.isFile) f
-            else {
-                val previewsDir = File(context.filesDir, "workspace/previews").apply { mkdirs() }
-                File(previewsDir, "preview_${artifact.id.take(8)}.html").apply {
-                    writeText(htmlFallback, Charsets.UTF_8)
-                }
-            }
+        val previewsDir = File(context.filesDir, "workspace/previews").apply { mkdirs() }
+        val original = File(artifact.filePath)
+        val targetFile = if (original.isFile && com.example.fcc.agent.isWithinWorkspace(previewsDir, original)) original
+        else File(File(context.cacheDir, "external_previews").apply { mkdirs() },
+            "preview_${artifact.id.take(8)}.html").apply {
+            writeText(htmlFallback, Charsets.UTF_8)
         }
         val uri = FileProvider.getUriForFile(
             context,

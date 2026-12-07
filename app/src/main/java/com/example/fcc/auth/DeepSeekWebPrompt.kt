@@ -8,6 +8,7 @@ import com.example.fcc.agent.isAgentEffortLevelBlock
 import com.example.fcc.agent.AGENT_ENGINEERING_GUIDANCE
 import com.example.fcc.agent.AGENT_ENGINEERING_HEADER
 import com.example.fcc.agent.AGENT_INVESTIGATION_HEADER
+import com.example.fcc.agent.AGENT_WORKSPACE_HEADER
 import com.example.fcc.agent.DEEPSEEK_AGENT_EFFORT_GUIDE
 import com.example.fcc.agent.DEEPSEEK_PROGRESS_REMINDER
 import com.example.fcc.agent.AGENT_RESEARCH_HEADER
@@ -164,6 +165,7 @@ internal fun deepSeekAgentInstructionBlocks(
             AGENT_EFFORT_LEVEL_HEADER -> text.takeIf(::isAgentEffortLevelBlock)
             AGENT_CUSTOMIZATION_HEADER -> text
             AGENT_INVESTIGATION_HEADER -> text.takeIf { includeInvestigation }
+            AGENT_WORKSPACE_HEADER -> text
             else -> null
         }
     }

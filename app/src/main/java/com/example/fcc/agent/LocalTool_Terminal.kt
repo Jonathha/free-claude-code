@@ -42,6 +42,8 @@ internal suspend fun LocalToolExecutor.executeTerminal(args: JsonObject): ToolEx
         val payload = buildJsonObject {
             put("exit_code", res.exitCode)
             put("cwd", res.cwd)
+            put("workspace_path", terminalBridge.workspaceDir.absolutePath)
+            put("current_working_dir", terminalBridge.currentWorkingDirectory())
             put("used_shizuku", res.usedShizuku)
             if (res.uid != null) put("uid", res.uid)
             put("timed_out", res.timedOut)

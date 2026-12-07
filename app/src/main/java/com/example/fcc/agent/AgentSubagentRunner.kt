@@ -20,7 +20,8 @@ internal suspend fun AgentOrchestratorEngine.executeSubagent(args: JsonObject): 
     var hasInvestigationResult = false
     repeat(6) {
         throwIfTurnCancelled()
-        val instructions = agentInstructionBlocks(cfg, hasInvestigationResult, includeCustomization = false)
+        val instructions = listOf(toolExecutor.workspaceInstruction(readOnly = true)) +
+            agentInstructionBlocks(cfg, hasInvestigationResult, includeCustomization = false)
         if (estimateAnthropicTokens((listOf(system) + instructions).joinToString("\n"), tools, conversation) > budget)
             return subagentReport(false, "Limite de contexto atingido.", evidence)
         val payload = buildAgentRequestPayload(cfg.model, system, tools, conversation, instructions)

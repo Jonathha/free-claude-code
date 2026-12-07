@@ -24,7 +24,7 @@ object LocalToolRegistry {
             put("name", "run_terminal_command")
             put(
                 "description",
-                "Executa um comando shell não-interativo no terminal Android oculto do aplicativo e retorna stdout, stderr, exit_code e cwd. O diretório de trabalho persiste entre chamadas. O terminal local compartilha o UID do app: o cwd é lógico e não isola o sistema de arquivos; nunca acesse outros workspaces ou arquivos internos. Use apenas comandos reais e não-interativos."
+                "Executa um comando shell não-interativo no terminal Android oculto do aplicativo e retorna stdout, stderr, exit_code e cwd. Somente cd isolado altera o diretório persistente; cwd opcional vale para esta chamada. O terminal local compartilha o UID do app: o cwd é lógico e não isola o sistema de arquivos; nunca acesse outros workspaces ou arquivos internos. Use apenas comandos reais e não-interativos."
             )
             put("input_schema", buildJsonObject {
                 put("type", "object")
@@ -77,7 +77,7 @@ object LocalToolRegistry {
                 put("properties", buildJsonObject {
                     put("path", buildJsonObject {
                         put("type", "string")
-                        put("description", "Caminho absoluto ou relativo ao workspace.")
+                        put("description", "Caminho absoluto permitido, relativo ao diretório atual ou ~/ relativo à raiz do workspace.")
                     })
                     put("max_depth", buildJsonObject {
                         put("type", "integer")
@@ -91,14 +91,14 @@ object LocalToolRegistry {
             put("name", "read_file")
             put(
                 "description",
-                "Lê o conteúdo de um arquivo de texto de forma segura e paginada por linhas."
+                "Lê texto paginado por linhas. Para linha muito extensa, use start_char (posição UTF-16, base zero) e siga next_start_char. Os prefixos de numeração não fazem parte do arquivo."
             )
             put("input_schema", buildJsonObject {
                 put("type", "object")
                 put("properties", buildJsonObject {
                     put("path", buildJsonObject {
                         put("type", "string")
-                        put("description", "Caminho do arquivo.")
+                        put("description", "Caminho absoluto permitido, relativo ao diretório atual ou ~/ relativo à raiz do workspace.")
                     })
                     put("start_line", buildJsonObject {
                         put("type", "integer")
@@ -107,6 +107,10 @@ object LocalToolRegistry {
                     put("end_line", buildJsonObject {
                         put("type", "integer")
                         put("description", "Linha final (1-indexed). Padrão: 250.")
+                    })
+                    put("start_char", buildJsonObject {
+                        put("type", "integer")
+                        put("description", "Posição absoluta UTF-16, base zero, para ler até 12000 caracteres. Não combinar com start_line/end_line.")
                     })
                 })
                 put("required", buildJsonArray { add(kotlinx.serialization.json.JsonPrimitive("path")) })
@@ -124,7 +128,7 @@ object LocalToolRegistry {
                 put("properties", buildJsonObject {
                     put("path", buildJsonObject {
                         put("type", "string")
-                        put("description", "Caminho relativo ao diretório atual ou caminho absoluto.")
+                        put("description", "Caminho relativo ao diretório atual, ~/ relativo à raiz do workspace ou caminho absoluto permitido.")
                     })
                     put("content", buildJsonObject {
                         put("type", "string")
@@ -156,7 +160,7 @@ object LocalToolRegistry {
                     })
                     put("path", buildJsonObject {
                         put("type", "string")
-                        put("description", "Diretório raiz da busca (padrão: workspace).")
+                        put("description", "Diretório raiz da busca (padrão: diretório atual; use ~/ para a raiz do workspace).")
                     })
                     put("regex", buildJsonObject { put("type", "boolean"); put("description", "Interpreta query como expressão regular RE2 (sem lookaround ou backreferences). Padrão: false.") })
                     put("glob", buildJsonObject { put("type", "string"); put("description", "Filtro de nome de arquivo com * e ?. Padrão: *.") })
@@ -274,7 +278,7 @@ object LocalToolRegistry {
             put("name", "publish_preview")
             put(
                 "description",
-                "Publica uma página HTML/CSS/JS autocontida como prévia interativa para o usuário abrir diretamente na interface."
+                "Publica uma página HTML/CSS/JS autocontida como prévia interativa. Informe html para gerar uma nova prévia, ou path para publicar o arquivo HTML já salvo sem duplicá-lo."
             )
             put("input_schema", buildJsonObject {
                 put("type", "object")
@@ -289,12 +293,15 @@ object LocalToolRegistry {
                     })
                     put("filename", buildJsonObject {
                         put("type", "string")
-                        put("description", "Nome opcional do arquivo .html no workspace.")
+                        put("description", "Nome opcional da prévia criada a partir de html.")
+                    })
+                    put("path", buildJsonObject {
+                        put("type", "string")
+                        put("description", "Arquivo HTML autocontido existente no workspace; use em vez de html e filename.")
                     })
                 })
                 put("required", buildJsonArray {
                     add(kotlinx.serialization.json.JsonPrimitive("title"))
-                    add(kotlinx.serialization.json.JsonPrimitive("html"))
                 })
             })
         })

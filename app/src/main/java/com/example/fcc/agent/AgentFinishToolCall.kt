@@ -9,7 +9,12 @@ internal fun AgentOrchestratorEngine.finishToolCall(
     val toolCall = prepared.call
     val runningStep = prepared.runningStep
     val status = if (execResult.ok) AgentStepStatus.DONE else AgentStepStatus.ERROR
-    if (!execResult.ok) com.example.fcc.diagnostics.DiagnosticLog.record("WARN", "Agent", "Ferramenta falhou: " + toolCall.name.take(64).filter { it.isLetterOrDigit() || it == '_' })
+    if (!execResult.ok) {
+        val name = toolCall.name.take(64).filter { it.isLetterOrDigit() || it == '_' }
+        val reason = if (toolCall.name in FILE_PATH_TOOLS) execResult.stepTitle.take(80) else ""
+        com.example.fcc.diagnostics.DiagnosticLog.record("WARN", "Agent",
+            "Ferramenta falhou: " + name + reason.takeIf { it.isNotBlank() }?.let { " | $it" }.orEmpty())
+    }
     val isMemory = toolCall.name in PROJECT_MEMORY_TOOLS
     val title = completedActivityTitle(toolCall, runningStep, execResult)
     val finishedPath = if (isMemory) null else state.recordActivity(prepared.detail.copy(title = title,

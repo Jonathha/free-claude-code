@@ -2,6 +2,8 @@ package com.example.fcc.ui.components
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,6 +32,8 @@ fun AgentSummaryBottomSheet(
     val maxHeight = (screenHeight * 0.90f).dp
     val minHeight = (screenHeight * 0.44f).dp
     var selectedId by remember { mutableStateOf<String?>(null) }
+    val timelineState = rememberLazyListState()
+    val scrollBoundary = remember { AgentSummaryScrollBoundary() }
     val selected = steps.firstOrNull { it.id == selectedId && hasActivityDetails(it) }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -48,9 +52,10 @@ fun AgentSummaryBottomSheet(
                 onDismiss = onDismiss,
                 onBack = if (selectedId != null) ({ selectedId = null }) else null,
             )
-            AnimatedContent(targetState = selectedId, label = "agent_activity_navigation") { id ->
+            AnimatedContent(targetState = selectedId, modifier = Modifier.nestedScroll(scrollBoundary),
+                label = "agent_activity_navigation") { id ->
                 val step = steps.firstOrNull { it.id == id && hasActivityDetails(it) }
-                if (step == null) AgentSummaryTimelineList(steps, isStreaming, activePhase, activePhaseLabel) { selectedId = it.id }
+                if (step == null) AgentSummaryTimelineList(steps, isStreaming, activePhase, activePhaseLabel, timelineState) { selectedId = it.id }
                 else AgentSummaryDetail(step)
             }
         }
