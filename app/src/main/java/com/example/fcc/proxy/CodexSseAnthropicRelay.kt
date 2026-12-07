@@ -13,6 +13,7 @@ internal class CodexSseAnthropicRelay(
     internal val msgId = "msg_${UUID.randomUUID().toString().take(14)}"
     internal var blockIdx = -1
     internal var activeKind: String? = null
+    internal var activeSummaryPart: Pair<String?, String?>? = null
     internal var streamedAnyText = false
     internal var streamedAnyTool = false
     internal var stopReason = "end_turn"

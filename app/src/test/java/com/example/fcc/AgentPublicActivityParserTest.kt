@@ -78,6 +78,15 @@ class AgentPublicActivityParserTest {
         assertEquals("Resposta final", visible.toString())
     }
 
+    @Test fun distinctActivitiesWithinOneObjectiveRemainSeparateAcrossEveryChunkSize() {
+        val input = "[[FCC_ACTIVITY: Avaliando entradas]]\n[[FCC_ACTIVITY_DONE]]\n" +
+            "[[FCC_ACTIVITY: Conferindo precedência]]\n[[FCC_ACTIVITY_DONE]]\n" +
+            "[[FCC_ACTIVITY: Revisando erros]]\n[[FCC_ACTIVITY_DONE]]\nResultado"
+        check(input, "Resultado", listOf("Avaliando entradas", "Conferindo precedência", "Revisando erros"))
+        check("[[FCC_WORK_BEGIN]]\n" + input.substringBefore("Resultado") + "[[FCC_WORK_END]]\nResultado",
+            "Resultado", listOf("Avaliando entradas", "Conferindo precedência", "Revisando erros"))
+    }
+
     @Test fun incompleteWorkNeverLeaksIntoAnswer() {
         check("[[FCC_WORK_BEGIN]]\nNota incompleta\n[[FCC_ACTIVITY_UPDATE: parcial", "", emptyList())
     }

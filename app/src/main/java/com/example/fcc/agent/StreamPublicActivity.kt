@@ -7,12 +7,10 @@ internal fun StreamAccumulator.flushPublicActivityText(): Boolean =
 internal fun StreamAccumulator.reportPublicActivity(raw: String) {
     val title = toolExecutor.secretRedactor.redact(raw).trim().take(140)
     if (title.isBlank()) return
-    if (activePublicActivityId != null && activePublicActivityId == nativePublicActivityId) {
+    if (steps.lastOrNull()?.let { it.id == activePublicActivityId && it.title == title } == true) {
         nativePublicActivityId = null
-        updatePublicActivity(title)
         return
     }
-    if (steps.lastOrNull()?.let { it.id == activePublicActivityId && it.title == title } == true) return
     finishPublicActivity()
     val step = AgentStepRecord(
         title = title, toolName = "progress_note", textOffset = visibleText.length,

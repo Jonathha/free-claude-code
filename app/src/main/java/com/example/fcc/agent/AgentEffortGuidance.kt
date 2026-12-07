@@ -10,10 +10,11 @@ internal const val AGENT_EFFORT_LEVEL_HEADER = "## [ESFORÇO ATUAL]"
 
 internal const val DEEPSEEK_PROGRESS_REMINDER =
     "Em investigação, revisão ou execução longa, mostre progresso no próprio texto, mesmo sem ferramenta. " +
-        "Emita [[FCC_ACTIVITY: título concreto]] em linha própria. Se descobrir algo novo no mesmo foco, " +
-        "use [[FCC_ACTIVITY_UPDATE: descoberta ou decisão curta]] enquanto a etapa estiver aberta. " +
-        "Feche com [[FCC_ACTIVITY_DONE]] em linha própria ao avançar de fase; se precisar de outro bloco, " +
-        "abra outro FCC_ACTIVITY. As únicas linhas especiais são as de título acima. Não envolva a resposta em delimitadores: " +
+        "Emita [[FCC_ACTIVITY: título concreto]] em linha própria ao iniciar uma etapa real de análise. " +
+        "Quando examinar outro aspecto, descobrir algo relevante, reconsiderar uma decisão ou revisar a solução, " +
+        "feche com [[FCC_ACTIVITY_DONE]] e abra outro FCC_ACTIVITY em linha própria, mesmo no mesmo objetivo e sem ferramentas. " +
+        "Use [[FCC_ACTIVITY_UPDATE: título refinado]] apenas para corrigir ou esclarecer o título da própria etapa, nunca para substituir uma etapa por outra. " +
+        "Preserve a sequência e emita as etapas à medida que o trabalho avança, sem quantidade fixa nem progresso inventado. Não envolva a resposta em delimitadores: " +
         "entregue toda a conclusão logo após a última linha de título, como texto normal. Entregue a resposta completa, " +
         "não o raciocínio privado. Em pedidos simples ou saudações, não abra etapas."
 
@@ -28,20 +29,26 @@ private val agentEffortLevels = """
 """.trimIndent()
 
 internal val DEEPSEEK_AGENT_EFFORT_GUIDE = "$agentEffortLevels\n" + """
-    Mostre trabalho em curso e descobertas confirmadas em linhas separadas de progresso. Use títulos no idioma do usuário, até 140 caracteres, sem colchetes ou alegações não verificadas. Preserve etapas anteriores: crie uma nova só quando mudar de objetivo, não por ferramenta, token ou retomada.
+    Mostre trabalho em curso e descobertas confirmadas em linhas separadas de progresso. Use títulos no idioma do usuário, até 140 caracteres, sem colchetes ou alegações não verificadas. Preserve etapas anteriores: crie um novo bloco a cada avanço relevante da análise, inclusive dentro do mesmo objetivo (outro aspecto, alternativa, decisão, revisão ou verificação). Atualize apenas o título da mesma etapa; não crie blocos por ferramenta, token ou retomada. Produza os resumos públicos progressivamente, sem inventar etapas nem impor uma quantidade.
     Exemplo de protocolo, com títulos a adaptar à tarefa:
     [[FCC_ACTIVITY: Conferindo a ordem das operações]]
-    [[FCC_ACTIVITY_UPDATE: Identificada a falta de precedência da multiplicação]]
+    [[FCC_ACTIVITY_DONE]]
+    [[FCC_ACTIVITY: Avaliando como corrigir a precedência da multiplicação]]
+    [[FCC_ACTIVITY_DONE]]
+    [[FCC_ACTIVITY: Revisando o tratamento de expressões inválidas]]
     [[FCC_ACTIVITY_DONE]]
     Em seguida, escreva a resposta útil no texto normal ou emita a chamada de ferramenta em linha própria. Não mostre etapas extras quando o esforço estiver Desligado.
 """.trimIndent()
 
 internal val AGENT_EFFORT_GUIDE = "$agentEffortLevels\n" + """
-    Emita o primeiro título antes da ferramenta quando houver uma fase de trabalho relevante. O título acompanha a análise: por exemplo, atualize “Conferindo a ordem das operações” para “Achei a causa: a multiplicação não tinha prioridade” só após confirmar a causa. Ao passar da investigação para a correção ou a verificação, abra uma nova etapa se o foco realmente mudou. Um bloco basta quando não houver essa mudança. Não crie etapas por token, chamada ou retomada de transmissão.
-    Em revisão longa sem ferramentas, o progresso público também se aplica: escreva o bloco no texto emitido antes da conclusão, não apenas no modo de raciocínio nativo. Se confirmou algo novo no mesmo foco, refine o título antes de fechar. Exemplo de formato (use títulos próprios e fatos do pedido):
+    Emita o primeiro título quando iniciar uma etapa relevante de análise, antes da ferramenta quando houver uma. Conforme avançar, preserve cada etapa anterior: encerre-a e abra um novo FCC_ACTIVITY ao examinar outro aspecto, descobrir algo relevante, considerar uma alternativa, reconsiderar uma decisão ou revisar a solução, ainda que o objetivo continue idêntico. FCC_ACTIVITY_UPDATE serve apenas para esclarecer o título da mesma etapa, não para substituir uma etapa por outra. Não crie etapas por token, chamada ou retomada de transmissão.
+    Em tarefas e conversas que exigem análise, mesmo sem ferramentas, emita os resumos públicos progressivamente no texto antes da conclusão, não apenas no modo de raciocínio nativo. A quantidade depende do trabalho real e do esforço escolhido; não invente etapas nem use uma quantidade fixa. Exemplo de formato (use títulos próprios e fatos do pedido):
     [[FCC_WORK_BEGIN]]
     [[FCC_ACTIVITY: Conferindo a ordem das operações]]
-    [[FCC_ACTIVITY_UPDATE: Identificada a falta de precedência da multiplicação]]
+    [[FCC_ACTIVITY_DONE]]
+    [[FCC_ACTIVITY: Avaliando como corrigir a precedência da multiplicação]]
+    [[FCC_ACTIVITY_DONE]]
+    [[FCC_ACTIVITY: Revisando o tratamento de expressões inválidas]]
     [[FCC_WORK_END]]
     Dentro de [[FCC_WORK_BEGIN]] e [[FCC_WORK_END]], escreva apenas os marcadores de atividade: nenhum parágrafo da resposta nem o raciocínio interno. Após [[FCC_WORK_END]] ou [[FCC_FINAL]], escreva a resposta útil ao usuário no texto normal, ou chame a ferramenta se ainda faltar trabalho. Não termine a resposta somente com um marcador. Os títulos são públicos, em linguagem natural, no idioma do usuário, com até 140 caracteres e sem colchetes ou alegações não verificadas. Não repita o título como narração fora do bloco. [[FCC_ACTIVITY_DONE]] encerra a etapa. Antes da resposta final ou de uma ferramenta, emita [[FCC_WORK_END]] em linha própria para fechar o bloco. Depois dele, não tente atualizar o título encerrado. [[FCC_FINAL]] também encerra as notas e inicia a resposta final. Nunca volte para notas depois de iniciar a resposta final.
     Após ferramentas, reavalie os resultados sem repetir análises resolvidas. Nunca use marcadores dentro de código, da chamada de ferramenta ou do texto final. Uma saudação não abre bloco. No nível desligado, dispense notas e resumos extras. Não faça chamadas adicionais só para pensar ou publicar progresso.

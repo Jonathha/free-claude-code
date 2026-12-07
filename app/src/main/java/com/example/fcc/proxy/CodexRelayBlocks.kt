@@ -23,6 +23,7 @@ internal suspend fun CodexSseAnthropicRelay.closeCodexBlock() {
             buildJsonObject { put("type", "content_block_stop"); put("index", blockIdx) }
         }\n\n")
         activeKind = null
+        activeSummaryPart = null
     }
 }
 

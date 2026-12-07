@@ -9,7 +9,13 @@ import kotlinx.serialization.json.put
 internal suspend fun CodexSseAnthropicRelay.handleCodexReasoningDelta(chunk: JsonObject) {
     val delta = chunk["delta"]?.jsonPrimitiveOrNull()?.contentOrNull.orEmpty()
     if (delta.isNotEmpty()) {
+        val itemId = chunk["item_id"]?.jsonPrimitiveOrNull()?.contentOrNull
+        val summaryIndex = chunk["summary_index"]?.jsonPrimitiveOrNull()?.contentOrNull
+        val part = if (itemId != null || summaryIndex != null) itemId to summaryIndex else null
+        if (activeKind == "thinking" && part != null && activeSummaryPart != null && part != activeSummaryPart)
+            closeCodexBlock()
         ensureCodexBlock("thinking")
+        if (part != null) activeSummaryPart = part
         emitLine("event: content_block_delta\ndata: ${
             buildJsonObject {
                 put("type", "content_block_delta")

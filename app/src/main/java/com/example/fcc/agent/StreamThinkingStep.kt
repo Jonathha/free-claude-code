@@ -9,6 +9,9 @@ internal fun StreamAccumulator.finishThinkingStep(block: StreamActiveBlock) {
         put("thinking", block.buffer.toString())
         put("signature", block.signature.toString())
     }
-    if (block.isPublicSummary && errorMessage == null)
+    if (block.isPublicSummary && errorMessage == null) {
         reportNativePublicActivity(block.buffer.toString())
+        if (activePublicActivityId != null && activePublicActivityId == nativePublicActivityId)
+            finishPublicActivity()
+    }
 }
