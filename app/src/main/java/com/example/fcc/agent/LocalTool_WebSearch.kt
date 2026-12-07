@@ -17,8 +17,8 @@ internal fun LocalToolExecutor.executeWebSearch(args: JsonObject): ToolExecution
     val provider = (args["provider"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: "auto"
     if (mode !in setOf("web", "news") || ("mode" in args && (args["mode"] as? JsonPrimitive)?.isString != true) ||
         ("days" in args && (daysArg == null || daysArg.isString || daysArg.intOrNull == null || days !in 1..30 || mode != "news")) ||
-        ("provider" in args && (mode != "web" || (args["provider"] as? JsonPrimitive)?.isString != true || provider !in setOf("auto", "bing", "duckduckgo"))))
-        return ToolExecutionResult(false, "Use mode web ou news; days (1..30) somente para news; provider auto, bing ou duckduckgo somente para web.", stepTitle = "Pesquisa inválida")
+        ("provider" in args && ((mode == "news" && provider != "auto") || (args["provider"] as? JsonPrimitive)?.isString != true || provider !in setOf("auto", "bing", "duckduckgo"))))
+        return ToolExecutionResult(false, "Use mode web ou news; days (1..30) somente para news; provider auto em web ou news e bing/duckduckgo somente para web.", stepTitle = "Pesquisa inválida")
     if ((query.isBlank() && mode != "news") || query.length > 600 || query.split(Regex("\\s+")).size > 75)
         return ToolExecutionResult(false, "Consulta vazia ou acima do limite de pesquisa.", stepTitle = "Pesquisa inválida")
     if (secretRedactor.redact(query) != query || LOCAL_TOOL_SECRET_PLACEHOLDER_PATTERN.containsMatchIn(query))
