@@ -8,7 +8,7 @@ internal fun extendedAgentToolSchemas(): List<JsonObject> = listOf(
         mapOf("query" to stringSchema(),
             "mode" to buildJsonObject { put("type", "string"); put("enum", JsonArray(listOf("web", "news").map(::JsonPrimitive))) },
             "provider" to buildJsonObject { put("type", "string"); put("enum", JsonArray(listOf("auto", "bing", "duckduckgo").map(::JsonPrimitive)))
-                put("description", "Somente web: auto (padrão) tenta Bing e alternativa em caso de falha; duckduckgo para verificar outra fonte quando os resultados Bing forem irrelevantes.") },
+                put("description", "Em web: auto (padrão) tenta Bing e alternativa em caso de falha; bing usa somente Bing; duckduckgo usa somente DuckDuckGo. Em news, provider deve ser omitido ou auto.") },
             "days" to buildJsonObject { put("type", "integer"); put("minimum", 1); put("maximum", 30)
                 put("description", "Somente news: últimas N janelas de 24h (padrão 1). Para hoje, confira o dia local nos resultados.") }),
         listOf("query")),
