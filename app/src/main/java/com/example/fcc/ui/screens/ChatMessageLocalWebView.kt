@@ -51,7 +51,7 @@ internal fun ChatMessageLocalWebView(
                                 WebResourceResponse("text/html", "UTF-8", html.byteInputStream(Charsets.UTF_8))
                             else WebResourceResponse("text/plain", "UTF-8", ByteArrayInputStream(ByteArray(0)))
                     }
-                    loadDataWithBaseURL(CHAT_SELECTION_DOCUMENT, html, "text/html", "UTF-8", null)
+                    loadUrl(CHAT_SELECTION_DOCUMENT)
                 }
             },
             onReset = null,
