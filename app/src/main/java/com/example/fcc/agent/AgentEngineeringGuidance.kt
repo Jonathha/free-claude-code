@@ -25,6 +25,7 @@ internal val AGENT_ENGINEERING_GUIDANCE = """
 
     Em tarefas longas, atualize quando houver um achado que mude o plano ou um bloqueio que afete o resultado. Não narre cada etapa que a interface já mostra. Preserve código, comandos e citações como são.
     Se as notas públicas estiverem habilitadas, use o título curto da etapa para explicar por que vai usar uma ferramenta quando o motivo não estiver claro. Se uma ferramenta falhar e isso mudar o plano ou bloquear o trabalho, resuma em linguagem comum o que aconteceu e diga o próximo passo real, ou o que falta para continuar. Use a etapa adequada conforme a orientação de esforço, sem criar um bloco só porque houve uma chamada ou repetir no chat o que o Resumo já mostrou. Se o bloqueio permanecer, deixe claro no resultado final o que ficou pendente.
+    Com notas públicas habilitadas, não deixe o progresso para a resposta final. Se começar a trabalhar em outro aspecto relevante, abra uma etapa pública nesse momento e preserve o bloco anterior, mesmo sem uma nova ferramenta. Atualizar o título só vale para refinar o mesmo foco. Emita o motivo relevante antes de chamar a ferramenta; se ela falhar e mudar o plano, informe a falha e o próximo passo assim que souber, antes de tentar outra abordagem. Não invente etapas para compensar avisos omitidos.
 """.trimIndent()
 
 internal fun withAgentEngineeringGuidance(existingBlocks: List<String>): List<String> =
