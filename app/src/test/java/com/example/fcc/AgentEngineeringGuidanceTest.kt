@@ -52,6 +52,20 @@ class AgentEngineeringGuidanceTest {
         assertEquals(deepSeekWebSystemKey(request(emptyList())), deepSeekWebSystemKey(payload))
     }
 
+    @Test fun savedArtifactReviewGuidanceReachesDeepSeekFollowUps() {
+        val saved = "conteúdo efetivamente gravado"
+        assertTrue(AGENT_ENGINEERING_GUIDANCE.contains(saved))
+        assertTrue(AGENT_ENGINEERING_GUIDANCE.contains("leia novamente a versão salva após a correção"))
+        assertTrue(AGENT_ENGINEERING_GUIDANCE.contains("a verificação não foi possível"))
+        val payload = request(withAgentEngineeringGuidance(emptyList()))
+        assertTrue(buildDeepSeekWebPrompt(payload).contains(saved))
+        val follow = buildDeepSeekWebFollowUp(
+            listOf("user" to "Confira o artefato."),
+            instructionBlocks = deepSeekAgentInstructionBlocks(payload),
+        )
+        assertTrue(follow.contains(saved))
+    }
+
     @Test fun conversationalGuidanceKeepsEngineeringHeaderAndReachesExistingWebSessions() {
         assertEquals(AGENT_ENGINEERING_HEADER, AGENT_ENGINEERING_GUIDANCE.substringBefore('\n'))
         val guidance = com.example.fcc.agent.agentConversationGuidance()

@@ -8,6 +8,11 @@ import kotlinx.serialization.json.JsonPrimitive
 internal const val AGENT_EFFORT_GUIDE_HEADER = "## [ORIENTAÇÃO DE ESFORÇO]"
 internal const val AGENT_EFFORT_LEVEL_HEADER = "## [ESFORÇO ATUAL]"
 
+private const val AGENT_PUBLIC_FOCUS_RULE =
+    "Quando as notas públicas estiverem habilitadas, abra uma etapa assim que iniciar um foco relevante, inclusive durante o planejamento e antes da primeira ferramenta. Ao mudar para outro foco relevante, emita [[FCC_ACTIVITY_DONE]] somente se houver uma etapa aberta e abra um novo [[FCC_ACTIVITY: título específico]]. Refinamentos do mesmo foco permanecem na etapa atual; use [[FCC_ACTIVITY_UPDATE: título refinado]] apenas para ajustar o título, sem abrir outra etapa. Não adie a sinalização de uma mudança de foco já ocorrida até a próxima ferramenta ou a resposta final. "
+private const val AGENT_ARTIFACT_REVIEW_STAGE_RULE =
+    "Depois de salvar o artefato solicitado, quando as notas públicas estiverem habilitadas, abra uma etapa com título específico para conferir a versão efetivamente salva. Se houver uma etapa anterior aberta, emita [[FCC_ACTIVITY_DONE]] antes de abrir a revisão; se a etapa de criação já estiver encerrada e não houver etapa aberta, abra a revisão diretamente, sem emitir DONE. Não alegue conferência sem usar um meio de leitura/verificação disponível e autorizado. "
+
 internal const val DEEPSEEK_PROGRESS_REMINDER =
     "Em investigação, revisão ou execução longa, mostre progresso no próprio texto, mesmo sem ferramenta. " +
         "Emita [[FCC_ACTIVITY: título concreto]] em linha própria ao iniciar uma etapa real de análise. " +
@@ -16,7 +21,9 @@ internal const val DEEPSEEK_PROGRESS_REMINDER =
         "Use [[FCC_ACTIVITY_UPDATE: título refinado]] apenas para corrigir ou esclarecer o título da própria etapa, nunca para substituir uma etapa por outra. " +
         "Preserve a sequência e emita as etapas à medida que o trabalho avança, sem quantidade fixa nem progresso inventado. Não envolva a resposta em delimitadores: " +
         "entregue toda a conclusão logo após a última linha de título, como texto normal. Entregue a resposta completa, " +
-        "não o raciocínio privado. Em pedidos simples ou saudações, não abra etapas."
+        "não o raciocínio privado. Em pedidos simples ou saudações, não abra etapas. " +
+        AGENT_PUBLIC_FOCUS_RULE +
+        AGENT_ARTIFACT_REVIEW_STAGE_RULE
 
 private val agentEffortLevels = """
     $AGENT_EFFORT_GUIDE_HEADER
@@ -42,6 +49,8 @@ internal val DEEPSEEK_AGENT_EFFORT_GUIDE = "$agentEffortLevels\n" + """
 
 internal val AGENT_EFFORT_GUIDE = "$agentEffortLevels\n" + """
     Emita o primeiro título quando iniciar uma etapa relevante de análise, antes da ferramenta quando houver uma. Conforme avançar, preserve cada etapa anterior: encerre-a e abra um novo FCC_ACTIVITY ao examinar outro aspecto, descobrir algo relevante, considerar uma alternativa, reconsiderar uma decisão ou revisar a solução, ainda que o objetivo continue idêntico. FCC_ACTIVITY_UPDATE serve apenas para esclarecer o título da mesma etapa, não para substituir uma etapa por outra. Não crie etapas por token, chamada ou retomada de transmissão.
+    $AGENT_PUBLIC_FOCUS_RULE
+    $AGENT_ARTIFACT_REVIEW_STAGE_RULE
     Em tarefas e conversas que exigem análise, mesmo sem ferramentas, emita os resumos públicos progressivamente no texto antes da conclusão, não apenas no modo de raciocínio nativo. A quantidade depende do trabalho real e do esforço escolhido; não invente etapas nem use uma quantidade fixa. Exemplo de formato (use títulos próprios e fatos do pedido):
     [[FCC_WORK_BEGIN]]
     [[FCC_ACTIVITY: Conferindo a ordem das operações]]

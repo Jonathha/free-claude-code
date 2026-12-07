@@ -4,6 +4,7 @@ import com.example.fcc.agent.AGENT_EFFORT_GUIDE
 import com.example.fcc.agent.DEEPSEEK_PROGRESS_REMINDER
 import com.example.fcc.agent.agentEffortBlocks
 import com.example.fcc.agent.buildAgentRequestPayload
+import com.example.fcc.agent.withAgentEngineeringGuidance
 import com.example.fcc.auth.DeepSeekWebTerminal
 import com.example.fcc.auth.buildDeepSeekWebFollowUp
 import com.example.fcc.auth.buildDeepSeekWebPrompt
@@ -53,13 +54,22 @@ class DeepSeekProviderPromptTest {
     @Test fun continuingBuiltInChatsKeepCompactProgressRulesWithoutRepeatingTheGuide() {
         fun request(level: ReasoningPreference) = buildAgentRequestPayload(
             "deepseek_web/deepseek-chat", "## [IDENTIDADE E FLUXO DO AGENTE]",
-            JsonArray(emptyList()), emptyList(), agentEffortBlocks(level),
+            JsonArray(emptyList()), emptyList(), withAgentEngineeringGuidance(agentEffortBlocks(level)),
         )
         val turns = listOf("user" to "[Resultado da ferramenta]\nDados confirmados")
         val high = request(ReasoningPreference.HIGH)
+        val initial = buildDeepSeekWebPrompt(high)
+        assertTrue(initial.contains(DEEPSEEK_PROGRESS_REMINDER))
+        assertTrue(initial.contains("antes da primeira ferramenta"))
+        assertTrue(initial.contains("Refinamentos do mesmo foco"))
+        assertTrue(initial.contains("conteúdo efetivamente gravado"))
         val follow = buildDeepSeekWebFollowUp(turns, instructionBlocks =
             deepSeekAgentInstructionBlocks(high, includeEffortGuide = false))
         assertTrue(follow.contains(DEEPSEEK_PROGRESS_REMINDER))
+        assertTrue(follow.contains("antes da primeira ferramenta"))
+        assertTrue(follow.contains("Refinamentos do mesmo foco"))
+        assertTrue(follow.contains("se a etapa de criação já estiver encerrada"))
+        assertTrue(follow.contains("conteúdo efetivamente gravado"))
         assertFalse(follow.contains(AGENT_EFFORT_GUIDE))
         assertTrue(follow.endsWith(turns.single().second))
 
@@ -72,6 +82,7 @@ class DeepSeekProviderPromptTest {
         val offFollow = buildDeepSeekWebFollowUp(turns, instructionBlocks =
             deepSeekAgentInstructionBlocks(request(ReasoningPreference.OFF), includeEffortGuide = false))
         assertTrue(offFollow.contains("Nível atual: Desligado."))
+        assertTrue(offFollow.contains("conteúdo efetivamente gravado"))
         assertFalse(offFollow.contains("FCC_ACTIVITY"))
         assertEquals(turns.single().second, buildDeepSeekWebFollowUp(turns))
     }

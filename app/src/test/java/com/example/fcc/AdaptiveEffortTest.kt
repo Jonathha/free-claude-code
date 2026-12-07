@@ -2,6 +2,8 @@ package com.example.fcc
 
 import com.example.fcc.agent.AGENT_EFFORT_GUIDE
 import com.example.fcc.agent.AGENT_EFFORT_LEVEL_HEADER
+import com.example.fcc.agent.DEEPSEEK_AGENT_EFFORT_GUIDE
+import com.example.fcc.agent.DEEPSEEK_PROGRESS_REMINDER
 import com.example.fcc.agent.agentEffortBlocks
 import com.example.fcc.agent.withActualAgentEffort
 import com.example.fcc.ui.components.pickerCustomModelRef
@@ -34,7 +36,13 @@ class AdaptiveEffortTest {
         )
         val medium = request(ReasoningPreference.MEDIUM)
         val high = request(ReasoningPreference.HIGH)
-        assertTrue(buildDeepSeekWebPrompt(medium).contains(AGENT_EFFORT_GUIDE))
+        assertTrue(AGENT_EFFORT_GUIDE.contains("antes da primeira ferramenta"))
+        assertTrue(AGENT_EFFORT_GUIDE.contains("Refinamentos do mesmo foco"))
+        assertTrue(AGENT_EFFORT_GUIDE.contains("se a etapa de criação já estiver encerrada"))
+        assertTrue(AGENT_EFFORT_GUIDE.contains("versão efetivamente salva"))
+        val mediumPrompt = buildDeepSeekWebPrompt(medium)
+        assertTrue(mediumPrompt.contains(DEEPSEEK_AGENT_EFFORT_GUIDE))
+        assertTrue(mediumPrompt.contains(DEEPSEEK_PROGRESS_REMINDER))
         val continued = deepSeekAgentInstructionBlocks(high, includeEffortGuide = false)
         assertEquals(listOf("$AGENT_EFFORT_LEVEL_HEADER\nNível atual: Alto."), continued)
         assertEquals(deepSeekWebSystemKey(medium), deepSeekWebSystemKey(high))
