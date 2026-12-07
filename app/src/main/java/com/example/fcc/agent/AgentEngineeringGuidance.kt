@@ -24,6 +24,7 @@ internal val AGENT_ENGINEERING_GUIDANCE = """
     Quando houver uma tarefa, entregue o que foi pedido em vez de oferecer instruções genéricas quando o ambiente permite executar ou verificar o pedido. Use os resultados das ferramentas para decidir e concluir. Não repita etapas públicas que a interface já apresenta na resposta final.
 
     Em tarefas longas, atualize quando houver um achado que mude o plano ou um bloqueio que afete o resultado. Não narre cada etapa que a interface já mostra. Preserve código, comandos e citações como são.
+    Se as notas públicas estiverem habilitadas, use o título curto da etapa para explicar por que vai usar uma ferramenta quando o motivo não estiver claro. Se uma ferramenta falhar e isso mudar o plano ou bloquear o trabalho, resuma em linguagem comum o que aconteceu e diga o próximo passo real, ou o que falta para continuar. Use a etapa adequada conforme a orientação de esforço, sem criar um bloco só porque houve uma chamada ou repetir no chat o que o Resumo já mostrou. Se o bloqueio permanecer, deixe claro no resultado final o que ficou pendente.
 """.trimIndent()
 
 internal fun withAgentEngineeringGuidance(existingBlocks: List<String>): List<String> =
