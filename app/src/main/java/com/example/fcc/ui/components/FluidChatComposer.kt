@@ -26,6 +26,7 @@ fun FluidChatComposer(
     editFocusKey: String? = null,
     editHasImage: Boolean = false,
     editHeader: (@Composable () -> Unit)? = null,
+    modelEffortLabel: String = "",
 ) {
     ComposerShell(
         draft = draft,
@@ -44,6 +45,7 @@ fun FluidChatComposer(
         onStop = onStop,
         modifier = modifier,
         modelLabel = modelLabel,
+        modelEffortLabel = modelEffortLabel,
         onOpenModelPicker = onOpenModelPicker,
         editFocusKey = editFocusKey,
         editHasImage = editHasImage,

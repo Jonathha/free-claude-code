@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
@@ -52,11 +53,13 @@ internal fun ComposerInputRow(
     modelLabel: String = "",
     onOpenModelPicker: () -> Unit = {},
     editFocusKey: String? = null,
+    modelEffortLabel: String = "",
 ) {
     val (editor, publishDraft) = rememberComposerEditor(draft, editFocusKey, onDraftChange)
     var focused by remember { mutableStateOf(false) }
     var needsExpandedSpace by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
     LaunchedEffect(isVoiceListening) {
         if (isVoiceListening) {
             focused = false
@@ -140,8 +143,14 @@ internal fun ComposerInputRow(
                 onSend = { publishDraft(); onSend() },
                 onStop = onStop,
                 modelLabel = modelLabel,
+                modelEffortLabel = modelEffortLabel,
                 showModelPicker = showModelPicker && chipReady,
-                onOpenModelPicker = onOpenModelPicker,
+                onOpenModelPicker = {
+                    publishDraft()
+                    focusManager.clearFocus(force = true)
+                    keyboardController?.hide()
+                    onOpenModelPicker()
+                },
                 editing = editFocusKey != null,
             )
         },
@@ -187,6 +196,7 @@ private fun ComposerControlsRow(
     onSend: () -> Unit,
     onStop: () -> Unit,
     modelLabel: String,
+    modelEffortLabel: String,
     showModelPicker: Boolean,
     onOpenModelPicker: () -> Unit,
     modifier: Modifier = Modifier,
@@ -208,6 +218,7 @@ private fun ComposerControlsRow(
             ComposerModelPickerVisibility(
                 visible = showModelPicker && modelLabel.isNotBlank(),
                 label = modelLabel,
+                effortLabel = modelEffortLabel,
                 enabled = !isStreaming,
                 onClick = onOpenModelPicker,
             )
@@ -227,12 +238,14 @@ private fun ComposerControlsRow(
 private fun ComposerModelPickerVisibility(
     visible: Boolean,
     label: String,
+    effortLabel: String,
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
     if (visible) {
         ComposerModelChip(
             label = label,
+            effortLabel = effortLabel,
             enabled = enabled,
             onClick = onClick,
         )

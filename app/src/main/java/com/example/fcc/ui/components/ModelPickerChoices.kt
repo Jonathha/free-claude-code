@@ -17,6 +17,7 @@ internal fun pickerEffort(pref: ReasoningPreference): ReasoningPreference = when
 }
 
 internal fun pickerEffortLabel(pref: ReasoningPreference): String = when (pickerEffort(pref)) {
+    ReasoningPreference.LOW -> "Normal"
     ReasoningPreference.XHIGH -> "Extra"
     ReasoningPreference.MAX -> "Máx"
     else -> pickerEffort(pref).label
@@ -56,6 +57,7 @@ internal fun pickerModelName(ref: String): String {
     if (ref.substringBefore('/') in setOf("openai", "openai_api")) {
         if (id in setOf("gpt-6", "gpt-6.0", "gpt-6.0-luna", "gpt-6-luna")) return "GPT-6.0 Luna"
         if (id == "gpt-6.2") return "GPT-6.2"
+        if (id == "gpt-5.6") return "GPT-5.6"
     }
     return id
 }

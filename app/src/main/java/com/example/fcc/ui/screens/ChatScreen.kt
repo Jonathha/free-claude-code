@@ -85,6 +85,8 @@ import com.example.fcc.ui.ChatUiMessage
 import com.example.fcc.ui.components.AgentBackgroundStatusBar
 import com.example.fcc.ui.components.AgentSummaryBottomSheet
 import com.example.fcc.ui.components.ChatMarkdownContent
+import com.example.fcc.ui.components.pickerEffortLabel
+import com.example.fcc.ui.components.pickerModelName
 import com.example.fcc.ui.components.ConnectInitialTarget
 import com.example.fcc.ui.components.ExclusiveGeneratingIndicator
 import com.example.fcc.ui.components.FluidChatComposer
@@ -245,7 +247,8 @@ fun ChatScreen(
             onRemoveImage = onRemovePendingImage,
             onSend = { prompt -> onSendMessage(prompt) },
             onStop = onStopStreaming,
-            modelLabel = formatModelFriendly(config.model),
+            modelLabel = if (config.model.startsWith("deepseek_web/")) "DeepSeek" else pickerModelName(config.model),
+            modelEffortLabel = pickerEffortLabel(config.reasoningPolicy),
             onOpenModelPicker = onOpenModelPicker,
             editingMessage = editingMessage,
             onCancelEdit = { editingMessageId = null },

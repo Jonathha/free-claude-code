@@ -30,6 +30,7 @@ internal fun ChatScreenComposer(
     editingMessage: ChatUiMessage? = null,
     onCancelEdit: () -> Unit = {},
     onConfirmEdit: (String, String) -> Unit = { _, _ -> },
+    modelEffortLabel: String = "",
 ) {
     var draft by rememberSaveable { mutableStateOf("") }
     var editDraft by rememberSaveable(editingMessage?.id) { mutableStateOf(editingMessage?.text.orEmpty()) }
@@ -93,6 +94,7 @@ internal fun ChatScreenComposer(
         },
         onStop = onStop,
         modelLabel = modelLabel,
+        modelEffortLabel = modelEffortLabel,
         onOpenModelPicker = onOpenModelPicker,
         editFocusKey = editingMessage?.id,
         editHasImage = !editingMessage?.imagePath.isNullOrBlank(),

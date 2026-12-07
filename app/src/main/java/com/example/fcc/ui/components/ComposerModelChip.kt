@@ -5,17 +5,16 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -28,18 +27,21 @@ internal fun ComposerModelChip(
     label: String,
     enabled: Boolean,
     onClick: () -> Unit,
+    effortLabel: String = "",
 ) {
     val colors = LocalFccColors.current
     Row(
         modifier = Modifier
+            .minimumInteractiveComponentSize()
             .clip(CircleShape)
-            .background(colors.panelStrong)
+            .background(if (colors.isDark) Color(0xFF313131) else colors.panelStrong)
             .clickable(enabled = enabled, onClick = onClick)
             .semantics { contentDescription = "Selecionar modelo" }
             .testTag("composer_model_chip")
-            .padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            .heightIn(min = 36.dp)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         Text(
             text = label,
@@ -49,11 +51,14 @@ internal fun ComposerModelChip(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false),
         )
-        Icon(
-            imageVector = Icons.Default.KeyboardArrowDown,
-            contentDescription = null,
-            tint = colors.muted,
-            modifier = Modifier.size(16.dp),
-        )
+        if (effortLabel.isNotBlank()) {
+            Text(
+                text = effortLabel,
+                style = MaterialTheme.typography.labelLarge,
+                color = if (colors.isDark) Color(0xFFB0B0AB) else colors.muted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }

@@ -31,6 +31,7 @@ internal fun ComposerShell(
     editFocusKey: String? = null,
     editHasImage: Boolean = false,
     editHeader: (@Composable () -> Unit)? = null,
+    modelEffortLabel: String = "",
 ) {
     val canSend = (draft.isNotBlank() || pendingAttachment != null || editHasImage) && !isPreparingImage
     Box(
@@ -59,6 +60,7 @@ internal fun ComposerShell(
                 onSend = onSend,
                 onStop = onStop,
                 modelLabel = modelLabel,
+                modelEffortLabel = modelEffortLabel,
                 onOpenModelPicker = onOpenModelPicker,
                 editFocusKey = editFocusKey,
             )
