@@ -61,7 +61,7 @@ open class FccViewModelChatStream(application: Application) : FccViewModelChatIm
         streaming: Boolean = !snap.isFinished,
     ): ChatUiMessage {
         val error = snap.errorMessage
-        val canKeepPartial = error == DEEPSEEK_TOOL_FORMAT_FAILURE ||
+        val canKeepPartial = (snap.text.isNotBlank() && snap.text != error) || error == DEEPSEEK_TOOL_FORMAT_FAILURE ||
             error?.startsWith(DEEPSEEK_PARTIAL_OUTPUT_ERROR_PREFIX) == true
         val partial = if (snap.isError && canKeepPartial) {
             snap.text.ifBlank { text.takeIf { !isError || streamErrorDetail != null }.orEmpty() }

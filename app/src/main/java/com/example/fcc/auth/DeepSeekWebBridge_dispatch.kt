@@ -53,6 +53,7 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
             val hasEffortGuide = requestedInstructions.any { it == com.example.fcc.agent.AGENT_EFFORT_GUIDE }
             val accountKey = DeepSeekWebFingerprint.sha256Hex(cfg.deepseekWebToken)
             val localRun = DeepSeekWebLocalRuns.find(sourceAsAnthropic)
+            val generation = deepSeekCompactionGeneration(sourceAsAnthropic)
             val repairingToolFormat = isDeepSeekToolFormatRepair(sourceAsAnthropic)
             if (repairingToolFormat && (localRun?.firstRequestStarted != true || terminal == null ||
                 (localRun.isEdit && !localRun.remoteEditConfirmed))) {
@@ -98,6 +99,7 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
                 }
                 localRun.firstRequestStarted = true
                 localRun.remoteEditAttempted = true
+                localRun.compactionGeneration = generation
                 pendingTurn = DeepSeekWebPendingTurn(
                     hashes.last(), target.modelId, accountKey,
                     DeepSeekWebPendingLink(localRun, editTarget.fullPrompt, editTarget.freshCount, null),
@@ -118,7 +120,8 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
                 cleanupRequest(reqId)
                 return AttemptResult.HttpError(409, "Não foi possível reformular a chamada no chat original.")
             }
-            if (localRun?.isEdit == true && taken == null) {
+            if (localRun?.isEdit == true && taken == null &&
+                (!localRun.remoteEditConfirmed || generation == null || generation == localRun.compactionGeneration)) {
                 cleanupRequest(reqId)
                 return AttemptResult.HttpError(409, "Não foi possível continuar o chat editado. Nenhuma conversa nova foi criada.")
             }
@@ -132,7 +135,7 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
                 taken
             } else null
             if (follow == null) {
-                if (deepSeekCompactionGeneration(sourceAsAnthropic) != null) {
+                if (generation != null) {
                     logBuffer.info("DeepSeek-Web", "[$reqId] iniciando sessão para contexto compactado.")
                 }
                 if (!prepareFreshDeepSeekChat() || !ensureLoadedReady()) {
@@ -171,6 +174,7 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
                 )
             }
             sendDeepSeekPrompt(reqId, promptText, follow?.chatId, deepThinkEnabled)
+            localRun?.compactionGeneration = generation
 
             val firstEvent = withTimeoutOrNull(30_000L) { channel.receive() }
             return handleDeepSeekFirstEvent(

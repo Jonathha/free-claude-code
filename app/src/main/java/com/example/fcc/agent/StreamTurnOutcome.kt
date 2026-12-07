@@ -8,4 +8,6 @@ internal data class StreamTurnOutcome(
     val errorMessage: String? = null,
     val workNotes: String = "",
     val nativeThinkingBlocks: List<kotlinx.serialization.json.JsonObject> = emptyList(),
+    val protocolText: String? = null,
+    val needsContinuation: Boolean = false,
 )

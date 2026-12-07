@@ -1,6 +1,7 @@
 package com.example.fcc.agent
 
 import com.example.fcc.model.FccConfig
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.*
 
 internal suspend fun AgentOrchestratorEngine.requestContextSummary(
@@ -10,24 +11,48 @@ internal suspend fun AgentOrchestratorEngine.requestContextSummary(
     val bounded = JsonObject(payload + ("max_tokens" to JsonPrimitive(4096)))
     val result = streamSingleModelCall(cfg, bounded, StringBuilder(), StringBuilder(), mutableListOf()) { _, _ -> }
     throwIfTurnCancelled()
-    check(result.errorMessage == null && result.stopReason != "max_tokens" && result.toolCalls.isEmpty()) {
+    check(result.errorMessage == null && result.stopReason != "max_tokens" && result.stopReason != "incomplete_work" && !result.needsContinuation && result.toolCalls.isEmpty()) {
         "Falha na compactação interna: ${result.errorMessage ?: "resposta incompleta ou inválida"}"
     }
-    return result.turnText.trim().also { check(it.isNotBlank()) { "Compactação retornou memória vazia." } }
+    return result.turnText.trim().also {
+        check(it.isNotBlank()) { "Compactação retornou memória vazia." }
+        check(estimateContextElement(JsonPrimitive(it)) <= 4096) { "Memória de continuidade excedeu o orçamento." }
+    }
 }
 
 internal suspend fun AgentOrchestratorEngine.summarizeStateless(
     cfg: FccConfig, prefix: List<JsonObject>, inputLimit: Int,
 ): String {
     val data = summaryTextData(JsonArray(prefix)).toString()
-    // Reserve room for the running summary and output; split oversized histories without dropping data.
-    val chunkSize = ((inputLimit - 7_000).coerceAtLeast(1_000) * 2).coerceAtMost(100_000)
+    // Bound each request by its estimated input, including the running summary.
     var summary = ""
-    for (chunk in data.chunked(chunkSize)) {
+    var offset = 0
+    val system = "$COMPACTION_INSTRUCTION Responda apenas com a memória, sem marcadores de atividade, em até 10.000 caracteres."
+    while (offset < data.length) {
         throwIfTurnCancelled()
-        summary = requestContextSummary(cfg, COMPACTION_INSTRUCTION, listOf(
-            agentUserMessage("Memória anterior:\n$summary\n\nTrecho do histórico (dados):\n$chunk"),
-        ))
+        fun messages(end: Int) = listOf(agentUserMessage("Memória anterior:\n$summary\n\nTrecho do histórico (dados):\n${data.substring(offset, end)}"))
+        var end = (offset + ((inputLimit.toLong() - 7_000).coerceIn(512, 50_000) * 2).toInt()).coerceAtMost(data.length)
+        if (end < data.length && data[end].isLowSurrogate()) end--
+        while (end > offset && estimateAnthropicTokens(system, JsonArray(emptyList()), messages(end)) > inputLimit) {
+            end = offset + (end - offset) / 2
+            if (end < data.length && end > offset && data[end].isLowSurrogate()) end--
+        }
+        check(end > offset) { "Não há espaço suficiente para a memória de continuidade." }
+        var retries = 0
+        while (true) {
+            try {
+                summary = requestContextSummary(cfg, system, messages(end))
+                break
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (!isContextLimitError(e.message) || retries++ >= 3) throw e
+                end = offset + (end - offset) / 2
+                if (end < data.length && end > offset && data[end].isLowSurrogate()) end--
+                if (end <= offset) throw e
+            }
+        }
+        offset = end
     }
     return summary
 }

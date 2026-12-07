@@ -24,6 +24,7 @@ internal class StreamAccumulator(
     val turnText = StringBuilder()
     val turnThinking = StringBuilder()
     val turnWorkNotes = StringBuilder()
+    val turnProtocolText = StringBuilder()
     val toolCalls = mutableListOf<ParsedToolCall>()
     val activeBlocks = mutableMapOf<Int, StreamActiveBlock>()
     private var lastPublishedAt = 0L
@@ -90,6 +91,9 @@ internal class StreamAccumulator(
         turnThinking = turnThinking.toString(),
         workNotes = toolExecutor.secretRedactor.redact(turnWorkNotes.toString()),
         nativeThinkingBlocks = nativeThinkingBlocks.toList(),
+        protocolText = if (publicActivityParser.hasWorkProtocol)
+            toolExecutor.secretRedactor.redact(turnProtocolText.toString()) else null,
+        needsContinuation = publicActivityParser.needsContinuation,
         toolCalls = if (errorMessage != null) emptyList() else toolCalls,
         stopReason = stopReason,
         errorMessage = errorMessage,

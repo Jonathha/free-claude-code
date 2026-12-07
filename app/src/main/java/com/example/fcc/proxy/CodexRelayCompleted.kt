@@ -7,10 +7,12 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import java.util.UUID
 
-internal suspend fun CodexSseAnthropicRelay.handleCodexCompleted(chunk: JsonObject) {
+internal suspend fun CodexSseAnthropicRelay.handleCodexCompleted(chunk: JsonObject, allowTools: Boolean = true) {
     val resp = chunk["response"] as? JsonObject
     (resp?.get("usage") as? JsonObject)?.get("output_tokens")
         ?.jsonPrimitiveOrNull()?.intOrNull?.let { outTokens = it }
+    (resp?.get("usage") as? JsonObject)?.get("input_tokens")
+        ?.jsonPrimitiveOrNull()?.intOrNull?.let { inTokens = it }
     if (!streamedAnyText) {
         val fallbackText = resp?.get("output_text")?.jsonPrimitiveOrNull()?.contentOrNull.orEmpty()
         if (fallbackText.isNotEmpty()) {
@@ -19,7 +21,7 @@ internal suspend fun CodexSseAnthropicRelay.handleCodexCompleted(chunk: JsonObje
             emitCodexTextDeltaText(fallbackText)
         }
     }
-    if (!streamedAnyTool) {
+    if (allowTools && !streamedAnyTool) {
         emitCodexCompletedToolCalls(resp)
     }
 }

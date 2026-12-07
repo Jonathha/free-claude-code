@@ -24,8 +24,16 @@ internal suspend fun AgentOrchestratorEngine.runTurnSequence(
     var toolRepairUsed = false
     var repairNext = false
     var requestedFinal = false
+    var intermediateContinuations = 0
+    val turnBudget = AgentWorkWindow(maxAgentTurns)
+    val successfulCalls = mutableSetOf<Pair<String, JsonObject>>()
 
-    while (turn < maxAgentTurns) {
+    fun renewIfNeeded() {
+        if (turnBudget.renew(turn, successfulCalls.size))
+            logBuffer.info("Agent", "Janela de execução renovada após progresso confirmado.")
+    }
+
+    while (turn < turnBudget.limit) {
         throwIfTurnCancelled()
         turn++
         if (turn > 1) state.emit(AgentPhase.CONTINUING_TASK)
@@ -41,8 +49,10 @@ internal suspend fun AgentOrchestratorEngine.runTurnSequence(
         val toolsSchema = JsonArray(workspaceTools + memoryTools)
         val repairing = repairNext
         repairNext = false
-        when (val step = runSingleAgentTurn(conversation, systemPrompt, toolsSchema, state,
-            maxTokensContinuations < 2, deepSeekToolFormatRepair = repairing)) {
+        val step = runSingleAgentTurn(conversation, systemPrompt, toolsSchema, state,
+            maxTokensContinuations < 2, deepSeekToolFormatRepair = repairing)
+        renewIfNeeded()
+        when (step) {
             is TurnStep.Failed -> return state.emit(
                 phase = AgentPhase.FAILED,
                 label = AgentPhase.FAILED.defaultLabel,
@@ -64,9 +74,16 @@ internal suspend fun AgentOrchestratorEngine.runTurnSequence(
                     return state.emit(AgentPhase.FAILED, finished = true, error = message)
                 }
                 executeToolCalls(conversation, step.calls, state)
+                step.calls.forEach { call ->
+                    if (state.steps.any { it.id == call.stepId && it.status == AgentStepStatus.DONE })
+                        successfulCalls += call.toolRepairSignature()
+                }
+                maxTokensContinuations = 0
+                intermediateContinuations = 0
+                requestedFinal = false
             }
             TurnStep.RepairDeepSeekToolFormat -> {
-                if (toolRepairUsed || turn >= maxAgentTurns) {
+                if (toolRepairUsed || turn >= turnBudget.limit) {
                     return state.emit(AgentPhase.FAILED, finished = true, error = DEEPSEEK_TOOL_FORMAT_FAILURE)
                 }
                 toolRepairUsed = true
@@ -74,7 +91,7 @@ internal suspend fun AgentOrchestratorEngine.runTurnSequence(
                 appendDeepSeekToolFormatRepair(conversation)
             }
             TurnStep.FinishWorkOnly -> {
-                if (repairing || requestedFinal || turn >= maxAgentTurns) {
+                if (repairing || requestedFinal || turn >= turnBudget.limit) {
                     return state.emit(AgentPhase.FAILED, finished = true,
                         error = "O modelo não entregou a resposta depois da análise. Tente novamente.")
                 }
@@ -82,10 +99,19 @@ internal suspend fun AgentOrchestratorEngine.runTurnSequence(
                 appendContinuationPrompt(conversation, forceFinal = true)
                 state.checkpoint(conversation)
             }
-            TurnStep.ContinueTokens -> {
+            TurnStep.ContinueWork -> {
+                if (repairing || intermediateContinuations >= 3) {
+                    return state.emit(AgentPhase.FAILED, finished = true,
+                        error = "O modelo não concluiu o trabalho após as tentativas de retomada.")
+                }
+                intermediateContinuations++
+                appendContinuationPrompt(conversation, forceFinal = true)
+                state.checkpoint(conversation)
+            }
+            is TurnStep.ContinueTokens -> {
                 if (repairing) return state.emit(AgentPhase.FAILED, finished = true, error = DEEPSEEK_TOOL_FORMAT_FAILURE)
                 maxTokensContinuations++
-                appendContinuationPrompt(conversation)
+                appendContinuationPrompt(conversation, forceFinal = step.internalWork)
                 state.checkpoint(conversation)
             }
             TurnStep.Completed -> {
@@ -98,6 +124,7 @@ internal suspend fun AgentOrchestratorEngine.runTurnSequence(
                 )
             }
         }
+        renewIfNeeded()
     }
 
     appendMaxTurnsFallback(state)

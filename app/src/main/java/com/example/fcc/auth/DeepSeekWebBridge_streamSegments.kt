@@ -44,8 +44,9 @@ internal suspend fun DeepSeekWebBridge.streamLocalDeepSeekSegments(
                         event = withTimeoutOrNull(25_000L) { channel.receiveCatching().getOrNull() }
                         continue
                     }
-                    if (action == DeepSeekNextSegment.Complete) {
-                        relay.finish(allowTerminalCall = true)
+                    if (action == DeepSeekNextSegment.Complete || action == DeepSeekNextSegment.LengthReached) {
+                        relay.finish(allowTerminalCall = action == DeepSeekNextSegment.Complete,
+                            lengthReached = action == DeepSeekNextSegment.LengthReached)
                         relay.streamErrorMessage?.let { emitAnthropicErrorEvent(it, emitLine) }
                         return
                     }

@@ -19,8 +19,8 @@ private const val AGENT_WORK_CONTENT_RULE =
         "O aplicativo mostra somente o título no Resumo e separa as notas de trabalho da resposta. Não gere blocos vazios: escreva conteúdo útil antes de encerrar cada etapa com [[FCC_ACTIVITY_DONE]] em linha própria. " +
         "Não reproduza o raciocínio privado do provedor nem antecipe parágrafos da resposta final nessas notas. " +
         "Se ainda estiver no mesmo foco, continue desenvolvendo o conteúdo nessa etapa. Ao mudar de foco, encerre a etapa atual e abra outra com seu próprio título e conteúdo. " +
-        "Antes da resposta final ou de uma ferramenta, encerre a etapa aberta e a área de trabalho com [[FCC_WORK_END]] em linha própria. Depois disso, escreva a resposta normal ou emita a chamada de ferramenta. " +
-        "Após ferramentas ou retomadas em uma nova geração, se ainda precisar desenvolver etapas, abra novamente [[FCC_WORK_BEGIN]] antes de emitir notas. Não reabra etapas para repetir trabalho resolvido. " +
+        "Encerre a etapa aberta com [[FCC_ACTIVITY_DONE]] e as notas com [[FCC_WORK_END]] antes de falar ou chamar uma ferramenta. Use [[FCC_UPDATE]] em linha própria para compartilhar um achado útil e, se ainda precisar analisar, retome com [[FCC_WORK_BEGIN]]; pode chamar a ferramenta diretamente se for o próximo passo. A atualização não encerra a tarefa. Use [[FCC_FINAL]] antes da resposta definitiva. " +
+        "Após ferramentas ou retomadas, abra [[FCC_WORK_BEGIN]] quando precisar desenvolver novas etapas. Preserve o trabalho concluído; não repita análises nem comandos confirmados. " +
         "Saudações e pedidos simples não exigem etapas; no esforço Desligado, não use notas de trabalho nem resumos extras. "
 
 private val agentWorkExample = """
@@ -39,7 +39,7 @@ internal const val DEEPSEEK_PROGRESS_REMINDER =
     "Em perguntas difíceis, investigação, revisão ou execução longa, desenvolva cada aspecto relevante no nível atual, mesmo sem ferramenta. Esta orientação substitui qualquer formato anterior de etapas que produzia apenas títulos. " +
         AGENT_WORK_CONTENT_RULE +
         "Use [[FCC_ACTIVITY_UPDATE: título refinado]] apenas para corrigir ou esclarecer o título da própria etapa, nunca para substituir uma etapa por outra. " +
-        "Preserve a sequência e emita as etapas à medida que o trabalho avança, sem quantidade fixa nem progresso inventado. Entregue a resposta completa como texto normal após fechar a área de trabalho. " +
+        "Preserve a sequência sem quantidade fixa nem progresso inventado. Comunique descobertas apenas quando úteis; conclua com [[FCC_FINAL]]. " +
         "Se a pergunta exige comparar cenários, avaliar alternativas ou conferir hipóteses em análises distintas, desenvolva cada foco relevante dentro de sua etapa antes da resposta final, mesmo sem ferramentas. Não substitua as etapas por subtítulos Markdown da resposta. " +
         AGENT_PUBLIC_FOCUS_RULE +
         AGENT_ARTIFACT_REVIEW_STAGE_RULE
@@ -60,7 +60,7 @@ internal val DEEPSEEK_AGENT_EFFORT_GUIDE = "$agentEffortLevels\n" + """
     $AGENT_PUBLIC_FOCUS_RULE
     $AGENT_ARTIFACT_REVIEW_STAGE_RULE
 """.trimIndent() + "\n" + agentWorkExample + "\n" + """
-    Em seguida, escreva a resposta útil no texto normal ou emita a chamada de ferramenta em linha própria. Não mostre etapas extras quando o esforço estiver Desligado.
+    Fale quando houver algo útil; não repita o Resumo nem retome etapas após [[FCC_FINAL]]. No esforço Desligado, não mostre etapas extras.
 """.trimIndent()
 
 internal val AGENT_EFFORT_GUIDE = "$agentEffortLevels\n" + """
@@ -70,7 +70,7 @@ internal val AGENT_EFFORT_GUIDE = "$agentEffortLevels\n" + """
     $AGENT_ARTIFACT_REVIEW_STAGE_RULE
     Em tarefas e conversas que exigem análise, mesmo sem ferramentas, emita as etapas progressivamente no texto antes da conclusão, não apenas no modo de raciocínio nativo. A quantidade depende do trabalho real e do esforço escolhido; não invente etapas nem use uma quantidade fixa.
 """.trimIndent() + "\n" + agentWorkExample + "\n" + """
-    Após [[FCC_WORK_END]] ou [[FCC_FINAL]], escreva a resposta útil ao usuário no texto normal, ou chame a ferramenta se ainda faltar trabalho. Não termine a resposta somente com um marcador. Os títulos são públicos, em linguagem natural, no idioma do usuário, com até 140 caracteres e sem colchetes ou alegações não verificadas. Não repita o título como narração fora do bloco. Depois de encerrar uma etapa, não tente atualizar seu título. [[FCC_FINAL]] também encerra as notas e inicia a resposta final. Nunca volte para notas depois de iniciar a resposta final.
+    Fale apenas quando houver algo útil, sem frequência fixa ou repetição do Resumo. Os títulos são públicos, em linguagem natural, no idioma do usuário, até 140 caracteres, sem colchetes ou alegações não verificadas. Não termine somente com um marcador. Não atualize uma etapa encerrada nem retome etapas após [[FCC_FINAL]].
     Após ferramentas, reavalie os resultados sem repetir análises resolvidas. Nunca use marcadores dentro de código, da chamada de ferramenta ou do texto final. Uma saudação não abre bloco. No nível desligado, dispense notas e resumos extras. Não faça chamadas adicionais só para pensar ou publicar progresso.
     O nível mais recente substitui o anterior. Aplique-o também às próximas etapas da tarefa.
 """.trimIndent()

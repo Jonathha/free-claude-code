@@ -14,6 +14,7 @@ internal class DeepSeekWebLocalRun(
     @Volatile var firstRequestStarted = false
     @Volatile var remoteEditConfirmed = false
     @Volatile var remoteEditAttempted = false
+    @Volatile var compactionGeneration: String? = null
     val isEdit: Boolean get() = originalScope != null
 }
 

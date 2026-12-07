@@ -10,6 +10,12 @@ internal class AgentPublicActivityParser {
     private var discardAfterEnd = false
     var inWork = false
         private set
+    var isUpdate = false
+        private set
+    var needsContinuation = false
+        private set
+    var hasWorkProtocol = false
+        private set
 
     fun accept(
         chunk: String, onText: (String) -> Unit, onActivity: (String) -> Unit,
@@ -18,7 +24,9 @@ internal class AgentPublicActivityParser {
         val output = StringBuilder()
         fun flushText() {
             if (output.isEmpty()) return
-            (if (inWork) onWork else onText)(output.toString())
+            val text = output.toString()
+            if (!inWork && !isUpdate && text.isNotBlank()) needsContinuation = false
+            (if (inWork) onWork else onText)(text)
             output.clear()
         }
         for (char in chunk) {
@@ -34,7 +42,7 @@ internal class AgentPublicActivityParser {
                 pending.append(char)
                 val value = pending.toString()
                 val candidate = value.trimStart(' ', '\t')
-                if (candidate.equals(END, ignoreCase = true) || candidate.equals(FINAL, ignoreCase = true)) {
+                if (candidate.equals(END, ignoreCase = true) || candidate.equals(FINAL, ignoreCase = true) || candidate.equals(PUBLIC_UPDATE, ignoreCase = true)) {
                     flushText()
                     dispatch(candidate, onActivity, onUpdate, onDone) {}
                     pending.clear()
@@ -53,7 +61,7 @@ internal class AgentPublicActivityParser {
                 } else if (value.length > MAX_LENGTH) {
                     if (isReserved(candidate)) {
                         flushText()
-                        if (isWorkBegin(candidate)) { inWork = true; fence = null }
+                        if (isWorkBegin(candidate)) { inWork = true; isUpdate = false; needsContinuation = true; hasWorkProtocol = true; fence = null }
                         discardLine = true
                     } else output.append(value)
                     pending.clear()
@@ -83,7 +91,10 @@ internal class AgentPublicActivityParser {
             val value = pending.toString()
             val line = value.trimStart(' ', '\t').removeSuffix("\r")
             if (isReserved(line)) dispatch(line, onActivity, onUpdate, onDone) { (if (inWork) onWork else onText)(it) }
-            else if (!line.startsWith("[[FCC_", ignoreCase = true)) (if (inWork) onWork else onText)(value)
+            else if (!line.startsWith("[[FCC_", ignoreCase = true)) {
+                if (!inWork && !isUpdate && value.isNotBlank()) needsContinuation = false
+                (if (inWork) onWork else onText)(value)
+            }
         }
         pending.clear()
         lineHead.clear()
@@ -104,10 +115,19 @@ internal class AgentPublicActivityParser {
             command.startsWith(CREATE, ignoreCase = true) -> title(command, CREATE)?.let(onActivity)
             command.startsWith(UPDATE, ignoreCase = true) -> title(command, UPDATE)?.let(onUpdate)
             command.equals("[[FCC_ACTIVITY_DONE]]", ignoreCase = true) -> onDone()
-            isWorkBegin(command) -> { inWork = true; fence = null }
-            command.startsWith(END, ignoreCase = true) || command.startsWith(FINAL, ignoreCase = true) -> {
-                val marker = if (command.startsWith(END, ignoreCase = true)) END else FINAL
+            isWorkBegin(command) -> { inWork = true; isUpdate = false; needsContinuation = true; hasWorkProtocol = true; fence = null }
+            command.startsWith(END, ignoreCase = true) || command.startsWith(FINAL, ignoreCase = true) ||
+                command.startsWith(PUBLIC_UPDATE, ignoreCase = true) -> {
+                val marker = when {
+                    command.startsWith(END, ignoreCase = true) -> END
+                    command.startsWith(FINAL, ignoreCase = true) -> FINAL
+                    else -> PUBLIC_UPDATE
+                }
                 if (inWork) { inWork = false; onDone() }
+                hasWorkProtocol = true
+                isUpdate = marker == PUBLIC_UPDATE
+                // A final marker alone is not an answer; wait for actual visible text.
+                if (isUpdate || marker == FINAL) needsContinuation = true
                 command.substring(marker.length).trimStart(' ', '\t').takeIf { it.isNotEmpty() }?.let(onRemainder)
             }
         }
@@ -145,7 +165,8 @@ internal class AgentPublicActivityParser {
         const val UPDATE = "[[FCC_ACTIVITY_UPDATE:"
         const val END = "[[FCC_WORK_END]]"
         const val FINAL = "[[FCC_FINAL]]"
-        val ROOTS = listOf("[[FCC_ACTIVITY", "[[FCC_WORK", "[[FCC_FINAL")
+        const val PUBLIC_UPDATE = "[[FCC_UPDATE]]"
+        val ROOTS = listOf("[[FCC_ACTIVITY", "[[FCC_WORK", "[[FCC_FINAL", "[[FCC_UPDATE")
         const val MAX_LENGTH = 256
         val FENCE = Regex("^ {0,3}(`{3,}|~{3,})(.*)$")
     }

@@ -73,9 +73,10 @@ internal fun AssistantTimelineSection(
         if (message.isStreaming) buildAssistantTimeline(message.text, message.agentSteps)
         else cachedAssistantTimeline(message.text, message.agentSteps)
     }
-    // O estado ativo só aparece quando existe atividade registrada.
+    // Uma atualização intermediária pode preceder a primeira etapa registrada.
     val showTail = message.isStreaming &&
-        message.agentSteps.isNotEmpty() &&
+        (message.agentSteps.isNotEmpty() || (message.text.isNotBlank() &&
+            message.activePhase in setOf(AgentPhase.CONTINUING_TASK, AgentPhase.PLANNING_STEP))) &&
         message.agentSteps.none { it.status == AgentStepStatus.RUNNING } &&
         message.activePhase != AgentPhase.IDLE &&
         message.activePhase != AgentPhase.STREAMING_FINAL &&

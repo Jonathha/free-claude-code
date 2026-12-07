@@ -1,25 +1,16 @@
 package com.example.fcc.proxy
 
+import com.example.fcc.agent.estimateContextElement
 import com.example.fcc.proxy.WireTranslators.jsonPrimitiveOrNull
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonArray
 
 internal fun countAnthropicTokensImpl(req: JsonObject): Int {
-    var chars = 0
-    req["system"]?.let { sys ->
-        chars += extractTextLength(sys)
-    }
-    req["messages"]?.jsonArray?.forEach { msg ->
-        chars += extractTextLength(msg)
-    }
-    req["tools"]?.jsonArray?.forEach { tool ->
-        chars += tool.toString().length
-    }
-    return (chars / 4).coerceAtLeast(1)
+    val context = JsonObject(req.filterKeys { it in setOf("system", "messages", "tools") })
+    return estimateContextElement(context).coerceAtLeast(1)
 }
 
 internal fun extractTextLength(element: JsonElement): Int {

@@ -61,4 +61,28 @@ class DeepSeekNativeContinueTest {
             assertEquals(expected, relay.segment.end)
         }
     }
+
+    @Test fun confirmedLengthCanContinueAtAgentLevelWithoutExecutingTools() = runTest {
+        val events = mutableListOf<String>()
+        val relay = DeepSeekWebSseRelay("deepseek") { events += it }.apply { deferSegmentFinish = true }
+        var saved = false
+        relay.onFinishedNormally = { saved = true }
+        assertTrue(relay.onSseLine("""data: {"response_message_id":2}"""))
+        assertTrue(relay.onSseLine("""data: {"p":"response/content","o":"APPEND","v":"Trecho confirmado"}"""))
+        assertTrue(relay.onSseLine("""data: {"choices":[{"finish_reason":"length"}]}"""))
+        relay.finish(lengthReached = true)
+        assertTrue(saved)
+        assertNull(relay.streamErrorMessage)
+        assertTrue(events.any { it.contains("\"stop_reason\":\"max_tokens\"") })
+        assertFalse(events.any { it.contains("\"type\":\"tool_use\"") })
+    }
+
+    @Test fun uncertainLengthDoesNotConfirmRemoteSession() = runTest {
+        val relay = DeepSeekWebSseRelay("deepseek") {}.apply { deferSegmentFinish = true }
+        var saved = false
+        relay.onFinishedNormally = { saved = true }
+        relay.finish(lengthReached = true)
+        assertFalse(saved)
+        assertNotNull(relay.streamErrorMessage)
+    }
 }

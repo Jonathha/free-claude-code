@@ -13,6 +13,7 @@ private const val MAX_NATIVE_CONTINUATIONS = 2
 internal sealed interface DeepSeekNextSegment {
     data object Complete : DeepSeekNextSegment
     data object Incomplete : DeepSeekNextSegment
+    data object LengthReached : DeepSeekNextSegment
     data class Started(
         val chatId: String, val reqId: String, val channel: Channel<DeepSeekStreamEvent>,
     ) : DeepSeekNextSegment
@@ -37,6 +38,12 @@ internal suspend fun DeepSeekWebBridge.nextDeepSeekSegmentAction(
     // A cutoff that caught an unfinished or complete tool frame must not execute it.
     if (count >= MAX_NATIVE_CONTINUATIONS || relay.hasPendingToolFrame) {
         val result = withTimeoutOrNull(2_000L) { tryNativeContinue(reqId, actualChat, messageId, request, probeOnly = true) }
+        // The next agent turn may continue a known truncated response in the same chat.
+        // Never do so when a tool frame is pending or the remote message is uncertain.
+        if (count >= MAX_NATIVE_CONTINUATIONS && !relay.hasPendingToolFrame &&
+            relay.segment.end == DeepSeekSegmentEnd.LENGTH && result == "available") {
+            return DeepSeekNextSegment.LengthReached
+        }
         return if (result == "missing") noControl else DeepSeekNextSegment.Incomplete
     }
     val channel = Channel<DeepSeekStreamEvent>(Channel.UNLIMITED)

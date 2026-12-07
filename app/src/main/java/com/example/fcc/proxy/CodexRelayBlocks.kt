@@ -50,7 +50,7 @@ internal suspend fun CodexSseAnthropicRelay.emitCodexRelayEnd() {
         buildJsonObject {
             put("type", "message_delta")
             put("delta", buildJsonObject { put("stop_reason", stopReason) })
-            put("usage", buildJsonObject { put("output_tokens", outTokens) })
+            put("usage", buildJsonObject { put("input_tokens", inTokens); put("output_tokens", outTokens) })
         }
     }\n\n")
     emitLine("event: message_stop\ndata: ${buildJsonObject { put("type", "message_stop") }}\n\n")

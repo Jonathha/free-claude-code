@@ -21,7 +21,7 @@ internal fun estimateAnthropicTokens(
     return estimateContextElement(probe).coerceAtLeast(1)
 }
 
-private fun estimateContextElement(element: JsonElement): Int = when (element) {
+internal fun estimateContextElement(element: JsonElement): Int = when (element) {
     is JsonPrimitive -> ((element.contentOrNull.orEmpty().toByteArray(Charsets.UTF_8).size + 2) / 3).coerceAtLeast(1)
     is JsonArray -> element.sumOf(::estimateContextElement) + element.size * 2
     is JsonObject -> if ((element["type"] as? JsonPrimitive)?.contentOrNull == "image") {

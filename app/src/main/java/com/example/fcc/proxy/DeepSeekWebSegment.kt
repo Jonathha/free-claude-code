@@ -62,6 +62,10 @@ internal suspend fun DeepSeekWebSseRelayState.signalSegmentEnd(end: DeepSeekSegm
         segment.signal(end)
         return true
     }
-    finish(allowTerminalCall = end == DeepSeekSegmentEnd.WEB_FINISHED || end == DeepSeekSegmentEnd.STOP)
+    if (end == DeepSeekSegmentEnd.LENGTH || end == DeepSeekSegmentEnd.OTHER) {
+        streamErrorMessage = "Resposta do DeepSeek Web incompleta; não foi possível confirmar a continuação."
+        return false
+    }
+    finish(allowTerminalCall = true)
     return false
 }

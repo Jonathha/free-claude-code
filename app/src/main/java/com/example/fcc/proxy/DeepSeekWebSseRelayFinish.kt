@@ -4,14 +4,21 @@ import com.example.fcc.agent.DEEPSEEK_TOOL_FORMAT_REJECTED
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-internal suspend fun DeepSeekWebSseRelayState.finish(allowTerminalCall: Boolean = false) {
+internal suspend fun DeepSeekWebSseRelayState.finish(
+    allowTerminalCall: Boolean = false, lengthReached: Boolean = false,
+) {
     if (finished) return
     finished = true
     if (requireResponseContent && !receivedResponseContent && streamErrorMessage == null) {
         streamErrorMessage = "O DeepSeek não retornou conteúdo da mensagem editada."
         return
     }
-    if (allowTerminalCall && streamErrorMessage == null) onFinishedNormally?.invoke()
+    if (lengthReached && (allowTerminalCall || terminalScanner?.hasFrameState == true ||
+            segment.end != DeepSeekSegmentEnd.LENGTH || !segment.hasNewText)) {
+        streamErrorMessage = "Não foi possível confirmar a continuação do DeepSeek."
+        return
+    }
+    if ((allowTerminalCall || lengthReached) && streamErrorMessage == null) onFinishedNormally?.invoke()
     if (!started) start()
     val scanner = terminalScanner
     scanner?.finish()?.takeIf { it.isNotEmpty() }?.let { emitVisibleText(it) }
@@ -30,7 +37,11 @@ internal suspend fun DeepSeekWebSseRelayState.finish(allowTerminalCall: Boolean 
     val deltaJson = buildJsonObject {
         put("type", "message_delta")
         put("delta", buildJsonObject {
-            put("stop_reason", if (terminalArgs != null) "tool_use" else "end_turn")
+            put("stop_reason", when {
+                terminalArgs != null -> "tool_use"
+                lengthReached -> "max_tokens"
+                else -> "end_turn"
+            })
             put("stop_sequence", kotlinx.serialization.json.JsonNull)
             if (canRepair) put(DEEPSEEK_TOOL_FORMAT_REJECTED, true)
         })

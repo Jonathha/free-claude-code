@@ -40,5 +40,6 @@ internal class DeepSeekWebSseRelay(
 
     suspend fun start() = state.start()
     suspend fun onSseLine(rawLine: String): Boolean = state.onSseLine(rawLine)
-    suspend fun finish(allowTerminalCall: Boolean = false) = state.finish(allowTerminalCall)
+    suspend fun finish(allowTerminalCall: Boolean = false, lengthReached: Boolean = false) =
+        state.finish(allowTerminalCall, lengthReached)
 }

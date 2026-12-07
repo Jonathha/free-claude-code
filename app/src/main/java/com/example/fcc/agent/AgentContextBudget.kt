@@ -9,7 +9,7 @@ internal fun contextBudget(cfg: FccConfig, explicitLimit: Int): AgentContextBudg
     val route = cfg.resolveRoute(cfg.model)
     val targets = listOf(route.primary) + route.fallbacks
     val input = targets.minOf { target -> inputBudget(cfg, target) }.coerceAtMost(explicitLimit)
-    return AgentContextBudget(input, route.primary.providerId == "deepseek_web")
+    return AgentContextBudget(input, targets.any { it.providerId == "deepseek_web" })
 }
 
 private fun inputBudget(cfg: FccConfig, target: ModelTarget): Int {
@@ -19,7 +19,7 @@ private fun inputBudget(cfg: FccConfig, target: ModelTarget): Int {
         ?.toIntOrNull()?.takeIf { it >= 16_384 }
     val model = target.modelId.lowercase()
     val total = when {
-        target.providerId == "openai" -> minOf(configured ?: 123_000, 123_000)
+        target.providerId in setOf("openai", "openai_api") -> minOf(configured ?: 123_000, 123_000)
         target.providerId == "deepseek_web" -> minOf(configured ?: 60_000, 60_000)
         configured != null -> configured
         target.providerId == "anthropic" && model.startsWith("claude-") -> 200_000

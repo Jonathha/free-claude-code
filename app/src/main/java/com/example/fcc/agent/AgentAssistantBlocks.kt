@@ -37,7 +37,7 @@ internal fun buildAssistantContentBlocks(
 
 internal fun appendAssistantTurn(conversation: MutableList<JsonObject>, outcome: StreamTurnOutcome) {
     val assistantBlocks = buildAssistantContentBlocks(
-        text = if (outcome.workNotes.isBlank()) outcome.turnText else buildString {
+        text = outcome.protocolText ?: if (outcome.workNotes.isBlank()) outcome.turnText else buildString {
             append("[[FCC_WORK_BEGIN]]\n").append(outcome.workNotes.trimEnd())
             append("\n[[FCC_WORK_END]]\n").append(outcome.turnText)
         },
