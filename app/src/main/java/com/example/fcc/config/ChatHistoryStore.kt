@@ -41,6 +41,8 @@ data class ChatConversationRecord(
     val title: String = "Nova conversa",
     val updatedAtMs: Long = System.currentTimeMillis(),
     val messages: List<ChatMessageRecord> = emptyList(),
+    val isPinned: Boolean = false,
+    val hasCustomTitle: Boolean = false,
 )
 
 @Serializable

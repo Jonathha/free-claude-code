@@ -33,6 +33,9 @@ internal fun AppSidebar(config: FccConfig, viewModel: FccViewModel, ui: AppUiSta
             ui.closeDrawer()
         },
         onDeleteConversation = viewModel::deleteConversation,
+        onToggleConversationPin = viewModel::toggleConversationPin,
+        onRenameConversation = viewModel::renameConversation,
+        drawerOpen = ui.drawerState.isOpen,
         searchOpen = ui.showConversationSearch,
         onSearchOpenChange = { ui.showConversationSearch = it },
         onOpenSettings = {

@@ -47,7 +47,7 @@ internal fun SidebarSettingsFooter(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        IconButton(onClick = onOpenSettings, modifier = Modifier.size(44.dp)) {
+        IconButton(onClick = onOpenSettings, modifier = Modifier.size(44.dp).testTag("sidebar_settings_button")) {
             SidebarSettingsIcon()
         }
         Surface(

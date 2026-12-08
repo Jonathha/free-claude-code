@@ -23,7 +23,7 @@ internal fun SidebarSettingsIcon() {
     ) {
         Icon(
             imageVector = Icons.Default.Settings,
-            contentDescription = null,
+            contentDescription = "Configurações",
             tint = colors.textStrong,
             modifier = Modifier.size(18.dp),
         )

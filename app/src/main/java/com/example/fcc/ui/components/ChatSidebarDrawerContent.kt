@@ -68,10 +68,20 @@ fun ChatSidebarDrawerContent(
     onOpenSettings: () -> Unit,
     searchOpen: Boolean,
     onSearchOpenChange: (Boolean) -> Unit,
+    onToggleConversationPin: (String) -> Unit,
+    onRenameConversation: (String, String) -> Unit,
+    drawerOpen: Boolean,
 ) {
     val colors = LocalFccColors.current
     val dateFmt = remember { SimpleDateFormat("dd/MM HH:mm", Locale.getDefault()) }
     var searchQuery by remember { mutableStateOf("") }
+    var menuId by remember { mutableStateOf<String?>(null) }
+    var dialogId by remember { mutableStateOf<String?>(null) }
+    var renameDialog by remember { mutableStateOf(false) }
+    LaunchedEffect(drawerOpen) {
+        if (!drawerOpen) { menuId = null; dialogId = null }
+    }
+    LaunchedEffect(searchOpen, searchQuery) { menuId = null }
     LaunchedEffect(searchOpen) { if (!searchOpen) searchQuery = "" }
     BackHandler(enabled = searchOpen) { onSearchOpenChange(false) }
     val filteredConversations = remember(conversations, searchQuery) {
@@ -118,7 +128,13 @@ fun ChatSidebarDrawerContent(
                 }
             }
             SidebarConversationList(
-                filteredConversations, activeConversationId, dateFmt, onSelectConversation, onDeleteConversation,
+                filteredConversations, activeConversationId, dateFmt, onSelectConversation,
+                menuId = if (drawerOpen) menuId else null,
+                onShowMenu = { menuId = it },
+                onDismissMenu = { menuId = null },
+                onTogglePin = { menuId = null; onToggleConversationPin(it) },
+                onRename = { menuId = null; renameDialog = true; dialogId = it },
+                onDelete = { menuId = null; renameDialog = false; dialogId = it },
                 emptyText = if (searchQuery.isBlank()) {
                     "Suas conversas salvas aparecerão aqui."
                 } else {
@@ -138,6 +154,16 @@ fun ChatSidebarDrawerContent(
                 onNewChat = onNewChat, onOpenSettings = onOpenSettings,
             )
         }
+    }
+    val dialogTarget = conversations.firstOrNull { it.id == dialogId }
+    if (drawerOpen && dialogTarget != null) {
+        SidebarConversationDialog(
+            conversation = dialogTarget,
+            rename = renameDialog,
+            onDismiss = { dialogId = null },
+            onRename = { title -> onRenameConversation(dialogTarget.id, title); dialogId = null },
+            onDelete = { onDeleteConversation(dialogTarget.id); dialogId = null },
+        )
     }
 }
 

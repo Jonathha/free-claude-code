@@ -23,13 +23,15 @@ open class FccViewModelChatHistory(application: Application) : FccViewModelChatS
 
     internal fun refreshSummaries() {
         _conversationSummaries.value = _conversations.value
-            .sortedByDescending { it.updatedAtMs }
+            .sortedWith(compareByDescending<com.example.fcc.config.ChatConversationRecord> { it.isPinned }
+                .thenByDescending { it.updatedAtMs })
             .map { conv ->
                 ChatConversationSummary(
                     id = conv.id,
                     title = conv.title,
                     updatedAtMs = conv.updatedAtMs,
                     messageCount = conv.messages.size,
+                    isPinned = conv.isPinned,
                 )
             }
     }

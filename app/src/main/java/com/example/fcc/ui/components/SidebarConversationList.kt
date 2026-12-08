@@ -23,7 +23,12 @@ internal fun ColumnScope.SidebarConversationList(
     activeConversationId: String?,
     dateFmt: SimpleDateFormat,
     onSelectConversation: (String) -> Unit,
-    onDeleteConversation: (String) -> Unit,
+    menuId: String?,
+    onShowMenu: (String) -> Unit,
+    onDismissMenu: () -> Unit,
+    onTogglePin: (String) -> Unit,
+    onRename: (String) -> Unit,
+    onDelete: (String) -> Unit,
     emptyText: String = "Suas conversas salvas aparecerão aqui.",
 ) {
     val colors = LocalFccColors.current
@@ -50,7 +55,12 @@ internal fun ColumnScope.SidebarConversationList(
                     isActive = conv.id == activeConversationId,
                     dateFmt = dateFmt,
                     onSelectConversation = onSelectConversation,
-                    onDeleteConversation = onDeleteConversation,
+                    menuOpen = menuId == conv.id,
+                    onShowMenu = { onShowMenu(conv.id) },
+                    onDismissMenu = onDismissMenu,
+                    onTogglePin = { onTogglePin(conv.id) },
+                    onRename = { onRename(conv.id) },
+                    onDelete = { onDelete(conv.id) },
                 )
             }
         }

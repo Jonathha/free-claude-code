@@ -2,6 +2,7 @@ package com.example.fcc.ui
 
 import android.app.Application
 import com.example.fcc.config.ChatHistorySnapshot
+import com.example.fcc.config.ChatConversationRecord
 
 open class FccViewModelConversations(application: Application) : FccViewModelChatSend(application) {
 
@@ -35,6 +36,28 @@ open class FccViewModelConversations(application: Application) : FccViewModelCha
         )
         saveChatSnapshot(snapshot)
         refreshActiveDeepSeekHistory()
+    }
+
+    fun toggleConversationPin(conversationId: String) {
+        updateConversationMetadata(conversationId) { it.copy(isPinned = !it.isPinned) }
+    }
+
+    fun renameConversation(conversationId: String, title: String) {
+        val name = title.trim()
+        if (name.isBlank()) return
+        updateConversationMetadata(conversationId) { it.copy(title = name, hasCustomTitle = true) }
+    }
+
+    private fun updateConversationMetadata(
+        conversationId: String, transform: (ChatConversationRecord) -> ChatConversationRecord,
+    ) {
+        val current = _conversations.value
+        if (current.none { it.id == conversationId }) return
+        val updated = current.map { if (it.id == conversationId) transform(it) else it }
+        if (updated == current) return
+        _conversations.value = updated
+        refreshSummaries()
+        saveChatSnapshot(ChatHistorySnapshot(_activeConversationId.value, updated))
     }
 
     fun clearChat() {

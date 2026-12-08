@@ -30,4 +30,5 @@ data class ChatConversationSummary(
     val title: String,
     val updatedAtMs: Long,
     val messageCount: Int,
+    val isPinned: Boolean = false,
 )
