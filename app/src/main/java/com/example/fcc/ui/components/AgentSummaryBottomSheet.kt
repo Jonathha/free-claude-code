@@ -1,5 +1,8 @@
 package com.example.fcc.ui.components
 
+import android.os.Build
+import android.view.ViewGroup
+import android.view.WindowManager
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
@@ -23,6 +26,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -33,6 +40,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -82,7 +90,16 @@ fun AgentSummaryBottomSheet(
             dismissOnClickOutside = false, decorFitsSystemWindows = false),
     ) {
         val dialogView = LocalView.current
-        SideEffect { (dialogView.parent as? DialogWindowProvider)?.window?.setDimAmount(0f) }
+        SideEffect {
+            (dialogView.parent as? DialogWindowProvider)?.window?.apply {
+                setDimAmount(0f)
+                setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)
+                statusBarColor = android.graphics.Color.TRANSPARENT
+                navigationBarColor = android.graphics.Color.TRANSPARENT
+                if (Build.VERSION.SDK_INT >= 29) isNavigationBarContrastEnforced = false
+            }
+        }
         Box(Modifier.fillMaxSize()) {
             Box(Modifier.matchParentSize().graphicsLayer { alpha = transition.value }
                 .background(Color.Black.copy(alpha = 0.32f))
@@ -94,9 +111,9 @@ fun AgentSummaryBottomSheet(
                 ),
                 contentAlignment = Alignment.BottomCenter,
             ) {
-                val full = maxHeight * 0.96f
+                val full = maxHeight - 8.dp
                 val canResize = maxHeight >= 380.dp
-                val partial = if (canResize) maxHeight * 0.50f else full
+                val partial = if (canResize) maxHeight * 0.49f else full
                 var dragHeight by remember(partial, full) { mutableStateOf<Dp?>(null) }
                 var panelHeightPx by remember { mutableIntStateOf(0) }
                 val hasOverflow = if (selectedId == null) timelineCanScroll else detailCanScroll
@@ -108,6 +125,40 @@ fun AgentSummaryBottomSheet(
                     animationSpec = if (dragHeight == null) spring(stiffness = 550f) else snap(),
                     label = "agent_summary_height",
                 )
+                val scrollConnection = remember(partial, full, showResize) {
+                    object : NestedScrollConnection {
+                        // Dedo sobe (lista iria descer): expande o sheet primeiro, depois a lista rola.
+                        override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                            if (!showResize || available.y >= 0f || source != NestedScrollSource.UserInput) return Offset.Zero
+                            val cur = dragHeight ?: sheetHeight.coerceIn(partial, full)
+                            if (cur >= full) return Offset.Zero
+                            val applied = minOf(with(density) { (-available.y).toDp() }, full - cur)
+                            val next = cur + applied
+                            if (next >= full) { expanded = true; dragHeight = null } else dragHeight = next
+                            return Offset(0f, -with(density) { applied.toPx() })
+                        }
+                        // Dedo desce: a lista volta ao topo primeiro; só o que sobrar recolhe o sheet (nunca fecha).
+                        override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                            if (!showResize || available.y <= 0f || source != NestedScrollSource.UserInput) return Offset.Zero
+                            val cur = dragHeight ?: sheetHeight.coerceIn(partial, full)
+                            if (cur <= partial) return Offset.Zero
+                            val applied = minOf(with(density) { available.y.toDp() }, cur - partial)
+                            val next = cur - applied
+                            if (next <= partial) { expanded = false; dragHeight = null } else dragHeight = next
+                            return Offset(0f, with(density) { applied.toPx() })
+                        }
+                        override suspend fun onPreFling(available: Velocity): Velocity {
+                            val cur = dragHeight ?: return Velocity.Zero
+                            expanded = when {
+                                available.y < -600f -> true
+                                available.y > 600f -> false
+                                else -> cur > (partial + full) / 2
+                            }
+                            dragHeight = null
+                            return available
+                        }
+                    }
+                }
                 Surface(
                     Modifier.widthIn(max = 640.dp).fillMaxWidth().heightIn(max = sheetHeight.coerceIn(partial, full))
                         .graphicsLayer { translationY = (1f - transition.value) * size.height }
@@ -158,7 +209,7 @@ fun AgentSummaryBottomSheet(
                             )
                         }
                         AnimatedContent(targetState = selectedId,
-                            modifier = Modifier.weight(1f, fill = false).fillMaxWidth(),
+                            modifier = Modifier.weight(1f, fill = false).fillMaxWidth().nestedScroll(scrollConnection),
                             label = "agent_activity_navigation") { id ->
                             val step = steps.firstOrNull { it.id == id && hasActivityDetails(it) }
                             if (step == null) {
