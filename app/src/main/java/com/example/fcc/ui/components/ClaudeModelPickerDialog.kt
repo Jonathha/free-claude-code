@@ -80,9 +80,10 @@ fun ClaudeModelPickerDialog(
             contentColor = colors.textStrong,
             tonalElevation = 0.dp,
             scrimColor = Color.Black.copy(alpha = 0.15f),
-            contentWindowInsets = { WindowInsets.safeDrawing },
+            contentWindowInsets = { WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal) },
             dragHandle = null,
         ) {
+            val safeDrawing = WindowInsets.safeDrawing
             val focusManager = LocalFocusManager.current
             val keyboardController = LocalSoftwareKeyboardController.current
             fun returnToModels() {
@@ -102,9 +103,10 @@ fun ClaudeModelPickerDialog(
                         .using(SizeTransform(clip = true) { _, _ -> tween(220) })
                 },
                 modifier = Modifier.fillMaxWidth().testTag("model_picker_body").layout { measurable, constraints ->
-                    // The sheet has already applied its insets. Keep its own anchors on the full window.
+                    // Reserve the top safe area in the height limit, not as sheet padding.
                     val bodyConstraints = if (constraints.hasBoundedHeight) {
-                        val available = constraints.maxHeight
+                        val available = (constraints.maxHeight - safeDrawing.getTop(this))
+                            .coerceAtLeast(constraints.minHeight)
                         val shortWindowCap = (available * 0.94f).toInt()
                         val compactCap = minOf(shortWindowCap, 340.dp.roundToPx())
                         val maxBody = if (page == 3) shortWindowCap
