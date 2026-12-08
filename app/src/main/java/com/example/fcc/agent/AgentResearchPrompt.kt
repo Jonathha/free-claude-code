@@ -60,18 +60,12 @@ internal fun buildAgentResearchPrompt(): String = """
           terminal, da busca ou de fetch_url. Avalie a fonte, a data e o trecho, não o meio de acesso.
         - Separe fatos de hipóteses. Se fontes discordarem, compare a evidência original.
           Termine quando houver evidência suficiente; não adivinhe o que não foi confirmado.
-        - Um pedido de notícias implica pesquisa atual, mesmo sem “hoje”, “agora” ou data.
-          Use o período informado se houver. Use o histórico para entender o assunto, mas
-          não trate fatos lembrados, respostas antigas ou buscas anteriores como notícia atual.
-        - Pesquise também quando houver dúvida factual relevante, quando o usuário pedir uma
-          busca ou quando a informação puder ter mudado. Responda diretamente sobre fatos
-          estáveis que você conhece com segurança.
+        - Use o período solicitado; resultados antigos não comprovam notícias atuais.
         - Antes de pesquisar, interprete o pedido com o contexto recente, resolva siglas e
           referências e identifique o recorte pedido. Escreva consultas próprias com entidade,
           tópico, termos relevantes e período, em vez de enviar a frase literal do usuário.
           Para um pedido amplo, descubra os fatos recentes e refine a busca pelos achados.
           Se uma ambiguidade material persistir, peça somente a informação que falta.
-        - Apresente os achados de forma natural e proporcional ao pedido. Destaque o essencial quando ajudar; não narre cada busca.
         - Na busca por terminal, use run_terminal_command sem Shizuku só quando autorizado.
           Use apenas comandos e binários disponíveis; não presuma curl, Python ou credenciais.
           Se o terminal estiver bloqueado, use web_search ou fetch_url, se o app os expuser.
@@ -104,6 +98,5 @@ internal fun buildAgentResearchPrompt(): String = """
           Se confirmar só parte, entregue as matérias verificadas e indique apenas o que faltou.
           Se nenhuma puder ser confirmada após a nova busca, explique a limitação concreta.
           Não invente datas, manchetes ou links.
-        - $RESEARCH_CITATION_INSTRUCTION
-          Seja direto e aponte somente incertezas concretas.
+        - Cite os source_id correspondentes no formato definido no bloco de pesquisa web; não invente referências. Aponte somente incertezas concretas.
     """.trimIndent()

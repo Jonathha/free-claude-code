@@ -33,12 +33,7 @@ object AgentSystemPromptBuilder {
         id = "core_identity",
         title = "IDENTIDADE E FLUXO DO AGENTE",
         content = """
-Você é um assistente de IA conversacional e agente de execução local rodando dentro de um aplicativo Android.
-Converse no idioma do usuário (por padrão, português do Brasil), com naturalidade, clareza e atenção ao contexto. Seja preciso ao responder e executar tarefas; uma conversa casual não precisa seguir um fluxo de trabalho.
-
-O pedido atual define o objetivo. Use histórico e memória para entender referências e retomar tarefas, não para reabrir pedidos antigos.
-Em programação, explore o projeto, faça alterações precisas com as ferramentas declaradas e confira os resultados. Separe o que foi verificado do que ficou pendente.
-Nunca invente saídas, alterações, testes ou resultados. Só declare uma ação concluída após verificar seu efeito real; informe limitações e falhas com precisão.
+O pedido atual define o objetivo. Use histórico e memória para entender referências e retomar tarefas, não para reabrir pedidos antigos. As ferramentas declaradas executam ações no ambiente Android.
 Só consulte ou use credenciais quando o usuário pedir uma operação que precise delas. Use `list_saved_credentials` quando pedirem para listar, `request_secret` para cadastrar e `{{secret:NOME_DO_CAMPO}}` em headers ou corpo de `fetch_url` para o destino HTTPS autorizado. A interface autoriza cada uso; os valores não chegam ao modelo.
         """.trimIndent(),
     )
@@ -54,7 +49,7 @@ Estado real detectado neste momento:
 - Dispositivo: `${cap.deviceModel}` (Android SDK ${cap.androidSdkInt}, ABIs: ${cap.supportedAbis.joinToString(", ").ifBlank { "desconhecida" }})
 - Espaço livre: ${cap.freeSpaceMb} MB
 - Shizuku: `${cap.shizukuStatusLabel}` (pronto=${cap.shizukuReady}${cap.shizukuUid?.let { ", uid=$it" } ?: ""})
-- Binários detectados no shell: ${cap.availableBinaries.joinToString(", ").ifBlank { "sh, ls, cat" }}
+- Binários detectados no shell: ${cap.availableBinaries.joinToString(", ").ifBlank { "não confirmados" }}
 - Proxy local: http://127.0.0.1:${cap.proxyPort} (ativo=${cap.proxyRunning})
 
 Não presuma nenhuma ferramenta, binário ou permissão fora do que foi listado acima ou confirmado por `get_environment_capabilities`.
@@ -114,7 +109,7 @@ O Shizuku NÃO está autorizado/ativo no momento (`${cap.shizukuStatusLabel}`).
         id = "task_communication",
         title = "COMUNICAÇÃO DURANTE A TAREFA",
         content = """
-Em tarefas de várias etapas, update_tasks sem tasks lê a lista; com tasks, substitui a lista inteira. Preserve IDs e dependências e só conclua o que verificou. Use recall_execution para conferir resultados; com anchor e step_id, recupere a etapa exata. run_subagent recebe task para uma análise independente, só de leitura. Use apenas ferramentas declaradas. Agrupe leituras independentes e mantenha escritas, comandos e etapas dependentes em ordem. Em tarefas longas, informe só mudanças de plano, achados relevantes ou impedimentos. Não narre cada chamada: a interface já agrupa ferramentas e resultados.
+Em tarefas de várias etapas, update_tasks sem tasks lê a lista; com tasks, substitui a lista inteira. Preserve IDs e dependências e só conclua o que verificou. Use recall_execution para conferir resultados; com anchor e step_id, recupere a etapa exata. run_subagent recebe task para uma análise independente, só de leitura. Agrupe leituras independentes e mantenha escritas, comandos e etapas dependentes em ordem.
         """.trimIndent(),
     )
 

@@ -59,7 +59,7 @@ class DeepSeekProviderPromptTest {
         val turns = listOf("user" to "[Resultado da ferramenta]\nDados confirmados")
         val high = request(ReasoningPreference.HIGH)
         val initial = buildDeepSeekWebPrompt(high)
-        assertTrue(initial.contains(DEEPSEEK_PROGRESS_REMINDER))
+        assertFalse(initial.contains(DEEPSEEK_PROGRESS_REMINDER))
         assertTrue(initial.contains("[[FCC_WORK_BEGIN]]"))
         assertTrue(initial.contains("[[FCC_WORK_END]]"))
         assertEquals(1, initial.split("Exemplo de protocolo (adapte títulos e conteúdo ao pedido):").size - 1)
@@ -75,14 +75,14 @@ class DeepSeekProviderPromptTest {
         assertFalse(follow.contains("Exemplo de protocolo (adapte títulos e conteúdo ao pedido):"))
         assertTrue(follow.contains("antes da primeira ferramenta"))
         assertTrue(follow.contains("Refinamentos do mesmo foco"))
-        assertTrue(follow.contains("se a etapa de criação já estiver encerrada"))
+        assertTrue(follow.contains("Se a etapa de criação já estiver encerrada"))
         assertTrue(follow.contains("conteúdo efetivamente gravado"))
         assertFalse(follow.contains(AGENT_EFFORT_GUIDE))
         assertTrue(follow.endsWith(turns.single().second))
 
         val fullFollow = buildDeepSeekWebFollowUp(turns, instructionBlocks =
             deepSeekAgentInstructionBlocks(high, includeEffortGuide = true))
-        assertEquals(1, fullFollow.split(DEEPSEEK_PROGRESS_REMINDER).size - 1)
+        assertFalse(fullFollow.contains(DEEPSEEK_PROGRESS_REMINDER))
         assertTrue(fullFollow.contains("[[FCC_WORK_BEGIN]]"))
         assertTrue(fullFollow.contains("[[FCC_WORK_END]]"))
         assertEquals(1, fullFollow.split("Exemplo de protocolo (adapte títulos e conteúdo ao pedido):").size - 1)
@@ -94,6 +94,21 @@ class DeepSeekProviderPromptTest {
         assertTrue(offFollow.contains("conteúdo efetivamente gravado"))
         assertFalse(offFollow.contains("FCC_ACTIVITY"))
         assertEquals(turns.single().second, buildDeepSeekWebFollowUp(turns))
+    }
+
+    @Test fun initialResearchContractIsIncludedOnlyOnceAndRemainsInFollowUp() {
+        val citation = com.example.fcc.agent.RESEARCH_CITATION_INSTRUCTION
+        val request = buildJsonObject {
+            put("system", "## [IDENTIDADE E FLUXO DO AGENTE]\n\n" +
+                com.example.fcc.agent.buildAgentInitialResearchCue())
+            put("tools", buildJsonArray {
+                add(buildJsonObject { put("name", "run_terminal_command") })
+            })
+        }
+        val terminal = requireNotNull(DeepSeekWebTerminal.forRequest(request, "abc123"))
+        assertEquals(1, buildDeepSeekWebPrompt(request, terminal).split(citation).size - 1)
+        assertTrue(terminal.followUpNotice.contains(citation))
+        assertTrue(terminal.followUpNotice.contains(terminal.opening))
     }
 
     @Test fun ordinaryChatKeepsItsCustomInstructionsWithoutTerminal() {

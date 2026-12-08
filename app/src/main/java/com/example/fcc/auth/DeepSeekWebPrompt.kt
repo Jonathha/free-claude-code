@@ -140,6 +140,7 @@ private fun deepSeekRenderedInstructionBlocks(blocks: List<String>): List<String
     blocks.map { if (it == AGENT_EFFORT_GUIDE) DEEPSEEK_AGENT_EFFORT_GUIDE else it }
 
 private fun deepSeekProgressReminder(instructionBlocks: List<String>): String? {
+    if (AGENT_EFFORT_GUIDE in instructionBlocks) return null
     val level = instructionBlocks.lastOrNull(::isAgentEffortLevelBlock) ?: return null
     if (level == agentEffortLevelBlock(ReasoningPreference.OFF)) return null
     return DEEPSEEK_PROGRESS_REMINDER
