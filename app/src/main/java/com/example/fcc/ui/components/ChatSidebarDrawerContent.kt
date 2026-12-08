@@ -14,6 +14,10 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -29,6 +33,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -36,7 +41,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
@@ -73,6 +80,10 @@ fun ChatSidebarDrawerContent(
     drawerOpen: Boolean,
 ) {
     val colors = LocalFccColors.current
+    val density = LocalDensity.current
+    var usableHeightPx by remember { mutableIntStateOf(Int.MAX_VALUE) }
+    // Reserve room for at least one conversation and the search controls in short windows.
+    val showHeader = usableHeightPx >= with(density) { (144.dp + 48.dp * fontScale).roundToPx() }
     val dateFmt = remember { SimpleDateFormat("dd/MM HH:mm", Locale.getDefault()) }
     var searchQuery by remember { mutableStateOf("") }
     var menuId by remember { mutableStateOf<String?>(null) }
@@ -106,8 +117,10 @@ fun ChatSidebarDrawerContent(
         windowInsets = WindowInsets(0, 0, 0, 0),
         modifier = Modifier.sidebarSearchWidth(searchProgress, screenWidth).fillMaxHeight().testTag("chat_sidebar_drawer"),
     ) {
-        Column(modifier = Modifier.fillMaxHeight().statusBarsPadding().navigationBarsPadding().imePadding()) {
-            AnimatedContent(
+        Column(modifier = Modifier.fillMaxHeight().statusBarsPadding().navigationBarsPadding()
+            .imePadding().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+            .onSizeChanged { usableHeightPx = it.height }) {
+            if (showHeader) AnimatedContent(
                 targetState = searchOpen,
                 transitionSpec = {
                     fadeIn(tween(SidebarSearchMorphMillis - 80, delayMillis = 80)) togetherWith
@@ -121,7 +134,7 @@ fun ChatSidebarDrawerContent(
                         text = if (searchQuery.isBlank()) "Conversas recentes" else "Resultados",
                         style = MaterialTheme.typography.titleSmall,
                         color = colors.textStrong,
-                        modifier = Modifier.padding(start = 22.dp, top = 20.dp, bottom = 4.dp),
+                        modifier = Modifier.padding(start = 22.dp, end = 16.dp, top = 20.dp, bottom = 4.dp),
                     )
                 } else {
                     SidebarHeader()
@@ -142,7 +155,7 @@ fun ChatSidebarDrawerContent(
                 },
             )
             AnimatedVisibility(
-                visible = !searchOpen,
+                visible = showHeader && !searchOpen,
                 enter = fadeIn(tween(SidebarSearchMorphMillis)) +
                     expandVertically(tween(SidebarSearchMorphMillis, easing = FastOutSlowInEasing)),
                 exit = fadeOut(tween(SidebarSearchMorphMillis)) +

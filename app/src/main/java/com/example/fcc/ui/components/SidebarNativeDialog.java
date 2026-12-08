@@ -36,13 +36,17 @@ public final class SidebarNativeDialog {
         dialog.setCancelable(true);
         dialog.setCanceledOnTouchOutside(true);
 
+        int availableWidth = dp(context, context.getResources().getConfiguration().screenWidthDp);
+        int dialogWidth = Math.max(1, Math.min(dp(context, 380), availableWidth - dp(context, 32)));
+        int sidePadding = Math.min(dp(context, 24), dialogWidth / 8);
+
         ScrollView scroll = new ScrollView(context);
         scroll.setBackground(shape(context, panel, 24, line));
         scroll.setClipToOutline(true);
         scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         LinearLayout content = new LinearLayout(context);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(dp(context, 24), dp(context, 24), dp(context, 24), dp(context, 20));
+        content.setPadding(sidePadding, dp(context, 24), sidePadding, dp(context, 20));
         scroll.addView(content, new ScrollView.LayoutParams(-1, -2));
 
         TextView heading = label(context, rename ? "Renomear chat" : "Excluir chat?", text, 21);
@@ -77,13 +81,15 @@ public final class SidebarNativeDialog {
         }
 
         LinearLayout actions = new LinearLayout(context);
-        boolean stack = context.getResources().getConfiguration().screenWidthDp < 340
-                || context.getResources().getConfiguration().fontScale > 1.25f;
-        actions.setOrientation(stack ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
-        actions.setGravity(Gravity.END);
         Button cancel = button(context, "Cancelar", text, strong);
         Button confirm = button(context, rename ? "Salvar" : "Excluir",
                 rename ? panel : Color.WHITE, rename ? text : 0xffb91c1c);
+        int buttonWidth = Math.max(0, dialogWidth - 2 * sidePadding - dp(context, 10)) / 2;
+        boolean stack = context.getResources().getConfiguration().screenWidthDp < 340
+                || context.getResources().getConfiguration().fontScale > 1.25f
+                || buttonWidth < Math.max(requiredButtonWidth(cancel), requiredButtonWidth(confirm));
+        actions.setOrientation(stack ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+        actions.setGravity(Gravity.END);
         addAction(actions, cancel, stack, false);
         addAction(actions, confirm, stack, true);
         addBelow(content, actions, 24);
@@ -141,9 +147,7 @@ public final class SidebarNativeDialog {
         }
         dialog.show();
         if (window != null) {
-            int available = dp(context, context.getResources().getConfiguration().screenWidthDp);
-            int width = Math.max(1, Math.min(dp(context, 380), available - dp(context, 32)));
-            window.setLayout(width, WindowManager.LayoutParams.WRAP_CONTENT);
+            window.setLayout(dialogWidth, WindowManager.LayoutParams.WRAP_CONTENT);
         }
         return dialog;
     }
@@ -173,9 +177,16 @@ public final class SidebarNativeDialog {
         parent.addView(button, params);
     }
 
+    private static int requiredButtonWidth(Button button) {
+        return (int) Math.ceil(button.getPaint().measureText(button.getText().toString()))
+                + button.getCompoundPaddingLeft() + button.getCompoundPaddingRight();
+    }
+
     private static Button button(Context context, String title, int foreground, int background) {
         Button button = new Button(context);
         button.setAllCaps(false);
+        button.setSingleLine(false);
+        button.setMaxLines(Integer.MAX_VALUE);
         button.setText(title);
         button.setTextColor(foreground);
         button.setTextSize(15);
