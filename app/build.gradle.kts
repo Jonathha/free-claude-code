@@ -17,6 +17,9 @@ android {
   compileSdk { version = release(36) { minorApiLevel = 1 } }
 
   defaultConfig {
+    ndk {
+      abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+    }
     applicationId = "com.aistudio.freeclaudecode.qx7mwp"
     minSdk = 24
     targetSdk = 28

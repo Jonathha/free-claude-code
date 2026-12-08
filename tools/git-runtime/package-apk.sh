@@ -8,7 +8,7 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$jni" "$assets/git-runtime"
 
-for abi in arm64-v8a armeabi-v7a x86_64 x86; do
+for abi in arm64-v8a armeabi-v7a x86_64; do
   packages="${FCC_GIT_RUNTIME_PREBUILT_DIR:-$work/packages}"
   if [ -z "${FCC_GIT_RUNTIME_PREBUILT_DIR:-}" ]; then
     bash "$scripts/build.sh" "$abi" "$packages"

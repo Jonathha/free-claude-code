@@ -10,7 +10,6 @@ case "$abi" in
   arm64-v8a) triple=aarch64-linux-android; host=aarch64-linux-android; ssl_target=android-arm64 ;;
   armeabi-v7a) triple=armv7a-linux-androideabi; host=arm-linux-androideabi; ssl_target=android-arm ;;
   x86_64) triple=x86_64-linux-android; host=x86_64-linux-android; ssl_target=android-x86_64 ;;
-  x86) triple=i686-linux-android; host=i686-linux-android; ssl_target=android-x86 ;;
   *) echo "Unsupported ABI: $abi" >&2; exit 2 ;;
 esac
 
