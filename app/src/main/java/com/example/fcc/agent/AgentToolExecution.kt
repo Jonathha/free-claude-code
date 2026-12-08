@@ -36,6 +36,13 @@ internal suspend fun AgentOrchestratorEngine.executeToolCalls(
     } else {
         for ((index, toolCall) in toolCalls.withIndex()) {
             throwIfTurnCancelled()
+            if (toolCall.name == CONVERSATION_TITLE_TOOL) {
+                // Keep the protocol result in the transcript, without a public step or activity file.
+                results[index] = buildToolResultBlock(toolCall, executePreparedTool(toolCall))
+                state.completedToolIds += toolCall.id
+                state.checkpoint(conversation + resultMessage())
+                continue
+            }
             val prepared = prepareToolCall(toolCall, state)
             finish(index, prepared, executePreparedTool(toolCall))
         }

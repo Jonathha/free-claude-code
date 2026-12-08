@@ -13,6 +13,10 @@ internal fun StreamAccumulator.handleBlockStop(evt: JsonObject) {
     }
     if (finished.type != "tool_use") return
     val call = finished.toParsedToolCall()
+    if (call.name == CONVERSATION_TITLE_TOOL) {
+        toolCalls += call
+        return
+    }
     val parsedArgs = call.input
     val (title, detail, iconKind) = toolExecutor.describePendingStep(finished.name, parsedArgs)
     val redact = toolExecutor.secretRedactor.snapshot()

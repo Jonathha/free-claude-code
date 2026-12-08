@@ -7,6 +7,10 @@ import com.example.fcc.agent.MAX_CONVERSATION_TITLE_LENGTH
 import com.example.fcc.agent.buildAgentRequestPayload
 import com.example.fcc.agent.conversationTitleSchema
 import com.example.fcc.agent.normalizeConversationTitle
+import com.example.fcc.agent.hasExplicitConversationRenameRequest
+import com.example.fcc.agent.isConversationTitleReasonAllowed
+import com.example.fcc.ui.ChatUiMessage
+import com.example.fcc.ui.deriveConversationTitle
 import com.example.fcc.auth.DeepSeekWebTerminal
 import com.example.fcc.auth.buildDeepSeekWebPrompt
 import com.example.fcc.auth.buildDeepSeekWebFollowUp
@@ -23,11 +27,34 @@ import org.junit.Test
 class AgentConversationTitleTest {
     @Test fun titleHasBoundedLengthAndOneLine() {
         assertEquals("Correção da barra lateral", normalizeConversationTitle("  Correção da\nbarra lateral  "))
+        assertEquals(35, MAX_CONVERSATION_TITLE_LENGTH)
         val limit = "a".repeat(MAX_CONVERSATION_TITLE_LENGTH)
         assertEquals(limit, normalizeConversationTitle(limit))
         assertNull(normalizeConversationTitle(limit + "a"))
         assertNull(normalizeConversationTitle("   "))
         assertNull(normalizeConversationTitle("a\u0000b"))
+    }
+
+    @Test fun titleReasonsAreRestrictedToTheirContext() {
+        assertTrue(isConversationTitleReasonAllowed("initial", true, false))
+        assertFalse(isConversationTitleReasonAllowed("initial", false, false))
+        assertFalse(isConversationTitleReasonAllowed("topic_change", true, false))
+        assertTrue(isConversationTitleReasonAllowed("topic_change", false, false))
+        assertFalse(isConversationTitleReasonAllowed("user_request", false, false))
+        assertTrue(isConversationTitleReasonAllowed("user_request", false, true))
+        assertFalse(isConversationTitleReasonAllowed("unknown", true, true))
+        assertTrue(hasExplicitConversationRenameRequest("Renomeie este chat."))
+        assertTrue(hasExplicitConversationRenameRequest("Muda o nome da conversa para Teste"))
+        assertTrue(hasExplicitConversationRenameRequest("Muda o nome pra Teste"))
+        assertTrue(hasExplicitConversationRenameRequest("Change the title of this chat to Test"))
+        assertFalse(hasExplicitConversationRenameRequest("Altere o código do chat"))
+        assertFalse(hasExplicitConversationRenameRequest("Renomeie o arquivo"))
+    }
+
+    @Test fun provisionalTitleAlsoRespectsTheLimit() {
+        val title = deriveConversationTitle(listOf(ChatUiMessage(role = "user", text = "a".repeat(33) + "😀" + "b")))
+        assertTrue(title.length <= MAX_CONVERSATION_TITLE_LENGTH)
+        assertEquals("a".repeat(33) + "…", title)
     }
 
     @Test fun deepSeekReceivesInitialCueAndCanRenameInSubsequentTurns() {

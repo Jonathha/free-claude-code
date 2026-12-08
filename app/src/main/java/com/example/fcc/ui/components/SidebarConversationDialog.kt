@@ -26,7 +26,7 @@ internal fun SidebarConversationDialog(
         val dialog = SidebarNativeDialog.show(
             context, rename, conversation.title, MAX_CONVERSATION_TITLE_LENGTH,
             colors.panel.toArgb(), colors.panelStrong.toArgb(), colors.textStrong.toArgb(),
-            colors.muted.toArgb(), colors.lineStrong.toArgb(),
+            colors.muted.toArgb(), colors.lineStrong.toArgb(), colors.orange.toArgb(),
             Runnable { dismiss.value() },
             java.util.function.Consumer<String> { renameAction.value(it) },
             Runnable { deleteAction.value() },

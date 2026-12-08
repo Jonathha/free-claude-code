@@ -6,6 +6,7 @@ import com.example.fcc.config.PreparedImageAttachment
 import com.example.fcc.agent.AgentMemoryContext
 import com.example.fcc.agent.AgentPhase
 import com.example.fcc.agent.ConversationTitleContext
+import com.example.fcc.agent.hasExplicitConversationRenameRequest
 import com.example.fcc.config.ChatHistorySnapshot
 import com.example.fcc.auth.DeepSeekWebLocalRun
 import com.example.fcc.auth.DeepSeekWebLocalRuns
@@ -94,6 +95,7 @@ open class FccViewModelChatTurn(application: Application) : FccViewModelChatApiM
                 val activityRoot = java.io.File(getApplication<Application>().filesDir, "agent_workspaces/$convId/internal/activities")
                 val titleContext = ConversationTitleContext(
                     initial = historyBefore.isEmpty() && pendingChatEdit?.assistantId != assistantId,
+                    explicitRename = hasExplicitConversationRenameRequest(userMsg.text),
                 ) { title, reason ->
                     withContext(Dispatchers.Main.immediate) {
                         applyAgentConversationTitle(convId, assistantId, title, reason)

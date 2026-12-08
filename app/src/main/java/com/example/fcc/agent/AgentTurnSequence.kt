@@ -23,6 +23,7 @@ internal suspend fun AgentOrchestratorEngine.runTurnSequence(
     val conversation = initialMessages.toMutableList()
     var maxTokensContinuations = 0
     var turn = 0
+    var previousTitleOnly = false
     val loopGuard = AgentLoopGuard()
     val attemptedTools = mutableSetOf<Pair<String, JsonObject>>()
     var toolRepairUsed = false
@@ -40,7 +41,8 @@ internal suspend fun AgentOrchestratorEngine.runTurnSequence(
     while (turn < turnBudget.limit) {
         throwIfTurnCancelled()
         turn++
-        if (turn > 1) state.emit(AgentPhase.CONTINUING_TASK)
+        if (turn > 1 && !previousTitleOnly) state.emit(AgentPhase.CONTINUING_TASK)
+        previousTitleOnly = false
 
         val memoryTools = toolExecutor.projectMemorySchemas()
         if (memoryTools.isEmpty()) {
@@ -78,6 +80,7 @@ internal suspend fun AgentOrchestratorEngine.runTurnSequence(
                     }
                     return state.emit(AgentPhase.FAILED, finished = true, error = message)
                 }
+                previousTitleOnly = step.calls.all { it.name == CONVERSATION_TITLE_TOOL }
                 executeToolCalls(conversation, step.calls, state)
                 step.calls.forEach { call ->
                     if (state.steps.any { it.id == call.stepId && it.status == AgentStepStatus.DONE })

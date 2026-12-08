@@ -11,8 +11,6 @@ internal fun StreamAccumulator.handleBlockStart(evt: JsonObject) {
     val blockType = block["type"]?.jsonPrimitiveOrNull()?.contentOrNull ?: "text"
     when (blockType) {
         "tool_use" -> {
-            flushPublicActivityText()
-            if (!canCarryDeepSeekActivity) finishPublicActivity()
             val toolId = block["id"]?.jsonPrimitiveOrNull()?.contentOrNull
                 ?.takeIf { it.isNotBlank() }
                 ?: "toolu_${UUID.randomUUID().toString().take(10)}"
@@ -29,6 +27,9 @@ internal fun StreamAccumulator.handleBlockStart(evt: JsonObject) {
                 blockAcc.buffer.append(initialInput.toString())
             }
             activeBlocks[index] = blockAcc
+            if (toolName == CONVERSATION_TITLE_TOOL) return
+            flushPublicActivityText()
+            if (!canCarryDeepSeekActivity) finishPublicActivity()
 
             val (title, detail, iconKind) = toolExecutor.describePendingStep(
                 toolName,

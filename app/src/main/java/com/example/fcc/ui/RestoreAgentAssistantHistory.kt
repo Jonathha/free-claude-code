@@ -9,7 +9,7 @@ internal fun restoreAgentAssistantHistory(message: ChatUiMessage, activityRoot: 
     val text = message.text
     var cursor = 0
     for (step in message.agentSteps) {
-        if (step.toolName.isBlank() || step.toolName == "progress_note" || step.toolName in PROJECT_MEMORY_TOOLS) continue
+        if (step.toolName.isBlank() || step.toolName == "progress_note" || step.toolName == CONVERSATION_TITLE_TOOL || step.toolName in PROJECT_MEMORY_TOOLS) continue
         val offset = step.textOffset.coerceIn(cursor, text.length)
         val before = text.substring(cursor, offset)
         cursor = offset
