@@ -5,7 +5,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,11 +17,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,6 +34,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.DpOffset
 import com.example.fcc.ui.ChatConversationSummary
 import com.example.ui.theme.LocalFccColors
 import java.text.SimpleDateFormat
@@ -59,7 +61,9 @@ internal fun SidebarConversationRow(
         animationSpec = tween(140),
         label = "sidebar_conversation_highlight",
     )
-    Box(modifier.fillMaxWidth()) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val menuWidth = minOf(208.dp, maxWidth)
+        val menuOffset = DpOffset((maxWidth - menuWidth).coerceAtLeast(0.dp), 0.dp)
         Surface(
             shape = RoundedCornerShape(12.dp),
             color = rowColor,
@@ -91,30 +95,33 @@ internal fun SidebarConversationRow(
                 }
             }
         }
-        MaterialTheme(
-            colorScheme = MaterialTheme.colorScheme.copy(
-                surface = colors.panelStrong,
-                surfaceContainer = colors.panelStrong,
-                onSurface = colors.textStrong,
-            ),
-            shapes = MaterialTheme.shapes.copy(extraSmall = RoundedCornerShape(16.dp)),
+        DropdownMenu(
+            expanded = menuOpen,
+            onDismissRequest = onDismissMenu,
+            modifier = Modifier.width(menuWidth).testTag("sidebar_conversation_menu"),
+            offset = menuOffset,
+            shape = RoundedCornerShape(14.dp),
+            containerColor = colors.panelStrong,
+            tonalElevation = 0.dp,
+            shadowElevation = 6.dp,
+            border = BorderStroke(1.dp, colors.lineStrong),
         ) {
-            DropdownMenu(
-                expanded = menuOpen,
-                onDismissRequest = onDismissMenu,
-                modifier = Modifier.width(208.dp),
-            ) {
-                DropdownMenuItem(
-                    text = { Text(if (conv.isPinned) "Desafixar" else "Fixar", color = colors.textStrong) },
-                    onClick = onTogglePin,
-                )
-                DropdownMenuItem(text = { Text("Renomear", color = colors.textStrong) }, onClick = onRename)
-                HorizontalDivider(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                    color = colors.line,
-                )
-                DropdownMenuItem(text = { Text("Excluir", color = colors.error) }, onClick = onDelete)
-            }
+            DropdownMenuItem(
+                text = { Text(if (conv.isPinned) "Desafixar" else "Fixar", color = colors.textStrong) },
+                leadingIcon = { Icon(if (conv.isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
+                    null, tint = colors.textStrong, modifier = Modifier.size(20.dp)) },
+                onClick = onTogglePin,
+            )
+            DropdownMenuItem(
+                text = { Text("Renomear", color = colors.textStrong) },
+                leadingIcon = { Icon(Icons.Outlined.Edit, null, tint = colors.textStrong, modifier = Modifier.size(20.dp)) },
+                onClick = onRename,
+            )
+            DropdownMenuItem(
+                text = { Text("Excluir", color = colors.error) },
+                leadingIcon = { Icon(Icons.Outlined.DeleteOutline, null, tint = colors.error, modifier = Modifier.size(20.dp)) },
+                onClick = onDelete,
+            )
         }
     }
 }

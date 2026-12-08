@@ -28,7 +28,7 @@ import com.example.R;
 public final class SidebarNativeDialog {
     private SidebarNativeDialog() {}
 
-    public static Dialog show(Context context, boolean rename, String initialTitle,
+    public static Dialog show(Context context, boolean rename, String initialTitle, int maxTitleLength,
             int panel, int strong, int text, int muted, int line,
             Runnable onDismiss, Consumer<String> onRename, Runnable onDelete) {
         Dialog dialog = new Dialog(context);
@@ -70,6 +70,7 @@ public final class SidebarNativeDialog {
             input.setHint("Nome do chat");
             input.setContentDescription("Nome do chat");
             input.setText(initialTitle);
+            input.setFilters(new android.text.InputFilter[] { new android.text.InputFilter.LengthFilter(maxTitleLength) });
             input.setSelectAllOnFocus(true);
             input.setPadding(dp(context, 14), dp(context, 12), dp(context, 14), dp(context, 12));
             input.setBackgroundTintList(null);
@@ -99,7 +100,7 @@ public final class SidebarNativeDialog {
             EditText field = input;
             Runnable updateEnabled = () -> {
                 String value = field.getText().toString().trim();
-                boolean enabled = !value.isEmpty() && !value.equals(initialTitle);
+                boolean enabled = !value.isEmpty() && value.length() <= maxTitleLength && !value.equals(initialTitle);
                 confirm.setEnabled(enabled);
                 confirm.setAlpha(enabled ? 1f : 0.48f);
             };
@@ -137,8 +138,10 @@ public final class SidebarNativeDialog {
         dialog.setOnDismissListener(ignored -> onDismiss.run());
         Window window = dialog.getWindow();
         if (window != null) {
+            window.setGravity(Gravity.CENTER);
             window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
             window.setWindowAnimations(R.style.FccSidebarDialogAnimation);
+            window.setLayout(dialogWidth, WindowManager.LayoutParams.WRAP_CONTENT);
             window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
             window.setDimAmount(0.32f);
             window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE

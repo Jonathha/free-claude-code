@@ -1,5 +1,7 @@
 package com.example.fcc.auth
 
+import com.example.fcc.agent.CONVERSATION_TITLE_HEADER
+import com.example.fcc.agent.INITIAL_CONVERSATION_TITLE_PROMPT
 import com.example.fcc.agent.AGENT_CUSTOMIZATION_HEADER
 import com.example.fcc.agent.AGENT_EFFORT_GUIDE
 import com.example.fcc.agent.AGENT_EFFORT_GUIDE_HEADER
@@ -166,6 +168,7 @@ internal fun deepSeekAgentInstructionBlocks(
             AGENT_CUSTOMIZATION_HEADER -> text
             AGENT_INVESTIGATION_HEADER -> text.takeIf { includeInvestigation }
             AGENT_WORKSPACE_HEADER -> text
+            CONVERSATION_TITLE_HEADER -> text.takeIf { it == INITIAL_CONVERSATION_TITLE_PROMPT }
             else -> null
         }
     }

@@ -10,6 +10,7 @@ internal val DEEPSEEK_LOCAL_TOOLS = setOf(
     "verify_arm64_binary_execution", "web_search", "update_tasks", "recall_execution",
     "git_clone", "request_secret", "list_saved_credentials", "run_subagent",
     "search_memory", "save_memory", "update_memory",
+    com.example.fcc.agent.CONVERSATION_TITLE_TOOL,
 )
 
 internal fun deepSeekAdditionalSchemas(tools: JsonArray): List<JsonObject> =

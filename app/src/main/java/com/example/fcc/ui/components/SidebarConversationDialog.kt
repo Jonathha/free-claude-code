@@ -6,6 +6,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import com.example.fcc.ui.ChatConversationSummary
+import com.example.fcc.agent.MAX_CONVERSATION_TITLE_LENGTH
 import com.example.ui.theme.LocalFccColors
 
 @Composable
@@ -23,7 +24,7 @@ internal fun SidebarConversationDialog(
     val deleteAction = rememberUpdatedState(onDelete)
     DisposableEffect(context, conversation.id, rename, colors) {
         val dialog = SidebarNativeDialog.show(
-            context, rename, conversation.title,
+            context, rename, conversation.title, MAX_CONVERSATION_TITLE_LENGTH,
             colors.panel.toArgb(), colors.panelStrong.toArgb(), colors.textStrong.toArgb(),
             colors.muted.toArgb(), colors.lineStrong.toArgb(),
             Runnable { dismiss.value() },

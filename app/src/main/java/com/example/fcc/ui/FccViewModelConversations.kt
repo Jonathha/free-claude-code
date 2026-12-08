@@ -3,6 +3,7 @@ package com.example.fcc.ui
 import android.app.Application
 import com.example.fcc.config.ChatHistorySnapshot
 import com.example.fcc.config.ChatConversationRecord
+import com.example.fcc.agent.normalizeConversationTitle
 
 open class FccViewModelConversations(application: Application) : FccViewModelChatSend(application) {
 
@@ -43,8 +44,7 @@ open class FccViewModelConversations(application: Application) : FccViewModelCha
     }
 
     fun renameConversation(conversationId: String, title: String) {
-        val name = title.trim()
-        if (name.isBlank()) return
+        val name = normalizeConversationTitle(title) ?: return
         updateConversationMetadata(conversationId) { it.copy(title = name, hasCustomTitle = true) }
     }
 

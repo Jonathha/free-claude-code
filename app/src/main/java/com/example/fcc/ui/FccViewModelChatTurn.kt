@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.example.fcc.config.PreparedImageAttachment
 import com.example.fcc.agent.AgentMemoryContext
 import com.example.fcc.agent.AgentPhase
+import com.example.fcc.agent.ConversationTitleContext
+import com.example.fcc.config.ChatHistorySnapshot
 import com.example.fcc.auth.DeepSeekWebLocalRun
 import com.example.fcc.auth.DeepSeekWebLocalRuns
 import com.example.fcc.auth.deepSeekWebUserText
@@ -22,6 +24,23 @@ import kotlin.coroutines.EmptyCoroutineContext
 open class FccViewModelChatTurn(application: Application) : FccViewModelChatApiMessages(application) {
 
     internal var deepSeekHistoryJob: Job? = null
+
+    private fun applyAgentConversationTitle(
+        conversationId: String, assistantId: String, title: String, reason: String,
+    ): Boolean {
+        if (_activeConversationId.value != conversationId || !_isChatStreaming.value ||
+            _chatMessages.value.lastOrNull()?.id != assistantId) return false
+        val current = _conversations.value
+        val record = current.firstOrNull { it.id == conversationId } ?: return false
+        if (record.hasCustomTitle && reason != "user_request") return false
+        val updatedRecord = record.copy(title = title, hasCustomTitle = record.hasCustomTitle || reason == "user_request")
+        if (updatedRecord == record) return true
+        val updated = current.map { if (it.id == conversationId) updatedRecord else it }
+        _conversations.value = updated
+        refreshSummaries()
+        saveChatSnapshot(ChatHistorySnapshot(_activeConversationId.value, updated))
+        return true
+    }
 
     internal fun launchAgentTurn(
         convId: String,
@@ -73,7 +92,14 @@ open class FccViewModelChatTurn(application: Application) : FccViewModelChatApiM
                     chatHistoryPrefixSignature(effectiveHistory.dropLast(1)) to chatHistoryPrefixSignature(effectiveHistory + userMsg)
                 }
                 val activityRoot = java.io.File(getApplication<Application>().filesDir, "agent_workspaces/$convId/internal/activities")
-                val finalSnap = withContext(memoryContext ?: EmptyCoroutineContext) {
+                val titleContext = ConversationTitleContext(
+                    initial = historyBefore.isEmpty() && pendingChatEdit?.assistantId != assistantId,
+                ) { title, reason ->
+                    withContext(Dispatchers.Main.immediate) {
+                        applyAgentConversationTitle(convId, assistantId, title, reason)
+                    }
+                }
+                val finalSnap = withContext((memoryContext ?: EmptyCoroutineContext) + titleContext) {
                     agent.runConversationTurn(
                         currentMessage, effectiveHistory.lastOrNull()?.id, assistantId,
                         fallbackInitialMessages = {

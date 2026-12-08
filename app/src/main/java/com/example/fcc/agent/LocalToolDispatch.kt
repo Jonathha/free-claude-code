@@ -18,6 +18,7 @@ internal suspend fun LocalToolExecutor.executeTool(toolName: String, args: JsonO
             "fetch_url" -> executeFetchUrl(args)
             "web_search" -> executeWebSearch(args)
             "git_clone" -> executeGitClone(args)
+            CONVERSATION_TITLE_TOOL -> executeConversationTitle(args)
             "update_tasks" -> executeUpdateTasks(args)
             "recall_execution" -> executeRecallExecution(args)
             "publish_preview" -> executePublishPreview(args)

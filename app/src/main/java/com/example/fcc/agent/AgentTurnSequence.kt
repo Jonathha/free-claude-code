@@ -1,5 +1,6 @@
 package com.example.fcc.agent
 
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 
@@ -13,7 +14,10 @@ internal suspend fun AgentOrchestratorEngine.runTurnSequence(
     val systemPrompt = AgentSystemPromptBuilder.build(
         if (conversationScopeOverride == null) capabilities else capabilities.copy(conversationScope = conversationScopeOverride),
     )
-    val baseTools = LocalToolRegistry.buildAnthropicToolsSchema()
+    val titleContext = currentCoroutineContext()[ConversationTitleContext]
+    val baseTools = LocalToolRegistry.buildAnthropicToolsSchema().let { tools ->
+        if (titleContext == null) tools else JsonArray(tools + conversationTitleSchema())
+    }
     val workspaceTools = if (terminalBridge.agentInternalDir != null)
         baseTools + agentSubagentSchema() else baseTools
     val conversation = initialMessages.toMutableList()
@@ -50,7 +54,8 @@ internal suspend fun AgentOrchestratorEngine.runTurnSequence(
         val repairing = repairNext
         repairNext = false
         val step = runSingleAgentTurn(conversation, systemPrompt, toolsSchema, state,
-            maxTokensContinuations < 2, deepSeekToolFormatRepair = repairing)
+            maxTokensContinuations < 2, deepSeekToolFormatRepair = repairing,
+            initialTitlePrompt = turn == 1 && titleContext?.initial == true)
         renewIfNeeded()
         when (step) {
             is TurnStep.Failed -> return state.emit(

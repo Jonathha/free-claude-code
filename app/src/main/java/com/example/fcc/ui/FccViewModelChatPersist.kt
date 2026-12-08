@@ -15,9 +15,8 @@ open class FccViewModelChatPersist(application: Application) : FccViewModelChatH
         val idx = existingList.indexOfFirst { it.id == convId }
         val now = System.currentTimeMillis()
         val existing = existingList.getOrNull(idx)
-        val derivedTitle = existing?.takeIf { it.hasCustomTitle }?.title
+        val derivedTitle = existing?.title
             ?: suggestedTitle?.takeIf { it.isNotBlank() }
-            ?: existing?.title
             ?: deriveConversationTitle(messages)
 
         val record = ChatConversationRecord(

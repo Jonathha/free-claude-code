@@ -20,12 +20,13 @@ internal suspend fun AgentOrchestratorEngine.runSingleAgentTurn(
     state: AgentRunState,
     allowTokenContinuation: Boolean,
     deepSeekToolFormatRepair: Boolean = false,
+    initialTitlePrompt: Boolean = false,
 ): TurnStep {
     val cfg = configProvider()
     val route = cfg.resolveRoute(cfg.model)
     val instructions = withAgentEngineeringGuidance(
         agentEffortBlocks(cfg.reasoningPolicy) + toolExecutor.workspaceInstruction() + agentInstructionBlocks(cfg, state.hasInvestigationResult),
-    )
+    ) + if (initialTitlePrompt) listOf(INITIAL_CONVERSATION_TITLE_PROMPT) else emptyList()
     fun payload() = buildAgentRequestPayload(
         model = cfg.model,
         systemPrompt = systemPrompt,

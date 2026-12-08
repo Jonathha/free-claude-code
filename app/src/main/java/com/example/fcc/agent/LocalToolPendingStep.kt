@@ -57,6 +57,7 @@ internal fun describePendingStepImpl(toolName: String, args: JsonObject): Triple
     "web_search" -> Triple("Pesquisando na internet", args["query"]?.jsonPrimitiveOrNull()?.contentOrNull.orEmpty().take(60), AgentStepIconKind.SEARCH)
     "git_clone" -> Triple("Clonando repositório", args["url"]?.jsonPrimitiveOrNull()?.contentOrNull.orEmpty().take(60), AgentStepIconKind.TERMINAL)
     "run_subagent" -> Triple("Delegando análise", "", AgentStepIconKind.SEARCH)
+    CONVERSATION_TITLE_TOOL -> Triple("Definindo título da conversa", "", AgentStepIconKind.FILE)
     "update_tasks" -> Triple("Atualizando tarefas", "", AgentStepIconKind.FILE)
     "recall_execution" -> Triple("Consultando execução anterior", "", AgentStepIconKind.SEARCH)
     "fetch_url" -> {

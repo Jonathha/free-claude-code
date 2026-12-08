@@ -51,6 +51,7 @@ internal class DeepSeekWebTerminal private constructor(
         se precisar de dados adicionais.
         ${if (extraSchemas.isEmpty()) "" else "Outras ferramentas: $opening{\"tool\":\"read_file\",\"arguments\":{\"path\":\"arquivo.txt\"}}$closing. Use o esquema já informado."}
         ${if (memorySchemas.isEmpty()) "" else "Esquemas de memória disponíveis neste turno: ${JsonArray(memorySchemas)}"}
+        ${extraSchemas.firstOrNull { it["name"]?.jsonPrimitiveOrNull()?.contentOrNull == com.example.fcc.agent.CONVERSATION_TITLE_TOOL }?.let { "Comando de título disponível: $it" }.orEmpty()}
         ${if (extraSchemas.any { it["name"]?.jsonPrimitiveOrNull()?.contentOrNull == "web_search" }) com.example.fcc.agent.buildAgentInitialResearchCue() else ""}
         ${extraSchemas.filter { it["name"]?.jsonPrimitiveOrNull()?.contentOrNull in setOf("web_search", "fetch_url") }.takeIf { it.isNotEmpty() }?.let { "Esquemas de pesquisa atualizados: ${JsonArray(it)}" }.orEmpty()}
         Use exclusivamente o identificador mostrado nesta mensagem. Emita no máximo uma chamada,
