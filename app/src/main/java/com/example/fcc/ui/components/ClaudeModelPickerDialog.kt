@@ -16,6 +16,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
@@ -73,6 +74,23 @@ fun ClaudeModelPickerDialog(
     CompositionLocalProvider(LocalFccColors provides colors) {
         ModalBottomSheet(
             onDismissRequest = onDismiss,
+            modifier = Modifier.layout { measurable, constraints ->
+                val sheet = measurable.measure(constraints)
+                val windowHeight = constraints.maxHeight
+                val boundedHeight = constraints.hasBoundedHeight
+                layout(sheet.width, sheet.height) {
+                    // When a page shrinks, an in-flight anchor update can leave the sheet above the bottom.
+                    // Correct only that gap, without changing the page or dismissal animations.
+                    val correction = if (boundedHeight && !closing &&
+                        sheetState.currentValue == SheetValue.Expanded &&
+                        sheetState.targetValue == SheetValue.Expanded && sheetState.hasExpandedState
+                    ) {
+                        val offset = sheetState.requireOffset().roundToInt()
+                        (windowHeight - sheet.height - offset).coerceAtLeast(0)
+                    } else 0
+                    sheet.placeRelative(0, correction)
+                }
+            },
             sheetState = sheetState,
             sheetMaxWidth = 480.dp,
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
