@@ -8,7 +8,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Language
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -20,12 +20,13 @@ import androidx.compose.ui.unit.dp
 import com.example.ui.theme.LocalFccColors
 
 @Composable
-internal fun AgentWebActivityContent(activity: AgentWebActivity, rawResult: String) {
+internal fun AgentWebActivityContent(
+    activity: AgentWebActivity, showRaw: Boolean, onToggleRaw: () -> Unit,
+) {
     val colors = LocalFccColors.current
     val uriHandler = LocalUriHandler.current
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
-    var showRaw by remember(activity) { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Solicitação", style = MaterialTheme.typography.titleSmall, color = colors.muted)
         Text(activity.request, style = MaterialTheme.typography.bodyLarge, color = colors.textStrong)
@@ -66,7 +67,6 @@ internal fun AgentWebActivityContent(activity: AgentWebActivity, rawResult: Stri
                 }
             }
         }
-        TextButton(onClick = { showRaw = !showRaw }) { Text(if (showRaw) "Ocultar detalhes" else "Ver detalhes") }
-        if (showRaw) AgentDetailText("Conteúdo retornado", rawResult)
+        TextButton(onClick = onToggleRaw) { Text(if (showRaw) "Ocultar detalhes" else "Ver detalhes") }
     }
 }

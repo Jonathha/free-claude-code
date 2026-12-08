@@ -163,4 +163,57 @@ class AgentContinuityTest {
         assertEquals(0, compactionSummaryBudget(4_000, 4_100, 5_000))
         assertEquals(4_096, compactionSummaryBudget(20_000, 100, 20_000))
     }
+
+    @Test fun projectsOlderCompletedToolsDuringFirstRequestWithoutRewritingTheRequest() {
+        fun call(id: String, tool: String = "read_file") = buildJsonObject {
+            put("role", "assistant")
+            put("content", JsonArray(listOf(buildJsonObject {
+                put("type", "tool_use")
+                put("id", id)
+                put("name", tool)
+            })))
+        }
+        fun result(id: String, output: String) = buildJsonObject {
+            put("role", "user")
+            put("content", JsonArray(listOf(buildJsonObject {
+                put("type", "tool_result")
+                put("tool_use_id", id)
+                put("content", output)
+                put("is_error", true)
+                put("custom_metadata", "preserved")
+            })))
+        }
+        val user = agentUserMessage("Deixa o fundo branco")
+        val content = "BEGIN" + "a".repeat(12_000) + "END"
+        val actual = (1..8).flatMap { listOf(call("read$it"), result("read$it", content)) }
+        val input = listOf(user) + actual
+        val tools = JsonArray(emptyList())
+        val projected = projectOlderCompletedToolResults(input)
+        assertNull(compactionSplit(input, user, 20_000))
+        assertTrue(estimateAnthropicTokens("", tools, input) > 17_808)
+        assertTrue(estimateAnthropicTokens("", tools, projected) < 17_808)
+        assertSame(user, projected.first())
+        assertSame(actual[0], projected[1])
+        assertSame(actual.last(), projected.last())
+        val oldBlock = actual[1].getValue("content").jsonArray.single().jsonObject
+        val newBlock = projected[2].getValue("content").jsonArray.single().jsonObject
+        assertEquals(content, oldBlock.getValue("content").jsonPrimitive.content)
+        assertEquals(oldBlock - "content", newBlock - "content")
+        val excerpt = newBlock.getValue("content").jsonPrimitive.content
+        assertTrue(excerpt.length < 1_200 && excerpt.startsWith("BEGIN") && excerpt.endsWith("END"))
+
+        val pending = result("pending", PENDING_TOOL_RESULT)
+        val unmatched = result("unknown", content)
+        val memory = result("memory", content)
+        val history = listOf(agentUserMessage("Older"), call("pending"), pending, user,
+            call("other"), unmatched, call("memory", "search_memory"), memory) + actual
+        val projectedHistory = projectOlderCompletedToolResults(history)
+        assertEquals(1, compactionSplit(history, user, 1))
+        assertSame(pending, projectedHistory[2])
+        assertSame(user, projectedHistory[3])
+        assertSame(unmatched, projectedHistory[5])
+        assertSame(memory, projectedHistory[7])
+        val single = input.take(3)
+        assertSame(single, projectOlderCompletedToolResults(single))
+    }
 }

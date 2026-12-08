@@ -11,6 +11,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.fcc.model.FccConfig
 import com.example.fcc.ui.FccViewModel
@@ -29,11 +31,16 @@ internal fun AppDialogs(viewModel: FccViewModel, config: FccConfig, ui: AppUiSta
     if (ui.showQuickModelPicker) {
         val ime = WindowInsets.ime
         val density = LocalDensity.current
+        val focusManager = LocalFocusManager.current
+        val keyboard = LocalSoftwareKeyboardController.current
         var ready by remember { mutableStateOf(ime.getBottom(density) == 0) }
         BackHandler(enabled = !ready) { ui.showQuickModelPicker = false }
         LaunchedEffect(ime, density) {
             if (!ready) {
-                // Wait for the composer keyboard only at opening, never for the input inside the picker.
+                // The empty-chat chip can also open the picker while the composer is focused.
+                focusManager.clearFocus()
+                keyboard?.hide()
+                // This is only for opening; the picker can subsequently open its own keyboard.
                 withTimeoutOrNull(600L) { snapshotFlow { ime.getBottom(density) }.first { it == 0 } }
                 ready = true
             }

@@ -44,5 +44,5 @@ internal suspend fun ProviderHttpClient.dispatchImpl(
 
     failedRequests.incrementAndGet()
     lastError = failure.message
-    return ProxyDispatchResult.Failure(failure.status, failure.message, lastTargetRef)
+    return ProxyDispatchResult.Failure(failure.status, failure.message, lastTargetRef, failure.contextLimitTargetRef)
 }

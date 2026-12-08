@@ -9,6 +9,8 @@ import kotlinx.serialization.json.JsonObject
 internal fun compactionSplit(messages: List<JsonObject>, literalUser: JsonObject, retain: Int): Int? {
     // Identity is intentional: two real user turns may have exactly the same text.
     var split = messages.indexOfLast { it === literalUser }
+    val pending = messages.indexOfFirst(::containsPendingToolResult)
+    if (pending in 0 until split) split = pending - 1
     if (split <= 0) return null
     while (split > 1) {
         var candidate = split - 1
@@ -37,37 +39,41 @@ internal suspend fun AgentOrchestratorEngine.compactActiveConversation(
     if (!force && estimated <= trigger) return false
 
     val retain = (inputLimit / (if (force) 10 else 5)).coerceIn(2_000, 24_000)
-    val split = compactionSplit(conversation, literalUser, retain) ?: return false
-    val recent = conversation.drop(split)
-    val prefix = withoutProjectMemoryTools(conversation.take(split))
-    if (prefix.isEmpty()) return false
-    val retainedCost = estimate(listOf(compactedMemoryMessage("")) + recent)
-    val outputLimit = compactionSummaryBudget(estimated, retainedCost, inputLimit)
-    if (outputLimit < 128) return false
+    val split = compactionSplit(conversation, literalUser, retain)
+    val prefix = split?.let { withoutProjectMemoryTools(conversation.take(it)) }.orEmpty()
+    val rawRecent = conversation.drop(split ?: 0)
+    val projected = projectOlderCompletedToolResults(conversation)
+    fun fits(messages: List<JsonObject>): Boolean {
+        val size = estimate(messages)
+        return size <= inputLimit && size < estimated
+    }
+    val projectionOnly = if (projected !== conversation) {
+        // A new generation avoids reopening the same oversized remote DeepSeek session.
+        (listOf(compactedMemoryMessage(
+            "Alguns resultados antigos foram abreviados. Preserve os resultados e não repita ferramentas por causa do recorte."
+        )) + projected).takeIf(::fits)
+    } else null
 
+    fun budget(recent: List<JsonObject>): Int =
+        compactionSummaryBudget(estimated, estimate(listOf(compactedMemoryMessage("")) + recent), inputLimit)
+    val rawBudget = if (prefix.isEmpty()) 0 else budget(rawRecent)
+    val recent = if (rawBudget < 128 && projected !== conversation) projected.drop(split ?: 0) else rawRecent
+    val outputLimit = if (prefix.isEmpty()) 0 else if (recent === rawRecent) rawBudget else budget(recent)
     val summaryInput = minOf(inputLimit, contextBudget(cfg, maxEstimatedContextTokens).inputLimit)
     suspend fun candidate(maxOutput: Int): List<JsonObject>? {
         val summary = summarizeStateless(cfg, prefix, summaryInput, maxOutput)
-        val replacement = listOf(compactedMemoryMessage(summary)) + recent
-        val size = estimate(replacement)
-        return replacement.takeIf { size <= inputLimit && size < estimated }
+        return (listOf(compactedMemoryMessage(summary)) + recent).takeIf(::fits)
     }
-    val next = try {
+    val summarized = if (outputLimit < 128 || (rawBudget < 128 && projectionOnly != null)) null else try {
         val first = try { candidate(outputLimit) } catch (_: ContextSummaryTooLong) { null }
-        first ?: if (outputLimit >= 256) {
-            candidate(outputLimit / 2)
-        } else null
+        first ?: if (outputLimit >= 256) candidate(outputLimit / 2) else null
     } catch (e: CancellationException) {
         throw e
-    } catch (e: Exception) {
-        // A failed local estimate or summary is not a confirmed provider overflow.
-        logBuffer.warn("Agent", "Compactação falhou; contexto original preservado.")
-        return false
+    } catch (_: Exception) {
+        logBuffer.warn("Agent", "Não foi possível resumir o contexto anterior.")
+        null
     }
-    if (next == null) {
-        logBuffer.warn("Agent", "A memória não coube; contexto original preservado.")
-        return false
-    }
+    val next = summarized ?: projectionOnly ?: return false
     try {
         state.archive(conversation)
     } catch (e: CancellationException) {

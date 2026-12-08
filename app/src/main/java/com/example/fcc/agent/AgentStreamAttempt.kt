@@ -1,5 +1,6 @@
 package com.example.fcc.agent
 
+import com.example.fcc.proxy.AGENT_CONTEXT_ROUTE_HEADER
 import com.example.fcc.proxy.AGENT_ROUTE_HEADER
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
@@ -24,9 +25,10 @@ internal suspend fun AgentOrchestratorEngine.executeStreamAttempt(
                 handleStreamResponse(resp, accumulator)
             }
             if (result is StreamAttemptResult.Completed && result.outcome.errorMessage != null) {
-                val targetRef = resp.header(AGENT_ROUTE_HEADER)?.let {
+                fun routeHeader(name: String) = resp.header(name)?.let {
                     runCatching { java.net.URLDecoder.decode(it, "UTF-8") }.getOrNull()
                 }
+                val targetRef = routeHeader(AGENT_ROUTE_HEADER)
                 val error = result.outcome.errorMessage
                 val authProvider = if (resp.code == 401) when (targetRef?.substringBefore('/')) {
                     "openai" -> "ChatGPT"
@@ -35,6 +37,7 @@ internal suspend fun AgentOrchestratorEngine.executeStreamAttempt(
                 } else null
                 StreamAttemptResult.Completed(result.outcome.copy(
                     targetRef = targetRef,
+                    contextLimitTargetRef = routeHeader(AGENT_CONTEXT_ROUTE_HEADER),
                     errorMessage = if (authProvider != null) "Sessão $authProvider exige autenticação. $error" else error,
                 ))
             } else result

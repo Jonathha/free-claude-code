@@ -17,6 +17,12 @@ internal fun isToolResultMessage(message: JsonObject): Boolean =
         (it as? JsonObject)?.get("type")?.let { type -> (type as? JsonPrimitive)?.content } == "tool_result"
     }
 
+internal fun containsPendingToolResult(message: JsonObject): Boolean =
+    (message["content"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>().any { block ->
+        (block["type"] as? JsonPrimitive)?.contentOrNull == "tool_result" &&
+            (block["content"] as? JsonPrimitive)?.contentOrNull?.startsWith("[FCC_PENDING_TOOL]") == true
+    }
+
 internal fun summaryTextData(element: JsonElement): JsonElement = when (element) {
     is JsonArray -> JsonArray(element.map(::summaryTextData))
     is JsonObject -> when ((element["type"] as? JsonPrimitive)?.contentOrNull) {

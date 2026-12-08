@@ -54,11 +54,9 @@ internal suspend fun AgentOrchestratorEngine.runSingleAgentTurn(
         emitProgress = { phase, label -> state.emit(phase, label) },
     )
     var turnOutcome = call()
-    val rejectedTarget = turnOutcome.targetRef?.let { ref ->
-        (listOf(route.primary) + route.fallbacks).firstOrNull { it.fullRef == ref }
-    } ?: route.primary.takeIf { turnOutcome.targetRef == null && route.fallbacks.isEmpty() }
+    val rejectedTarget = contextLimitRetryTarget(route, turnOutcome)
     // Retry only before any output or tool activity from this call was published.
-    if (canCompact && rejectedTarget != null && isContextLimitError(turnOutcome.errorMessage) &&
+    if (canCompact && rejectedTarget != null &&
         state.visibleText.length == previousTextLength && state.thinkingText.length == previousThinkingLength &&
         state.steps.size == previousStepCount &&
         compactActiveConversation(

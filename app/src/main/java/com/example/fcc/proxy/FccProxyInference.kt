@@ -12,6 +12,7 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 
 internal const val AGENT_ROUTE_HEADER = "X-FCC-Agent-Route"
+internal const val AGENT_CONTEXT_ROUTE_HEADER = "X-FCC-Agent-Context-Route"
 
 internal class FccProxyInference(
     private val configStore: SecureConfigStore,
@@ -45,9 +46,9 @@ internal class FccProxyInference(
         val route = cfg.resolveRoute(requestedModel)
         logBuffer.info("Proxy", "${format.name} -> ${route.primary.fullRef} (stream=$stream, effort=${route.primary.reasoning.wireValue})")
 
-        fun includeTarget(ref: String?) {
+        fun includeTarget(ref: String?, header: String = AGENT_ROUTE_HEADER) {
             if (ref != null && call.request.headers[AGENT_ROUTE_HEADER] == "1") {
-                call.response.header(AGENT_ROUTE_HEADER, java.net.URLEncoder.encode(ref, "UTF-8"))
+                call.response.header(header, java.net.URLEncoder.encode(ref, "UTF-8"))
             }
         }
         when (val result = providerClient.dispatch(format, reqJson, route, stream)) {
@@ -65,6 +66,7 @@ internal class FccProxyInference(
             }
             is ProxyDispatchResult.Failure -> {
                 includeTarget(result.targetRef)
+                includeTarget(result.contextLimitTargetRef, AGENT_CONTEXT_ROUTE_HEADER)
                 call.respondFccProxyError(HttpStatusCode.fromValue(result.statusCode), result.message)
             }
         }

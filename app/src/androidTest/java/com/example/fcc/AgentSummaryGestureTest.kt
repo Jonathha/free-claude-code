@@ -3,6 +3,7 @@ package com.example.fcc
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import com.example.fcc.agent.AgentPhase
@@ -54,5 +55,19 @@ class AgentSummaryGestureTest {
         sheet.assertIsDisplayed()
         compose.onNodeWithContentDescription("Fechar resumo").performClick()
         sheet.assertDoesNotExist()
+    }
+
+    @Test fun shortSummaryDoesNotAdvertiseExpansionForVisibleContent() {
+        compose.setContent {
+            FccTheme(darkTheme = true) {
+                AgentSummaryBottomSheet(
+                    listOf(AgentStepRecord(title = "Etapa simples", status = AgentStepStatus.DONE)),
+                    AgentPhase.COMPLETED, "", false, onDismiss = {},
+                )
+            }
+        }
+        compose.onNodeWithText("Etapa simples").assertIsDisplayed()
+        compose.onNodeWithTag("agent_summary_handle")
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsActions.CustomActions))
     }
 }

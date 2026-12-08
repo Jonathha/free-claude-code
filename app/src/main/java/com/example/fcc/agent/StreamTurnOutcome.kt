@@ -11,4 +11,5 @@ internal data class StreamTurnOutcome(
     val protocolText: String? = null,
     val needsContinuation: Boolean = false,
     val targetRef: String? = null,
+    val contextLimitTargetRef: String? = null,
 )

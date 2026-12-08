@@ -20,5 +20,6 @@ sealed interface ProxyDispatchResult {
         val statusCode: Int,
         val message: String,
         val targetRef: String? = null,
+        val contextLimitTargetRef: String? = null,
     ) : ProxyDispatchResult
 }

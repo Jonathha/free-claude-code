@@ -12,6 +12,7 @@ internal suspend fun ProviderHttpClient.handleFailedOutcome(
     failure: DispatchFailure,
 ): Boolean {
     if (outcome is AttemptResult.HttpError) {
+        failure.recordContextRejection(target.fullRef, outcome.message)
         failure.status = outcome.code
         failure.message = outcome.message
         logBuffer.warn(

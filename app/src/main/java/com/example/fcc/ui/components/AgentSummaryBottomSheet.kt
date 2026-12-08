@@ -24,6 +24,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -50,6 +52,15 @@ fun AgentSummaryBottomSheet(
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     var expanded by rememberSaveable { mutableStateOf(false) }
     val timelineState = rememberLazyListState()
+    val density = LocalDensity.current
+    var timelineHeightPx by remember { mutableIntStateOf(0) }
+    val timelineCanScroll by remember(timelineState) {
+        derivedStateOf {
+            timelineState.layoutInfo.totalItemsCount > 0 &&
+                (timelineState.canScrollForward || timelineState.canScrollBackward)
+        }
+    }
+    var detailCanScroll by remember(selectedId) { mutableStateOf(false) }
     val detailStates = rememberSaveableStateHolder()
     val selected = steps.firstOrNull { it.id == selectedId && hasActivityDetails(it) }
     val transition = remember { Animatable(0f) }
@@ -87,6 +98,10 @@ fun AgentSummaryBottomSheet(
                 val canResize = maxHeight >= 380.dp
                 val partial = if (canResize) maxHeight * 0.50f else full
                 var dragHeight by remember(partial, full) { mutableStateOf<Dp?>(null) }
+                var panelHeightPx by remember { mutableIntStateOf(0) }
+                val hasOverflow = if (selectedId == null) timelineCanScroll else detailCanScroll
+                val showResize = canResize && (dragHeight != null || hasOverflow ||
+                    with(density) { panelHeightPx.toDp() } > partial + 1.dp)
                 val settledHeight = if (expanded) full else partial
                 val sheetHeight by animateDpAsState(
                     targetValue = dragHeight ?: settledHeight,
@@ -96,6 +111,7 @@ fun AgentSummaryBottomSheet(
                 Surface(
                     Modifier.widthIn(max = 640.dp).fillMaxWidth().heightIn(max = sheetHeight.coerceIn(partial, full))
                         .graphicsLayer { translationY = (1f - transition.value) * size.height }
+                        .onSizeChanged { panelHeightPx = it.height }
                         .testTag("agent_summary_sheet").semantics { paneTitle = "Resumo" },
                     shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
                     color = colors.panel, contentColor = colors.textStrong,
@@ -106,13 +122,13 @@ fun AgentSummaryBottomSheet(
                         val currentHeight by rememberUpdatedState(sheetHeight)
                         Column(Modifier.fillMaxWidth().testTag("agent_summary_handle")
                             .semantics {
-                                if (canResize) customActions = listOf(CustomAccessibilityAction(
+                                if (showResize) customActions = listOf(CustomAccessibilityAction(
                                     if (expanded) "Recolher resumo" else "Expandir resumo",
                                 ) { expanded = !expanded; true })
                             }
                             // The header owns the resize gesture; the lists have no drag-to-dismiss parent.
-                            .pointerInput(partial, full) {
-                                if (!canResize) return@pointerInput
+                            .pointerInput(partial, full, showResize) {
+                                if (!showResize) return@pointerInput
                                 var start = partial
                                 var movement = 0.dp
                                 detectVerticalDragGestures(
@@ -134,7 +150,7 @@ fun AgentSummaryBottomSheet(
                                 }
                             }, horizontalAlignment = Alignment.CenterHorizontally) {
                             Box(Modifier.padding(top = 10.dp, bottom = 4.dp).size(width = 36.dp, height = 4.dp)
-                                .clip(CircleShape).background(colors.lineStrong))
+                                .clip(CircleShape).background(if (showResize) colors.lineStrong else Color.Transparent))
                             AgentSummarySheetHeader(
                                 title = selected?.let { if (it.status == AgentStepStatus.ERROR && !activityTitle(it).startsWith("Falhou:")) "Falhou: ${activityTitle(it)}" else activityTitle(it) } ?: "Resumo",
                                 onDismiss = ::dismiss,
@@ -145,8 +161,15 @@ fun AgentSummaryBottomSheet(
                             modifier = Modifier.weight(1f, fill = false).fillMaxWidth(),
                             label = "agent_activity_navigation") { id ->
                             val step = steps.firstOrNull { it.id == id && hasActivityDetails(it) }
-                            if (step == null) AgentSummaryTimelineList(steps, isStreaming, activePhase, activePhaseLabel, timelineState) { selectedId = it.id }
-                            else detailStates.SaveableStateProvider(step.id) { AgentSummaryDetail(step) }
+                            if (step == null) {
+                                Box(Modifier.onSizeChanged { if (selectedId == null) timelineHeightPx = it.height }) {
+                                    AgentSummaryTimelineList(steps, isStreaming, activePhase, activePhaseLabel, timelineState) { selectedId = it.id }
+                                }
+                            } else detailStates.SaveableStateProvider(step.id) {
+                                AgentSummaryDetail(step, with(density) { timelineHeightPx.toDp() }) {
+                                    if (selectedId == step.id) detailCanScroll = it
+                                }
+                            }
                         }
                     }
                 }
