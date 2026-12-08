@@ -2,6 +2,8 @@ package com.example.fcc.agent
 
 import java.io.ByteArrayOutputStream
 import java.io.File
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 internal fun LocalToolExecutor.readAgentCharWindow(file: File, requestedStart: Int): ToolExecutionResult = runCatching {
     val bytes = file.inputStream().use { input ->
@@ -29,6 +31,10 @@ internal fun LocalToolExecutor.readAgentCharWindow(file: File, requestedStart: I
         append("\n[Fim do trecho")
         if (end < text.length) append("; next_start_char=$end")
         append("]")
+        if (end < text.length) {
+            val next = buildJsonObject { put("path", file.absolutePath); put("start_char", end) }
+            append("\n[Próxima chamada read_file: $next]")
+        }
     }
     ToolExecutionResult(true, result, stepTitle = "Arquivo lido", stepDetail = file.name)
 }.getOrElse { ToolExecutionResult(false, it.message ?: "Falha ao ler trecho.", stepTitle = "Falha ao ler arquivo") }

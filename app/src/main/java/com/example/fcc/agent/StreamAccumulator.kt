@@ -2,6 +2,7 @@ package com.example.fcc.agent
 
 import com.example.fcc.proxy.WireTranslators.jsonPrimitiveOrNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
@@ -14,6 +15,7 @@ internal class StreamAccumulator(
     private val publicActivityCarry: DeepSeekPublicActivityCarry? = null,
 ) {
     private var receivedMessageStart = false
+    private var nativeResearch = JsonArray(emptyList())
     private var deepSeekPublicProgress = false
     internal val canCarryDeepSeekActivity: Boolean get() = deepSeekPublicProgress && publicActivityCarry != null
     val initialStepCount = steps.size
@@ -57,6 +59,9 @@ internal class StreamAccumulator(
                 deepSeekPublicProgress = evt[DEEPSEEK_PUBLIC_PROGRESS_STREAM] == JsonPrimitive(true)
                 activePublicActivityId = publicActivityCarry?.start(deepSeekPublicProgress, steps)
             }
+            "fcc_research_sources" -> {
+                (evt["sources"] as? JsonArray)?.let { nativeResearch = JsonArray(it.take(32)) }
+            }
             "content_block_start" -> handleBlockStart(evt)
             "content_block_delta" -> handleBlockDelta(evt)
             "content_block_stop" -> handleBlockStop(evt)
@@ -97,5 +102,6 @@ internal class StreamAccumulator(
         toolCalls = if (errorMessage != null) emptyList() else toolCalls,
         stopReason = stopReason,
         errorMessage = errorMessage,
+        nativeResearch = nativeResearch,
     )
 }

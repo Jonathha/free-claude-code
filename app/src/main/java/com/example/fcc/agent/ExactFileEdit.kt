@@ -43,6 +43,10 @@ internal fun exactEditWithLineEndings(
         }
         return line
     }
+    val combinedReadOffsets by lazy {
+        if (readRanges.isEmpty() || readOffsets.isEmpty()) emptyList()
+        else mergeReadRanges(readOffsets + lineReadOffsets(text, readRanges))
+    }
     return replaceExactFileText(text, match, result, all) { start, end ->
         val first = lineAt(start)
         val lastChar = text[end - 1]
@@ -56,7 +60,8 @@ internal fun exactEditWithLineEndings(
                 (if (text[nextBreak] == '\r' && text.getOrNull(nextBreak + 1) == '\n') 1 else 0)
         } else end - 1
         require(readRanges.any { first in it && last in it } ||
-            readOffsets.any { start in it && lastOffset in it }) {
+            readOffsets.any { start in it && lastOffset in it } ||
+            combinedReadOffsets.any { start in it && lastOffset in it }) {
             "Leia as linhas $first..$last com read_file (ou start_char=$start para linha extensa) antes de editar esse trecho."
         }
     }

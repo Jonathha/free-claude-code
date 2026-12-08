@@ -10,14 +10,21 @@ import org.xmlpull.v1.XmlPullParser
 import java.io.InputStream
 
 internal fun LocalToolExecutor.executeWebSearch(args: JsonObject): ToolExecutionResult {
-    val query = (args["query"] as? JsonPrimitive)?.takeIf { it.isString }?.content.orEmpty().trim()
-    val mode = (args["mode"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: "web"
-    val daysArg = args["days"] as? JsonPrimitive
+    fun optional(name: String) = args[name]?.takeUnless { it == JsonNull }
+    val query = if ("query" !in args) "" else (args["query"] as? JsonPrimitive)
+        ?.takeIf { it.isString }?.content?.trim()
+        ?: return ToolExecutionResult(false, "Informe query como texto; para manchetes gerais use uma string vazia.",
+            stepTitle = "Pesquisa inválida")
+    val modeArg = optional("mode")
+    val providerArg = optional("provider")
+    val daysInput = optional("days")
+    val mode = (modeArg as? JsonPrimitive)?.takeIf { it.isString }?.content ?: "web"
+    val daysArg = daysInput as? JsonPrimitive
     val days = daysArg?.intOrNull ?: 1
-    val provider = (args["provider"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: "auto"
-    if (mode !in setOf("web", "news") || ("mode" in args && (args["mode"] as? JsonPrimitive)?.isString != true) ||
-        ("days" in args && (daysArg == null || daysArg.isString || daysArg.intOrNull == null || days !in 1..30 || mode != "news")) ||
-        ("provider" in args && ((mode == "news" && provider != "auto") || (args["provider"] as? JsonPrimitive)?.isString != true || provider !in setOf("auto", "bing", "duckduckgo"))))
+    val provider = (providerArg as? JsonPrimitive)?.takeIf { it.isString }?.content ?: "auto"
+    if (mode !in setOf("web", "news") || (modeArg != null && (modeArg as? JsonPrimitive)?.isString != true) ||
+        (daysInput != null && (daysArg == null || daysArg.isString || daysArg.intOrNull == null || days !in 1..30 || mode != "news")) ||
+        (providerArg != null && ((mode == "news" && provider != "auto") || (providerArg as? JsonPrimitive)?.isString != true || provider !in setOf("auto", "bing", "duckduckgo"))))
         return ToolExecutionResult(false, "Use mode web ou news; days (1..30) somente para news; provider auto em web ou news e bing/duckduckgo somente para web.", stepTitle = "Pesquisa inválida")
     if ((query.isBlank() && mode != "news") || query.length > 600 || query.split(Regex("\\s+")).size > 75)
         return ToolExecutionResult(false, "Consulta vazia ou acima do limite de pesquisa.", stepTitle = "Pesquisa inválida")

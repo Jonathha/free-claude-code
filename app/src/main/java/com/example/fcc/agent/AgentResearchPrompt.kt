@@ -8,16 +8,19 @@ import java.util.TimeZone
 internal const val AGENT_RESEARCH_HEADER = "## [PESQUISA WEB E NOTÍCIAS]"
 
 private const val NEWS_EDITORIAL_CHOICE =
-    "Em pedidos amplos de notícias, escolha você as manchetes e os sites pelo recorte, pela atualidade e pela qualidade da apuração. " +
-        "Não fique preso ao primeiro resultado nem a um só veículo quando houver outras boas fontes. " +
-        "Não conte republicações da mesma matéria como fontes independentes. Se o usuário pedir um site específico, respeite esse recorte."
+    "Em pedidos amplos como ‘notícias de hoje’, pesquise o mundo por padrão, sem presumir Brasil, cidade ou região pelo idioma. " +
+        "Escolha as manchetes pelo impacto, atualidade e qualidade da apuração; refine a busca por assuntos e regiões relevantes. " +
+        "Compare cerca de 10 a 20 fontes distintas e pertinentes no conjunto da pesquisa, ou mais se necessário, sem preencher quota " +
+        "com material irrelevante quando houver menos. Cruze a cobertura de veículos com fontes primárias, como órgãos públicos, " +
+        "universidades e documentos oficiais quando pertinentes. Não conte republicações como confirmação independente. " +
+        "Respeite recortes explícitos de região, tema, quantidade ou site: se pedirem uma notícia em um único site, consulte apenas esse site e entregue uma notícia."
 
 internal fun buildAgentInitialResearchCue(): String = """
     $AGENT_RESEARCH_HEADER
     Data local: ${agentResearchDate()}.
     Use as ferramentas declaradas de leitura quando precisar confirmar dados atuais, investigar
     algo desconhecido ou localizar evidências para concluir a tarefa. Um pedido de notícias
-    implica pesquisa atual. Use web_search com mode=news para notícias (days=1 para hoje; query vazia para manchetes gerais),
+    implica pesquisa atual. Use web_search com mode=news para notícias (days=1 para hoje; query vazia para manchetes mundiais),
     mode=web para pesquisa geral. $NEWS_EDITORIAL_CHOICE
     Para ler uma matéria ou documentação HTML, use fetch_url com response_format=text;
     para código, HTML original e APIs, use raw (padrão). Terminal e RSS diretos continuam disponíveis quando autorizados.
@@ -72,9 +75,10 @@ internal fun buildAgentResearchPrompt(): String = """
           Use fetch_url ou o terminal para consultar a matéria só se o trecho não bastar.
           Extraia os dados úteis, não mostre HTML, menus nem despeje a página inteira.
         - $NEWS_EDITORIAL_CHOICE
-          Se a busca ficar concentrada, refine os termos ou consulte o site ou RSS público de outro veículo.
+          Se a busca ficar concentrada e o recorte permitir, refine os termos ou consulte o site ou RSS público de outro veículo.
         - Para notícias, use web_search em mode=news ou RSS público pelo terminal/fetch_url quando autorizado.
-          Para manchetes gerais, query vazia; para tema específico, termos relevantes. days filtra as últimas N janelas de 24h.
+          Para manchetes mundiais, comece com query vazia e refine em consultas independentes; para tema específico, use termos relevantes.
+          Para limitar web_search a um site solicitado, inclua site:domínio na query. days filtra as últimas N janelas de 24h.
           Para "hoje", confira a data no fuso local, pois a janela pode incluir ontem. Extraia título, veículo, data e trecho pertinente.
           Prefira o link direto. Se link_kind=aggregator, procure o título e veículo em mode=web ou no RSS oficial para achar a matéria.
           Não trate source_url (página do veículo) como link da matéria; se só houver link intermediário, identifique-o como tal.
@@ -92,7 +96,6 @@ internal fun buildAgentResearchPrompt(): String = """
           Se confirmar só parte, entregue as matérias verificadas e indique apenas o que faltou.
           Se nenhuma puder ser confirmada após a nova busca, explique a limitação concreta.
           Não invente datas, manchetes ou links.
-        - Ponha cada fonte Markdown junto à afirmação que ela sustenta, no mesmo parágrafo
-          ou item, no formato [Fonte: Nome do site](URL real da matéria). Não concentre
-          links em uma lista no fim. Seja direto e aponte somente incertezas concretas.
+        - $RESEARCH_CITATION_INSTRUCTION
+          Seja direto e aponte somente incertezas concretas.
     """.trimIndent()

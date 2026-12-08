@@ -6,6 +6,8 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 internal fun LocalToolExecutor.executeReadFile(args: JsonObject): ToolExecutionResult {
     val rawPath = args["path"]?.jsonPrimitiveOrNull()?.contentOrNull?.trim().orEmpty()
@@ -27,11 +29,14 @@ internal fun LocalToolExecutor.executeReadFile(args: JsonObject): ToolExecutionR
         return ToolExecutionResult(false, "$reason Para reiniciar a leitura, use read_file com $example. " +
             "Para continuar, use apenas start_line/end_line ou apenas start_char, conforme o retorno.", stepTitle = "Argumentos inválidos")
     }
+    val hasLines = supplied("start_line") != null || supplied("end_line") != null
     if (supplied("start_char") != null) {
         val start = integer("start_char")
-        if (start == null || start < 0 || supplied("start_line") != null || supplied("end_line") != null)
+        if (start == null || start < 0 || (hasLines && start != 0))
             return invalid("Use start_char >= 0 sem start_line/end_line.")
-        return readAgentCharWindow(file, start)
+        // Some callers supply zero as padding next to an explicit line range.
+        // Standalone zero is still the first valid character offset.
+        if (!hasLines) return readAgentCharWindow(file, start)
     }
     val startLine = integer("start_line") ?: 1
     if (startLine < 1 || (supplied("start_line") != null && integer("start_line") == null))
@@ -51,6 +56,18 @@ internal fun LocalToolExecutor.executeReadFile(args: JsonObject): ToolExecutionR
             if (page.longLine) appendLine("[Linha ${page.lastFullLine + 1} excede o limite de saída. Use read_file com start_char=${read.longLineOffset ?: 0} e siga next_start_char para ler e editar trechos exatos; nenhuma linha omitida foi registrada como lida.]")
             else if (page.lastFullLine < page.totalLines && startLine <= page.totalLines)
                 appendLine("[Continue em start_line=${page.lastFullLine + 1}.]")
+            if (page.longLine || (page.lastFullLine < page.totalLines && startLine <= page.totalLines)) {
+                val next = buildJsonObject {
+                    put("path", file.absolutePath)
+                    if (page.longLine) put("start_char", requireNotNull(read.longLineOffset))
+                    else {
+                        val nextLine = page.lastFullLine + 1
+                        put("start_line", nextLine)
+                        if (nextLine <= endLine && supplied("end_line") != null) put("end_line", endLine)
+                    }
+                }
+                appendLine("[Próxima chamada read_file: $next]")
+            }
         }
         ToolExecutionResult(true, out, stepTitle = "Arquivo lido", stepDetail = file.name)
     }.getOrElse { ToolExecutionResult(false, it.message ?: "Falha ao ler arquivo.", stepTitle = "Falha ao ler arquivo") }

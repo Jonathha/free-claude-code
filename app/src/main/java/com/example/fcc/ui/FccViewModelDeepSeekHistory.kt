@@ -1,6 +1,7 @@
 package com.example.fcc.ui
 
 import androidx.lifecycle.viewModelScope
+import com.example.fcc.agent.parseResearchCitations
 import com.example.fcc.auth.DeepSeekWebFingerprint
 import com.example.fcc.auth.DeepSeekWebChatSessions
 import com.example.fcc.auth.DeepSeekWebMessageLink
@@ -88,7 +89,9 @@ private suspend fun FccViewModelChatTurn.readMergedDeepSeekHistory(
         val additions = suffix.map { remote ->
             ChatUiMessage(
                 id = localId(remote.id),
-                role = remote.role, text = remote.text, modelLabel = if (remote.role == "assistant") link.modelId else "",
+                role = remote.role,
+                text = if (remote.role == "assistant") parseResearchCitations(remote.text).text else remote.text,
+                modelLabel = if (remote.role == "assistant") link.modelId else "",
             )
         }
         val existing = previous.mapTo(HashSet()) { it.id }

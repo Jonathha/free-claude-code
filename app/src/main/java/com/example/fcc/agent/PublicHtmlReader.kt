@@ -16,6 +16,7 @@ internal data class PublicHtmlText(
     val publishedAt: String?,
     val canonicalUrl: String?,
     val truncated: Boolean,
+    val siteName: String? = null,
 )
 
 internal fun isHtmlResponse(contentType: String?): Boolean =
@@ -40,6 +41,7 @@ internal fun extractPublicHtml(doc: Document, inputTruncated: Boolean = false): 
         articleJsonLdPublishedAt(doc))?.take(160)
     val canonical = doc.selectFirst("link[rel=canonical]")?.absUrl("href")
         ?.toHttpUrlOrNull()?.toString()
+    val siteName = meta("meta[property=og:site_name]")?.take(120)
     doc.select("script, style, noscript, template, svg, nav, footer, aside, iframe, form, [hidden], [aria-hidden=true], [role=navigation]").remove()
     val preferred = listOf("[itemprop=articleBody]", "article", "main, [role=main]")
         .firstNotNullOfOrNull { selector ->
@@ -49,5 +51,5 @@ internal fun extractPublicHtml(doc: Document, inputTruncated: Boolean = false): 
     val end = minOf(useful.length, HTML_TEXT_LIMIT)
     val safeEnd = if (end < useful.length && end > 0 && useful[end - 1].isHighSurrogate() && useful[end].isLowSurrogate()) end - 1 else end
     return PublicHtmlText(useful.substring(0, safeEnd), title, description, published, canonical,
-        inputTruncated || useful.length > safeEnd)
+        inputTruncated || useful.length > safeEnd, siteName)
 }

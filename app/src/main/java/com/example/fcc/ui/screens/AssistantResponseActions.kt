@@ -18,6 +18,7 @@ import androidx.compose.ui.res.painterResource
 import com.example.R
 import androidx.compose.ui.unit.dp
 import com.example.fcc.ui.ChatUiMessage
+import com.example.fcc.ui.components.ResponseSourcesButton
 import com.example.ui.theme.LocalFccColors
 
 @Composable
@@ -28,6 +29,7 @@ internal fun AssistantResponseActions(
     onCopy: () -> Unit,
     onToggleSpeech: () -> Unit,
     onSelectText: (() -> Unit)? = null,
+    onOpenSources: () -> Unit = {},
 ) {
     val colors = LocalFccColors.current
 
@@ -74,5 +76,6 @@ internal fun AssistantResponseActions(
                 modifier = Modifier.size(17.dp),
             )
         }
+        ResponseSourcesButton(message.researchSources, onOpenSources)
     }
 }

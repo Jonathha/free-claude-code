@@ -5,7 +5,7 @@ internal fun StreamAccumulator.flushPublicActivityText(): Boolean =
         ::updatePublicActivity, { finishPublicActivity() }, ::appendWorkNotes)
 
 internal fun StreamAccumulator.reportPublicActivity(raw: String) {
-    val title = toolExecutor.secretRedactor.redact(raw).trim().take(140)
+    val title = parseResearchCitations(toolExecutor.secretRedactor.redact(raw)).text.trim().take(140)
     if (title.isBlank()) return
     if (steps.lastOrNull()?.let { it.id == activePublicActivityId && it.title == title } == true) {
         nativePublicActivityId = null
@@ -33,7 +33,7 @@ internal fun StreamAccumulator.reportNativePublicActivity(raw: String, complete:
 
 internal fun StreamAccumulator.updatePublicActivity(raw: String) {
     val id = activePublicActivityId ?: return
-    val title = toolExecutor.secretRedactor.redact(raw).trim().take(140)
+    val title = parseResearchCitations(toolExecutor.secretRedactor.redact(raw)).text.trim().take(140)
     val index = steps.indexOfFirst { it.id == id && it.status == AgentStepStatus.RUNNING }
     if (title.isBlank() || index < 0 || steps[index].title == title) return
     steps[index] = steps[index].copy(title = title)

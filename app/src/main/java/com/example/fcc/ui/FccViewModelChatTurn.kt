@@ -124,7 +124,7 @@ open class FccViewModelChatTurn(application: Application) : FccViewModelChatApiM
                 if (!finalSnap.isError) {
                     // Parseia o markdown final fora da main antes de encerrar o streaming (evita travada no último frame).
                     withContext(Dispatchers.Default) {
-                        buildAssistantTimeline(finalSnap.text, finalSnap.steps).forEach { item ->
+                        buildAssistantTimeline(finalSnap.text, finalSnap.steps, finalSnap.researchCitations).forEach { item ->
                             if (item is AssistantTimelineItem.Text) cachedChatMarkdown(item.text)
                         }
                     }

@@ -42,6 +42,7 @@ internal fun LocalToolExecutor.performFetchUrlRequest(
                     if (html != null) {
                         put("body_truncated", html.truncated)
                         html.title?.let { put("title", it) }
+                        html.siteName?.let { put("source", it) }
                         html.description?.let { put("description", it) }
                         html.publishedAt?.let { put("published_at", it) }
                         html.canonicalUrl?.let { put("canonical_url", it) }

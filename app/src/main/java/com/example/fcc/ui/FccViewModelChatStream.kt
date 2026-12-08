@@ -74,6 +74,8 @@ open class FccViewModelChatStream(application: Application) : FccViewModelChatIm
             isError = snap.isError,
             agentSteps = snap.steps,
             previewArtifacts = snap.previewArtifacts,
+            researchSources = snap.researchSources,
+            researchCitations = if (snap.isError && partial != snap.text) researchCitations else snap.researchCitations,
             activePhase = snap.phase,
             activePhaseLabel = snap.phaseLabel,
         )

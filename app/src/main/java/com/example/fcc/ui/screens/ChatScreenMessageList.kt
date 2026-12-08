@@ -68,7 +68,7 @@ internal fun ColumnScope.ChatScreenMessageList(
                     ensureActive()
                     val msg = snapshot[index]
                     if (msg.role == "user" || msg.isStreaming || msg.isError) continue
-                    cachedAssistantTimeline(msg.text, msg.agentSteps).forEach { item ->
+                    cachedAssistantTimeline(msg.text, msg.agentSteps, msg.researchCitations).forEach { item ->
                         ensureActive()
                         if (item is AssistantTimelineItem.Text) {
                             prewarmChatMarkdown(item.text, colors.panelStrong, colors.textStrong)

@@ -19,6 +19,7 @@ internal class AgentRunState(
         saveCompletedTranscript(safe, completedToolIds)
     }
     fun archive(messages: List<kotlinx.serialization.json.JsonObject>) = saveArchive(withoutProjectMemoryTools(messages))
+    val research = ResearchSourceRegistry()
     val publicActivityCarry = DeepSeekPublicActivityCarry()
     val visibleText = StringBuilder()
     val thinkingText = StringBuilder()
@@ -31,16 +32,24 @@ internal class AgentRunState(
         finished: Boolean = false,
         error: String? = null,
     ): AgentProgressSnapshot {
+        val sources = research.snapshot()
+        val raw = visibleText.toString()
+        val parsed = parseResearchCitations(raw, if ('〔' in raw) buildSet { sources.forEach { add(it.id); addAll(it.alternateIds) } } else emptySet())
         val snap = AgentProgressSnapshot(
-            text = visibleText.toString(),
-            thinking = thinkingText.toString(),
+            text = parsed.text,
+            thinking = parseResearchCitations(thinkingText.toString()).text,
             phase = phase,
             phaseLabel = label,
-            steps = steps.toList(),
+            steps = steps.map { step ->
+                val offset = parsed.cleanOffset(step.textOffset)
+                if (offset == step.textOffset) step else step.copy(textOffset = offset)
+            },
             previewArtifacts = previews.toList(),
             isFinished = finished,
             isError = error != null,
-            errorMessage = error,
+            errorMessage = error?.let { parseResearchCitations(it).text },
+            researchSources = sources,
+            researchCitations = parsed.citations,
         )
         onProgress(snap)
         return snap

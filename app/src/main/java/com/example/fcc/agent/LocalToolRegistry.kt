@@ -91,7 +91,7 @@ object LocalToolRegistry {
             put("name", "read_file")
             put(
                 "description",
-                "Lê texto paginado por linhas. Para a primeira leitura ou conferência, informe somente path. Continue em start_line indicado no retorno. Para linha muito extensa, use somente path e start_char (posição UTF-16, base zero) e siga next_start_char. Não misture os modos. Os prefixos de numeração não fazem parte do arquivo."
+                "Lê texto paginado por linhas. Para a primeira leitura ou conferência, informe somente path. Use a próxima chamada read_file devolvida no resultado. Para linha muito extensa, use somente path e start_char (posição UTF-16, base zero) e siga next_start_char. Não misture os modos. Os prefixos de numeração não fazem parte do arquivo."
             )
             put("input_schema", buildJsonObject {
                 put("type", "object")
@@ -106,7 +106,7 @@ object LocalToolRegistry {
                     })
                     put("end_line", buildJsonObject {
                         put("type", "integer")
-                        put("description", "Linha final (1-indexed). Padrão: 250.")
+                        put("description", "Linha final (1-indexed). Padrão: linha inicial + 249.")
                     })
                     put("start_char", buildJsonObject {
                         put("type", "integer")

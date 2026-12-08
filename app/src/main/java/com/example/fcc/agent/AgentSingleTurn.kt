@@ -79,6 +79,7 @@ internal suspend fun AgentOrchestratorEngine.runSingleAgentTurn(
         }
         return TurnStep.Failed(error)
     }
+    state.research.collectNative(turnOutcome.nativeResearch)
     appendAssistantTurn(conversation, turnOutcome)
     if (turnOutcome.stopReason == DEEPSEEK_TOOL_FORMAT_REJECTED) return TurnStep.RepairDeepSeekToolFormat
     if (turnOutcome.toolCalls.isNotEmpty()) {

@@ -18,27 +18,49 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.dp
 import com.example.ui.theme.LocalFccColors
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.util.concurrent.TimeUnit
 
 private val sourceIcons = LruCache<String, ImageBitmap>(64)
+private val sourceIconFailures = LruCache<String, Long>(64)
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+private val sourceIconScope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(3))
+private val pendingSourceIcons = mutableMapOf<String, Deferred<ImageBitmap?>>()
 private val sourceIconClient = OkHttpClient.Builder().callTimeout(4, TimeUnit.SECONDS).build()
 
 @Composable
-internal fun ChatSourceIcon(host: String) = key(host) {
+internal fun ChatSourceIcon(host: String, modifier: Modifier = Modifier.size(14.dp)) = key(host) {
     val icon by produceState(sourceIcons.get(host)) {
-        if (value == null) value = withContext(Dispatchers.IO) { loadChatSourceIcon(host) }
+        if (value == null && host.isNotBlank()) value = sharedSourceIcon(host)?.await()
     }
-    val modifier = Modifier.size(14.dp).clip(CircleShape)
+    val clipped = modifier.clip(CircleShape)
     val bitmap = icon
     if (bitmap != null) {
-        Image(bitmap, contentDescription = null, modifier = modifier)
+        Image(bitmap, contentDescription = null, modifier = clipped)
     } else {
-        Icon(Icons.Outlined.Language, contentDescription = null, tint = LocalFccColors.current.muted, modifier = modifier)
+        Icon(Icons.Outlined.Language, contentDescription = null, tint = LocalFccColors.current.muted, modifier = clipped)
+    }
+}
+
+private fun sharedSourceIcon(host: String): Deferred<ImageBitmap?>? = synchronized(pendingSourceIcons) {
+    val retryAfter = sourceIconFailures.get(host)
+    if (retryAfter != null && android.os.SystemClock.elapsedRealtime() < retryAfter) return@synchronized null
+    pendingSourceIcons[host] ?: sourceIconScope.async(start = CoroutineStart.LAZY) {
+        loadChatSourceIcon(host).also {
+            if (it == null) sourceIconFailures.put(host, android.os.SystemClock.elapsedRealtime() + 60_000L)
+        }
+    }.also { job ->
+        pendingSourceIcons[host] = job
+        job.invokeOnCompletion { synchronized(pendingSourceIcons) { pendingSourceIcons.remove(host) } }
+        job.start()
     }
 }
 

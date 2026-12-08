@@ -1,6 +1,7 @@
 package com.example.fcc.agent
 
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 
@@ -9,8 +10,11 @@ internal fun LocalToolExecutor.executeEditFile(args: JsonObject): ToolExecutionR
     val path = string("path").orEmpty()
     val old = string("old_string")
     val replacement = string("new_string")
-    val all = (args["replace_all"] as? JsonPrimitive)?.takeUnless { it.isString }?.booleanOrNull
-    if (path.isBlank() || old.isNullOrEmpty() || replacement == null || ("replace_all" in args && all == null)) {
+    val replaceAll = args["replace_all"]?.takeUnless { it == JsonNull }
+    val all = (replaceAll as? JsonPrimitive)?.takeUnless { it.isString }?.booleanOrNull
+    if (replaceAll != null && all == null)
+        return ToolExecutionResult(false, "replace_all deve ser true, false ou omitido.", stepTitle = "Argumentos inválidos")
+    if (path.isBlank() || old.isNullOrEmpty() || replacement == null) {
         return ToolExecutionResult(false, "Informe path, old_string não vazio e new_string.", stepTitle = "Argumentos inválidos")
     }
     val target = resolveWritableWorkspacePath(path)

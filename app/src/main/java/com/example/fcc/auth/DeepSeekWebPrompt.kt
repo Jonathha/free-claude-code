@@ -16,6 +16,7 @@ import com.example.fcc.agent.DEEPSEEK_PROGRESS_REMINDER
 import com.example.fcc.agent.AGENT_RESEARCH_HEADER
 import com.example.fcc.agent.agentEffortLevelBlock
 import com.example.fcc.agent.projectMemoryToolCallIds
+import com.example.fcc.agent.parseResearchCitations
 import com.example.fcc.model.ReasoningPreference
 import com.example.fcc.proxy.WireTranslators.jsonPrimitiveOrNull
 import kotlinx.serialization.json.JsonArray
@@ -78,7 +79,8 @@ internal fun deepSeekWebTurns(sourceAsAnthropic: JsonObject): List<DeepSeekTurn>
     return msgs.mapNotNull { el ->
         val obj = el as? JsonObject ?: return@mapNotNull null
         val role = obj["role"]?.jsonPrimitiveOrNull()?.contentOrNull ?: "user"
-        val text = extractMessageText(obj["content"]).trim()
+        val extracted = extractMessageText(obj["content"])
+        val text = (if (role == "assistant") parseResearchCitations(extracted).text else extracted).trim()
         if (text.isBlank()) null else role to text
     }
 }

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -18,12 +19,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import com.example.fcc.agent.PreviewArtifactRecord
+import com.example.fcc.agent.ResearchSource
 import com.example.fcc.ui.ChatUiMessage
 import com.example.fcc.ui.components.AgentBackgroundStatusBar
+import com.example.fcc.ui.components.LocalResearchCitations
+import com.example.fcc.ui.components.ResearchCitationPresentation
+import com.example.fcc.ui.components.ResponseSourcesButton
+import com.example.fcc.ui.components.ResponseSourcesSheet
 import kotlinx.coroutines.delay
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.util.Locale
 
 @Stable
@@ -135,6 +143,29 @@ internal fun AssistantChatBubble(
 ) {
     val clipboard = LocalClipboardManager.current
     var copiedResponse by remember(message.id) { mutableStateOf(false) }
+    var shownSourceIds by remember(message.id) { mutableStateOf<Set<String>?>(null) }
+    val uri = LocalUriHandler.current
+    val sources = message.researchSources
+    val byId = remember(sources) { buildMap {
+        sources.forEach { source -> put(source.id, source); source.alternateIds.forEach { put(it, source) } }
+    } }
+    val openUrl: (String) -> Unit = remember(uri) { { url ->
+        val target = url.toHttpUrlOrNull()
+        if (target != null && target.username.isEmpty() && target.password.isEmpty()) {
+            runCatching { uri.openUri(url) }
+        }
+    } }
+    val openCitation: (List<ResearchSource>) -> Unit = remember(openUrl) { { group ->
+        if (group.size == 1) openUrl(group.single().url)
+        else if (group.isNotEmpty()) shownSourceIds = group.mapTo(linkedSetOf()) { it.id }
+    } }
+    val presentation = remember(byId, openCitation) { ResearchCitationPresentation(byId, openCitation) }
+    val openAllSources: () -> Unit = { shownSourceIds = emptySet() }
+    fun dismissSources() { shownSourceIds = null }
+    shownSourceIds?.let { filter ->
+        val visible = if (filter.isEmpty()) sources else filter.mapNotNull(byId::get).distinctBy { it.id }
+        if (visible.isNotEmpty()) ResponseSourcesSheet(visible, ::dismissSources, openUrl)
+    }
 
     LaunchedEffect(copiedResponse) {
         if (copiedResponse) {
@@ -152,10 +183,13 @@ internal fun AssistantChatBubble(
         }
         if (message.isError) {
             if (message.streamErrorDetail != null) {
-                AssistantTimelineSection(message = message, onOpenSummary = onOpenSummary)
+                CompositionLocalProvider(LocalResearchCitations provides presentation) {
+                    AssistantTimelineSection(message = message, onOpenSummary = onOpenSummary)
+                }
                 AssistantPreviewSection(message = message, onOpenPreview = onOpenPreview)
             }
             AssistantErrorSection(message = message, onConnectAccount = onConnectAccount)
+            ResponseSourcesButton(sources, openAllSources)
         } else {
             val waitingFirstToken = message.isStreaming &&
                 message.text.isEmpty() &&
@@ -168,7 +202,9 @@ internal fun AssistantChatBubble(
                     isStreaming = true, onClick = onOpenSummary,
                 )
             }
-            AssistantTimelineSection(message = message, onOpenSummary = onOpenSummary)
+            CompositionLocalProvider(LocalResearchCitations provides presentation) {
+                AssistantTimelineSection(message = message, onOpenSummary = onOpenSummary)
+            }
             AssistantPreviewSection(message = message, onOpenPreview = onOpenPreview)
             if (!message.isStreaming && message.text.isNotBlank()) {
                 AssistantResponseActions(
@@ -181,7 +217,10 @@ internal fun AssistantChatBubble(
                     },
                     onToggleSpeech = onToggleSpeech,
                     onSelectText = onSelectText,
+                    onOpenSources = openAllSources,
                 )
+            } else {
+                ResponseSourcesButton(sources, openAllSources)
             }
         }
     }

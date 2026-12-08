@@ -19,7 +19,10 @@ internal suspend fun AgentOrchestratorEngine.executeToolCalls(
     }
     state.checkpoint(conversation + resultMessage())
     suspend fun finish(index: Int, prepared: PreparedAgentToolCall, result: ToolExecutionResult) {
-        results[index] = finishToolCall(prepared, result, state)
+        val annotated = state.research.annotate(prepared.call.name, prepared.call.input, result)
+        // Persist the original tool result for the activity UI; send IDs only to the orchestrator.
+        val block = finishToolCall(prepared, result, state)
+        results[index] = if (annotated == result) block else buildToolResultBlock(prepared.call, annotated)
         if (prepared.call.producesInvestigationResult(result.ok)) state.hasInvestigationResult = true
         state.checkpoint(conversation + resultMessage())
     }

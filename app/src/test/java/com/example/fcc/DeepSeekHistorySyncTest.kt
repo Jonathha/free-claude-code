@@ -44,6 +44,11 @@ class DeepSeekHistorySyncTest {
         }
     }
 
+    @Test fun appCitationMarkersDoNotInvalidateTheCleanLocalAnchor() {
+        val original = base[1].copy(text = "Oi!〔FCC:S012345abcdef〕")
+        assertEquals(pc, suffix(listOf(base[0], original) + pc))
+    }
+
     @Test fun parserUsesActiveBranchAndRejectsBrokenOrWrongSession() {
         val raw = """
             {"code":0,"data":{"biz_code":0,"biz_data":{

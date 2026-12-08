@@ -1,6 +1,7 @@
 package com.example.fcc.auth
 
 import com.example.fcc.agent.AgentPublicActivityParser
+import com.example.fcc.agent.parseResearchCitations
 import kotlinx.serialization.json.*
 
 internal data class DeepSeekHistoryMessage(
@@ -67,7 +68,7 @@ private fun deepSeekHistoryVisibleText(text: String): String {
     val visible = StringBuilder()
     parser.accept(text, { visible.append(it) }, {})
     parser.finish({ visible.append(it) }, {})
-    return visible.toString().trim()
+    return parseResearchCitations(visible.toString()).text.trim()
 }
 
 /** A remote edit, regeneration, unfinished turn or ambiguous anchor must not overwrite local data. */

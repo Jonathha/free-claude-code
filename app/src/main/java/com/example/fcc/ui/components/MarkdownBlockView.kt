@@ -20,6 +20,9 @@ internal fun MarkdownBlockView(block: MarkdownBlock, colors: FccSemanticColors) 
         }
         is MarkdownBlock.Divider -> MarkdownDividerBlock(colors)
         // Code cards were never inside a SelectionContainer; keep them out of the answer-wide one.
-        is MarkdownBlock.CodeBlock -> DisableSelection { NamedCodeBlockCard(block = block) }
+        is MarkdownBlock.CodeBlock -> DisableSelection {
+            NamedCodeBlockCard(block = block.copy(code = block.code.withoutResearchCitations(),
+                language = block.language.withoutResearchCitations(), displayName = block.displayName.withoutResearchCitations()))
+        }
     }
 }

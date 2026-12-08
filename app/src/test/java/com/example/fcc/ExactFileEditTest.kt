@@ -49,4 +49,12 @@ class ExactFileEditTest {
         }.exceptionOrNull()?.message.orEmpty().contains("3..3"))
         assertEquals("z\ny\nz", exactEditWithLineEndings(text, "x", "z", true, listOf(1..1, 3..3)))
     }
+    @Test fun adjacentLineAndCharacterReadsAllowAnExactEditButDoNotCoverAGap() {
+        val text = "prefix\r\n" + "anchor" + "a".repeat(16000)
+        assertEquals(text.replace("anchor", "better"),
+            exactEditWithLineEndings(text, "prefix\nanchor", "prefix\nbetter", false, listOf(1..1), listOf(8..13)))
+        assertTrue(runCatching {
+            exactEditWithLineEndings(text, "prefix\nanchor", "prefix\nbetter", false, listOf(1..1), listOf(9..13))
+        }.isFailure)
+    }
 }

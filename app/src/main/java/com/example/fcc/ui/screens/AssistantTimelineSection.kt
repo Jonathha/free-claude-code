@@ -10,6 +10,8 @@ import androidx.compose.ui.unit.dp
 import com.example.fcc.agent.AgentPhase
 import com.example.fcc.agent.AgentStepRecord
 import com.example.fcc.agent.AgentStepStatus
+import com.example.fcc.agent.ResearchCitation
+import com.example.fcc.agent.markdownWithResearchCitations
 import com.example.fcc.ui.ChatUiMessage
 import com.example.fcc.ui.components.AgentBackgroundStatusBar
 import com.example.fcc.ui.components.ChatMarkdownContent
@@ -27,6 +29,7 @@ internal sealed interface AssistantTimelineItem {
 internal fun buildAssistantTimeline(
     text: String,
     steps: List<AgentStepRecord>,
+    citations: List<ResearchCitation> = emptyList(),
 ): List<AssistantTimelineItem> {
     val items = mutableListOf<AssistantTimelineItem>()
     var cursor = 0
@@ -42,7 +45,7 @@ internal fun buildAssistantTimeline(
     for (step in steps) {
         val offset = step.textOffset.coerceIn(cursor, text.length)
         if (offset > cursor) {
-            val chunk = text.substring(cursor, offset).trim('\n', '\r')
+            val chunk = markdownWithResearchCitations(text, citations, cursor, offset).trim('\n', '\r')
             if (chunk.isNotBlank()) {
                 flushGroup()
                 items += AssistantTimelineItem.Text(chunk)
@@ -53,25 +56,27 @@ internal fun buildAssistantTimeline(
     }
     flushGroup()
 
-    val tail = text.substring(cursor).trim('\n', '\r')
+    val tail = markdownWithResearchCitations(text, citations, cursor).trim('\n', '\r')
     if (tail.isNotBlank()) items += AssistantTimelineItem.Text(tail)
     return items
 }
 
-private data class TimelineKey(val text: String, val steps: List<AgentStepRecord>)
+private data class TimelineKey(val text: String, val steps: List<AgentStepRecord>, val citations: List<ResearchCitation>)
 private val assistantTimelineMemo = LruMemo<TimelineKey, List<AssistantTimelineItem>>(maxEntries = 32)
 
-internal fun cachedAssistantTimeline(text: String, steps: List<AgentStepRecord>): List<AssistantTimelineItem> =
-    assistantTimelineMemo.getOrPut(TimelineKey(text, steps)) { buildAssistantTimeline(text, steps) }
+internal fun cachedAssistantTimeline(
+    text: String, steps: List<AgentStepRecord>, citations: List<ResearchCitation> = emptyList(),
+): List<AssistantTimelineItem> =
+    assistantTimelineMemo.getOrPut(TimelineKey(text, steps, citations)) { buildAssistantTimeline(text, steps, citations) }
 
 @Composable
 internal fun AssistantTimelineSection(
     message: ChatUiMessage,
     onOpenSummary: () -> Unit,
 ) {
-    val items = remember(message.text, message.agentSteps, message.isStreaming) {
-        if (message.isStreaming) buildAssistantTimeline(message.text, message.agentSteps)
-        else cachedAssistantTimeline(message.text, message.agentSteps)
+    val items = remember(message.text, message.agentSteps, message.researchCitations, message.isStreaming) {
+        if (message.isStreaming) buildAssistantTimeline(message.text, message.agentSteps, message.researchCitations)
+        else cachedAssistantTimeline(message.text, message.agentSteps, message.researchCitations)
     }
     // Uma atualização intermediária pode preceder a primeira etapa registrada.
     val showTail = message.isStreaming &&

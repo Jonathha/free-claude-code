@@ -38,9 +38,9 @@ internal fun MarkdownBulletBlock(items: List<String>, colors: FccSemanticColors)
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     MarkdownWithSources(item) { text ->
-                        val styled = rememberInlineMarkdown(text, colors.panelStrong, colors.textStrong)
-                        Text(
-                            text = styled,
+                        ResearchCitationText(
+                            raw = text,
+                            colors = colors,
                             style = AssistantBodyStyle,
                             color = if (colors.isDark) FccDarkText else FccLightText,
                         )

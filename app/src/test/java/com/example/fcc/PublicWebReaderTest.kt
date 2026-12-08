@@ -62,7 +62,7 @@ class PublicWebReaderTest {
         assertEquals(listOf(direct), selectNewsItems(filtered))
         assertTrue(recentNewsItems(filtered, now, 1, "esporte").isEmpty())
         assertEquals("IA when:7d", newsSearchUrl("IA", 7).queryParameter("q"))
-        assertEquals("/rss", newsSearchUrl("", 1).encodedPath)
+        assertEquals("/rss/headlines/section/topic/WORLD", newsSearchUrl("", 1).encodedPath)
     }
 
     @Test fun newsSelectionSurfacesMoreThanOnePublisherBeforeRepeatingTheFirst() {

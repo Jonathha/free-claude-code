@@ -2,7 +2,6 @@ package com.example.fcc.ui.components
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -30,9 +29,9 @@ internal fun MarkdownHeadingBlock(level: Int, text: String, colors: FccSemanticC
             fontWeight = FontWeight.SemiBold,
         )
     }
-    val styled = rememberInlineMarkdown(text, colors.panelStrong, colors.textStrong)
-    Text(
-        text = styled,
+    ResearchCitationText(
+        raw = text,
+        colors = colors,
         style = headingStyle,
         color = colors.textStrong,
         modifier = Modifier

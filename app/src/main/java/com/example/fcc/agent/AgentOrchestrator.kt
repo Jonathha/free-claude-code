@@ -16,6 +16,8 @@ data class AgentProgressSnapshot(
     val isFinished: Boolean = false,
     val isError: Boolean = false,
     val errorMessage: String? = null,
+    val researchSources: List<ResearchSource> = emptyList(),
+    val researchCitations: List<ResearchCitation> = emptyList(),
 )
 
 class AgentOrchestrator(

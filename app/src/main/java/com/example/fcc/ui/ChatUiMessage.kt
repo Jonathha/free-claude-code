@@ -4,6 +4,8 @@ import androidx.compose.runtime.Immutable
 import com.example.fcc.agent.AgentPhase
 import com.example.fcc.agent.AgentStepRecord
 import com.example.fcc.agent.PreviewArtifactRecord
+import com.example.fcc.agent.ResearchCitation
+import com.example.fcc.agent.ResearchSource
 import java.util.UUID
 
 @Immutable
@@ -23,6 +25,8 @@ data class ChatUiMessage(
     val activePhaseLabel: String = "",
     val editScope: String? = null,
     val streamErrorDetail: String? = null,
+    val researchSources: List<ResearchSource> = emptyList(),
+    val researchCitations: List<ResearchCitation> = emptyList(),
 )
 
 data class ChatConversationSummary(

@@ -10,6 +10,8 @@ import com.example.fcc.agent.CONVERSATION_TITLE_TOOL
 import com.example.fcc.agent.AgentStepRecord
 import com.example.fcc.agent.AgentStepStatus
 import com.example.fcc.agent.PreviewArtifactRecord
+import com.example.fcc.agent.ResearchCitation
+import com.example.fcc.agent.ResearchSource
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.ByteArrayOutputStream
@@ -34,6 +36,8 @@ data class ChatMessageRecord(
     val previewArtifacts: List<PreviewArtifactRecord> = emptyList(),
     val editScope: String? = null,
     val streamErrorDetail: String? = null,
+    val researchSources: List<ResearchSource> = emptyList(),
+    val researchCitations: List<ResearchCitation> = emptyList(),
 )
 
 @Serializable

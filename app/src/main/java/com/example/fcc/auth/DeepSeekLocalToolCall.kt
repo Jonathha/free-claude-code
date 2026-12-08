@@ -25,8 +25,16 @@ internal fun parseDeepSeekAdditionalCall(frame: JsonObject, schemas: List<JsonOb
     val args = frame["arguments"] as? JsonObject ?: return null
     val schema = schemas.firstOrNull { (it["name"] as? JsonPrimitive)?.contentOrNull == name }
         ?.get("input_schema") as? JsonObject ?: return null
-    if (!matchesToolSchema(args, schema)) return null
-    return DeepSeekLocalToolCall(name, args)
+    val nullableOptional = when (name) {
+        "read_file" -> setOf("start_line", "end_line", "start_char")
+        "edit_file" -> setOf("replace_all")
+        "web_search" -> setOf("mode", "days", "provider")
+        else -> emptySet()
+    }
+    val normalized = if (nullableOptional.any { args[it] == JsonNull })
+        JsonObject(args.filterNot { (key, value) -> key in nullableOptional && value == JsonNull }) else args
+    if (!matchesToolSchema(normalized, schema)) return null
+    return DeepSeekLocalToolCall(name, normalized)
 }
 
 private fun matchesToolSchema(value: JsonElement, schema: JsonObject): Boolean =
