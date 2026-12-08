@@ -7,6 +7,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.longOrNull
 
 internal suspend fun DeepSeekWebSseRelayState.applyPatch(
     p: String?,
@@ -14,7 +15,7 @@ internal suspend fun DeepSeekWebSseRelayState.applyPatch(
     rootKeys: Set<String> = emptySet(),
     operation: String? = null,
 ) {
-    if (v == null || streamErrorMessage != null || (deferSegmentFinish && segment.end != null)) return
+    if (v == null || streamErrorMessage != null) return
     if (deferSegmentFinish && (p != null || operation != null || v !is JsonPrimitive)) {
         segment.implicitAppend = false
     }
@@ -43,6 +44,20 @@ internal suspend fun DeepSeekWebSseRelayState.applyPatch(
     }
     if (p == "status" || p == "response/status") {
         applyResponseStatus(v.jsonPrimitiveOrNull()?.contentOrNull)
+        return
+    }
+    if (deferSegmentFinish && segment.end != null) {
+        // Only status/identity metadata may still update a finished segment.
+        val response = (v as? JsonObject)?.get("response") as? JsonObject
+            ?: (v as? JsonObject)?.takeIf { p == "response" }
+        if (response != null) {
+            if (!segment.acceptMessageId(response["message_id"]?.jsonPrimitiveOrNull()?.longOrNull)) {
+                streamErrorMessage = "O DeepSeek Web retornou outra mensagem durante a retomada."
+                return
+            }
+            response["has_pending_fragment"]?.jsonPrimitiveOrNull()?.booleanOrNull?.let { segment.hasPendingFragment = it }
+            applyResponseStatus(response["status"]?.jsonPrimitiveOrNull()?.contentOrNull)
+        }
         return
     }
     if (p != null && p.endsWith("/type") && v is JsonPrimitive && v.isString) {

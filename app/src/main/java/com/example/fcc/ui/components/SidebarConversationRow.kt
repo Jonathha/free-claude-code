@@ -5,7 +5,9 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,6 +29,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -34,6 +37,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import com.example.fcc.ui.ChatConversationSummary
 import com.example.ui.theme.LocalFccColors
@@ -52,18 +56,21 @@ internal fun SidebarConversationRow(
     onTogglePin: () -> Unit,
     onRename: () -> Unit,
     onDelete: () -> Unit,
+    rowWidth: Dp,
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalFccColors.current
     val haptic = LocalHapticFeedback.current
+    val interactions = remember { MutableInteractionSource() }
+    val pressed by interactions.collectIsPressedAsState()
     val rowColor by animateColorAsState(
-        targetValue = if (isActive || menuOpen) colors.panelStrong else Color.Transparent,
+        targetValue = if (isActive || menuOpen || pressed) colors.panelStrong else Color.Transparent,
         animationSpec = tween(140),
         label = "sidebar_conversation_highlight",
     )
-    BoxWithConstraints(modifier.fillMaxWidth()) {
-        val menuWidth = minOf(208.dp, maxWidth)
-        val menuOffset = DpOffset((maxWidth - menuWidth).coerceAtLeast(0.dp), 0.dp)
+    Box(modifier.fillMaxWidth()) {
+        val menuWidth = minOf(208.dp, rowWidth)
+        val menuOffset = DpOffset((rowWidth - menuWidth).coerceAtLeast(0.dp), 0.dp)
         Surface(
             shape = RoundedCornerShape(12.dp),
             color = rowColor,
@@ -74,6 +81,8 @@ internal fun SidebarConversationRow(
                 modifier = Modifier.fillMaxWidth()
                     .heightIn(min = 56.dp)
                     .combinedClickable(
+                        interactionSource = interactions,
+                        indication = null,
                         onClickLabel = "Abrir conversa",
                         onLongClickLabel = "Opções da conversa",
                         onClick = { onSelectConversation(conv.id) },

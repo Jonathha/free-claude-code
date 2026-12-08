@@ -13,4 +13,5 @@ data class AgentActivityDetail(
     val status: AgentStepStatus = AgentStepStatus.RUNNING,
     val diff: AgentFileDiff? = null,
     val timestampMs: Long = System.currentTimeMillis(),
+    val protocolResult: String? = null,
 )

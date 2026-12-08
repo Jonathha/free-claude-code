@@ -7,17 +7,23 @@ internal class AgentTerminalProcessStreams(managed: AgentManagedShell) {
     val stdoutBuf = BoundedProcessCapture(AGENT_TERMINAL_MAX_OUTPUT_CHARS)
     val stderrBuf = BoundedProcessCapture(AGENT_TERMINAL_MAX_OUTPUT_CHARS)
 
+    @Volatile private var stdoutComplete = false
+    @Volatile private var stderrComplete = false
+    val complete: Boolean get() = stdoutComplete && stderrComplete
+
     private val tOut = Thread {
         runCatching {
             managed.process.inputStream.bufferedReader().use { reader ->
-                managed.readStartup(reader)
+                check(managed.readStartup(reader)) { "Inicialização do terminal não confirmada." }
                 stdoutBuf.drain(reader)
             }
+            stdoutComplete = true
         }
     }
     private val tErr = Thread {
         runCatching {
             managed.process.errorStream.bufferedReader().use(stderrBuf::drain)
+            stderrComplete = true
         }
     }
 
@@ -47,17 +53,21 @@ internal fun readAgentTerminalProcessResult(
             usedShizuku = false,
             uid = android.os.Process.myUid(),
             timedOut = true,
+            outputComplete = streams.complete,
         )
     } else {
         tOut.join(800)
         tErr.join(800)
+        val complete = streams.complete
+        val stderr = stderrBuf.snapshot()
         ShellExecutionOutput(
             exitCode = process.exitValue(),
             stdout = stdoutBuf.snapshot(),
-            stderr = stderrBuf.snapshot(),
+            stderr = if (complete) stderr else (stderr + "\n[Captura de saída incompleta; não presuma que stdout vazio significa ausência de dados.]").trim(),
             cwd = workDir.absolutePath,
             usedShizuku = false,
             uid = android.os.Process.myUid(),
+            outputComplete = complete,
         )
     }
 }

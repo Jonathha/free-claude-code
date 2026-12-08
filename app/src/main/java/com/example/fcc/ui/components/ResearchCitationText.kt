@@ -28,7 +28,6 @@ import androidx.compose.ui.unit.sp
 import com.example.fcc.agent.ResearchSource
 import com.example.fcc.agent.parseResearchCitations
 import com.example.ui.theme.FccSemanticColors
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 internal data class ResearchCitationPresentation(
     val sources: Map<String, ResearchSource>,
@@ -93,7 +92,7 @@ internal fun ResearchCitationText(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        ChatSourceIcon(first.url.toHttpUrlOrNull()?.host.orEmpty().removePrefix("www."))
+                        ChatSourceIcon(first.iconHost())
                         Text(first.siteName, modifier = Modifier.weight(1f), color = colors.textStrong,
                             fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (group.size > 1) Text("+${group.size - 1}", color = colors.muted, fontSize = 10.sp)

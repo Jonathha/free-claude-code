@@ -8,6 +8,8 @@ import com.example.fcc.agent.AgentPhase
 import com.example.fcc.agent.ConversationTitleContext
 import com.example.fcc.agent.hasExplicitConversationRenameRequest
 import com.example.fcc.config.ChatHistorySnapshot
+import com.example.fcc.auth.DEEPSEEK_PARTIAL_OUTPUT_ERROR_PREFIX
+import com.example.fcc.auth.DEEPSEEK_UNCONFIRMED_SESSION_PREFIX
 import com.example.fcc.auth.DeepSeekWebLocalRun
 import com.example.fcc.auth.DeepSeekWebLocalRuns
 import com.example.fcc.auth.deepSeekWebUserText
@@ -83,9 +85,17 @@ open class FccViewModelChatTurn(application: Application) : FccViewModelChatApiM
                     pendingChatEdit?.originalMessages?.count {
                         it.role == "user" && it.text.trim() == originalUser.text.trim()
                     } == 1
+                val previousAnswer = effectiveHistory.lastOrNull()?.takeIf { it.role == "assistant" }
+                val previousUser = effectiveHistory.getOrNull(effectiveHistory.size - 2)?.takeIf { it.role == "user" }
+                val previousUnconfirmed = previousAnswer?.takeIf { it.isError }?.let { answer ->
+                    val detail = answer.streamErrorDetail ?: answer.text
+                    detail.startsWith(DEEPSEEK_PARTIAL_OUTPUT_ERROR_PREFIX) ||
+                        detail.contains("Não foi possível confirmar a conclusão da resposta.") ||
+                        detail.contains(DEEPSEEK_UNCONFIRMED_SESSION_PREFIX)
+                } == true
                 val localRun = DeepSeekWebLocalRun(
                     convId, userMsg.id, deepSeekWebUserText(currentMessage), originalText, originalScope,
-                    legacyUnambiguous,
+                    legacyUnambiguous, previousUser?.id, previousUnconfirmed,
                 )
                 webRun = localRun
                 DeepSeekWebLocalRuns.register(scope, localRun)

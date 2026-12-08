@@ -27,7 +27,10 @@ internal val DEEPSEEK_NATIVE_CONTINUE_JS = """(function() {
     if (last && last.chatId === chatId && last.messageId === messageId && last.text === currentText) return 'stale';
     var buttons = Array.from(row.querySelectorAll('button,[role="button"]')).filter(function(el) {
       var labels = [el.getAttribute('aria-label'), el.textContent];
-      return visible(el) && labels.some(function(label) { return (label || '').trim() === 'Continue'; });
+      return visible(el) && labels.some(function(label) {
+        var normalized = (label || '').trim().toLowerCase();
+        return normalized === 'continue' || normalized === 'continuar';
+      });
     });
     if (buttons.length !== 1) return buttons.length > 1 ? 'ambiguous' : 'missing';
     var button = buttons[0];

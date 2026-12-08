@@ -66,6 +66,11 @@ open class FccViewModelChatStream(application: Application) : FccViewModelChatIm
         val partial = if (snap.isError && canKeepPartial) {
             snap.text.ifBlank { text.takeIf { !isError || streamErrorDetail != null }.orEmpty() }
         } else ""
+        val keepPriorCitations = snap.isError && partial != snap.text
+        val sources = if (keepPriorCitations) {
+            val knownIds = buildSet { snap.researchSources.forEach { add(it.id); addAll(it.alternateIds) } }
+            snap.researchSources + researchSources.filter { it.id !in knownIds }
+        } else snap.researchSources
         return copy(
             text = if (snap.isError) partial.ifBlank { error ?: text } else snap.text,
             streamErrorDetail = error?.takeIf { partial.isNotBlank() },
@@ -74,8 +79,8 @@ open class FccViewModelChatStream(application: Application) : FccViewModelChatIm
             isError = snap.isError,
             agentSteps = snap.steps,
             previewArtifacts = snap.previewArtifacts,
-            researchSources = snap.researchSources,
-            researchCitations = if (snap.isError && partial != snap.text) researchCitations else snap.researchCitations,
+            researchSources = sources,
+            researchCitations = if (keepPriorCitations) researchCitations else snap.researchCitations,
             activePhase = snap.phase,
             activePhaseLabel = snap.phaseLabel,
         )

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -21,6 +22,7 @@ internal fun SidebarConversationTexts(
     dateFmt: SimpleDateFormat,
 ) {
     val colors = LocalFccColors.current
+    val formattedDate = remember(dateFmt, conv.updatedAtMs) { dateFmt.format(Date(conv.updatedAtMs)) }
     Text(
         text = conv.title,
         style = MaterialTheme.typography.bodyMedium,
@@ -31,7 +33,7 @@ internal fun SidebarConversationTexts(
     )
     Spacer(modifier = Modifier.height(2.dp))
     Text(
-        text = "${dateFmt.format(Date(conv.updatedAtMs))} • ${conv.messageCount} msg",
+        text = "$formattedDate • ${conv.messageCount} msg",
         style = MaterialTheme.typography.labelSmall,
         color = colors.muted,
         maxLines = 1,

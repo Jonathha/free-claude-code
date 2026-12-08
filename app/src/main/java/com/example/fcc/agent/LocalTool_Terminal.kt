@@ -47,16 +47,17 @@ internal suspend fun LocalToolExecutor.executeTerminal(args: JsonObject): ToolEx
             put("used_shizuku", res.usedShizuku)
             if (res.uid != null) put("uid", res.uid)
             put("timed_out", res.timedOut)
+            put("output_complete", res.outputComplete)
             put("stdout", res.stdout)
             put("stderr", res.stderr)
         }
-        val ok = res.exitCode == 0 && !res.blockedByPolicy
+        val ok = res.exitCode == 0 && !res.blockedByPolicy && !res.timedOut && res.outputComplete
         return ToolExecutionResult(
             ok = ok,
             output = payload.toString(),
             isError = !ok,
             stepTitle = if (description.isBlank()) {
-                if (ok) "Comando concluído" else "Comando retornou código ${res.exitCode}"
+                if (ok) "Comando concluído" else if (!res.outputComplete) "Saída do comando incompleta" else "Comando retornou código ${res.exitCode}"
             } else if (ok) description else "Falhou: $description",
             stepDetail = cmd.lineSequence().firstOrNull().orEmpty().take(60),
         )

@@ -45,6 +45,10 @@ internal class DeepSeekWebSegment {
         return true
     }
 
+    /** Recover only a suffix of the exact response already received, never a replacement. */
+    fun confirmedSuffix(remoteText: String): String? =
+        remoteText.takeIf { it.isNotBlank() && it.startsWith(rawAnswer) }?.substring(rawAnswer.length)
+
     fun acceptText(text: String, mode: DeepSeekSegmentTextMode): String? {
         if (text.isEmpty()) return text
         val next = if (!resumed || mode == DeepSeekSegmentTextMode.APPEND) text

@@ -26,7 +26,6 @@ internal suspend fun AgentOrchestratorEngine.runTurnSequence(
     var previousTitleOnly = false
     val loopGuard = AgentLoopGuard()
     val attemptedTools = mutableSetOf<Pair<String, JsonObject>>()
-    var toolRepairUsed = false
     var repairNext = false
     var requestedFinal = false
     var intermediateContinuations = 0
@@ -91,10 +90,9 @@ internal suspend fun AgentOrchestratorEngine.runTurnSequence(
                 requestedFinal = false
             }
             TurnStep.RepairDeepSeekToolFormat -> {
-                if (toolRepairUsed || turn >= turnBudget.limit) {
+                if (repairing || turn >= turnBudget.limit) {
                     return state.emit(AgentPhase.FAILED, finished = true, error = DEEPSEEK_TOOL_FORMAT_FAILURE)
                 }
-                toolRepairUsed = true
                 repairNext = true
                 appendDeepSeekToolFormatRepair(conversation)
             }
@@ -123,6 +121,7 @@ internal suspend fun AgentOrchestratorEngine.runTurnSequence(
                 state.checkpoint(conversation)
             }
             TurnStep.Completed -> {
+                if (repairing) return state.emit(AgentPhase.FAILED, finished = true, error = DEEPSEEK_TOOL_FORMAT_FAILURE)
                 state.checkpointCompleted(conversation)
                 appendCompletedFallback(state)
                 return state.emit(

@@ -10,13 +10,21 @@ internal class DeepSeekWebLocalRun(
     val originalText: String?,
     val originalScope: String?,
     val legacyUnambiguous: Boolean,
+    val previousUserMessageId: String? = null,
+    val previousUnconfirmedDeepSeek: Boolean = false,
 ) {
     @Volatile var firstRequestStarted = false
     @Volatile var remoteEditConfirmed = false
     @Volatile var remoteEditAttempted = false
     @Volatile var compactionGeneration: String? = null
+    @Volatile var unconfirmedSubmission = false
+    @Volatile var confirmedRequestKey: String? = null
+    @Volatile var confirmedSystemKey: String? = null
+    @Volatile var confirmedChatId: String? = null
     val isEdit: Boolean get() = originalScope != null
 }
+
+internal const val DEEPSEEK_UNCONFIRMED_SESSION_PREFIX = "Continuidade do DeepSeek Web não confirmada."
 
 internal object DeepSeekWebLocalRuns {
     private val runs = ConcurrentHashMap<String, DeepSeekWebLocalRun>()

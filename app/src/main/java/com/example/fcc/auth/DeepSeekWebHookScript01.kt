@@ -51,6 +51,7 @@ internal val DEEPSEEK_HOOK_PART_1 = """(function() {
               function pump() {
                 return reader.read().then(function(res) {
                   if (res.done) {
+                    buf += dec.decode();
                     if (buf.trim()) {
                       window.FccDeepSeekBg && window.FccDeepSeekBg.onStreamLine(reqId, buf);
                     }

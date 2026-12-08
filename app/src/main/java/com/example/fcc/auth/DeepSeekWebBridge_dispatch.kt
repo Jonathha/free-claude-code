@@ -46,7 +46,8 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
             }
             val deepThinkEnabled = target.reasoning.enablesDeepSeekWebDeepThink()
             val turns = deepSeekWebTurns(sourceAsAnthropic)
-            val hashes = DeepSeekWebFingerprint.chain(deepSeekWebSystemKey(sourceAsAnthropic), turns)
+            val systemKey = deepSeekWebSystemKey(sourceAsAnthropic)
+            val hashes = DeepSeekWebFingerprint.chain(systemKey, turns)
             val requestedInstructions = deepSeekAgentInstructionBlocks(sourceAsAnthropic)
             val hasCustomization = requestedInstructions.any(::isDeepSeekCustomizationBlock)
             val hasInvestigation = requestedInstructions.any(::isDeepSeekInvestigationBlock)
@@ -54,6 +55,10 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
             val accountKey = DeepSeekWebFingerprint.sha256Hex(cfg.deepseekWebToken)
             val localRun = DeepSeekWebLocalRuns.find(sourceAsAnthropic)
             val generation = deepSeekCompactionGeneration(sourceAsAnthropic)
+            if (localRun?.unconfirmedSubmission == true) {
+                cleanupRequest(reqId)
+                return AttemptResult.HttpError(409, "$DEEPSEEK_UNCONFIRMED_SESSION_PREFIX A última solicitação ainda não foi confirmada. Nenhuma chamada foi repetida nem um novo chat criado.")
+            }
             val repairingToolFormat = isDeepSeekToolFormatRepair(sourceAsAnthropic)
             if (repairingToolFormat && (localRun?.firstRequestStarted != true || terminal == null ||
                 (localRun.isEdit && !localRun.remoteEditConfirmed))) {
@@ -106,6 +111,7 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
                     investigationSeen = prior?.investigationSeen == true || (replacement != null && hasInvestigation),
                     customizationApplied = if (replacement != null) hasCustomization else prior?.customizationApplied == true,
                     effortGuideSeen = if (replacement != null) hasEffortGuide else prior?.effortGuideSeen == true,
+                    localRun = localRun, systemKey = systemKey, expectedChatId = editTarget.chatId,
                 )
                 editDeepSeekPrompt(reqId, editTarget, localRun.userText, replacement, deepThinkEnabled)
                 val firstEvent = withTimeoutOrNull(30_000L) { channel.receive() }
@@ -116,6 +122,26 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
             }
 
             val taken = chatSessions.find(hashes, turns, target.modelId, accountKey)
+            val confirmedKey = localRun?.confirmedRequestKey
+            if (localRun != null && confirmedKey != null && localRun.confirmedSystemKey == systemKey &&
+                (hashes.indexOf(confirmedKey) !in 1 until turns.size || taken?.chatId != localRun.confirmedChatId)) {
+                cleanupRequest(reqId)
+                return AttemptResult.HttpError(409, "$DEEPSEEK_UNCONFIRMED_SESSION_PREFIX Não foi possível associar a próxima etapa ao chat original. Nenhum novo chat foi criado.")
+            }
+            // A verified prior local message must not silently fall back to a fresh remote chat.
+            // Explicit compaction and the isolated project-memory system key retain their existing behavior.
+            if (localRun != null && !localRun.isEdit && confirmedKey == null) {
+                val priorLink = localRun.previousUserMessageId?.let { messageLinks.find(localRun.conversationId, it) }
+                val unsafeReplay = localRun.previousUnconfirmedDeepSeek &&
+                    (taken?.newTurns != listOf("user" to localRun.userText) ||
+                        (priorLink != null && taken?.chatId != priorLink.chatId))
+                val missingLink = taken == null && generation == null && !systemKey.contains(":project-memory:") &&
+                    priorLink != null && priorLink.modelId == target.modelId && priorLink.accountKey == accountKey
+                if (unsafeReplay || missingLink) {
+                    cleanupRequest(reqId)
+                    return AttemptResult.HttpError(409, "$DEEPSEEK_UNCONFIRMED_SESSION_PREFIX Nenhum novo chat foi criado.")
+                }
+            }
             if (repairingToolFormat && taken?.newTurns != listOf("user" to DEEPSEEK_TOOL_FORMAT_REPAIR_PROMPT)) {
                 cleanupRequest(reqId)
                 return AttemptResult.HttpError(409, "Não foi possível reformular a chamada no chat original.")
@@ -171,6 +197,8 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
                     investigationSeen = follow?.investigationSeen == true || hasInvestigation,
                     customizationApplied = hasCustomization,
                     effortGuideSeen = follow?.effortGuideSeen == true || hasEffortGuide,
+                    localRun = localRun, systemKey = systemKey, expectedChatId = follow?.chatId,
+                    promptHash = deepSeekWebPromptHash(promptText),
                 )
             }
             sendDeepSeekPrompt(reqId, promptText, follow?.chatId, deepThinkEnabled)

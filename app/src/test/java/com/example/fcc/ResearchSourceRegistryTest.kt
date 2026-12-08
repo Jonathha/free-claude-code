@@ -31,14 +31,46 @@ class ResearchSourceRegistryTest {
         assertNotEquals("forged", ids[0])
         assertEquals(ids[0], ids[1])
         assertNotEquals(ids[0], ids[2])
-        assertTrue(ids.drop(3).all { it == null })
+        assertTrue(ids.subList(3, 6).all { it == null })
+        assertNotNull(ids[6])
+        assertNull(ids[7])
         val sources = registry.snapshot()
-        assertEquals(2, sources.size)
+        assertEquals(3, sources.size)
         assertEquals("https://example.org/articles/story?utm_source=feed", sources.first().url)
         val resumed = ResearchSourceRegistry(sources)
         val rediscovered = resumed.annotate("web_search", obj("{}"),
             result("""[{"url":"https://example.org/articles/story","title":"First story"}]"""))
         assertEquals(ids[0], ids(rediscovered).single())
+    }
+
+    @Test fun aggregatorArticleCanBeCitedWithoutResolvingItAndKeepsIdAfterRedirect() {
+        val registry = ResearchSourceRegistry()
+        val search = registry.annotate("web_search", obj("{}"), result("""
+            [{"url":"https://news.google.com/rss/articles/123?oc=5","title":"Story","source":"Publisher",
+              "source_url":"https://example.org/","link_kind":"aggregator"},
+             {"url":"https://news.google.com/rss/search?q=story","title":"Search","link_kind":"aggregator"}]
+        """))
+        val id = ids(search).first()
+        assertNotNull(id)
+        assertNull(ids(search).last())
+        assertEquals("example.org", registry.snapshot().single().publisherHost)
+        val fetch = registry.annotate("fetch_url", obj("""{"url":"https://news.google.com/rss/articles/123?oc=5"}"""),
+            result("""{"status":200,"final_url":"https://example.org/article","content_type":"text/html","body":"story","title":"Story"}"""))
+        assertEquals(id, obj(fetch.output)["source_id"]?.jsonPrimitive?.contentOrNull)
+        assertEquals("https://example.org/article", registry.snapshot().single().url)
+    }
+
+    @Test fun terminalStructuredResearchPreservesStdoutAndAddsActualReferences() {
+        val registry = ResearchSourceRegistry()
+        val stdout = """[{"url":"https://example.org/article","title":"Story"}]"""
+        val payload = buildJsonObject { put("exit_code", 0); put("stdout", stdout); put("output_complete", true) }
+        val input = obj("""{"command":"curl https://example.org/feed"}""")
+        val annotated = obj(registry.annotate("run_terminal_command", input, result(payload.toString())).output)
+        assertEquals(stdout, annotated["stdout"]?.jsonPrimitive?.content)
+        assertEquals(registry.snapshot().single().id, annotated["research_sources"]?.jsonArray?.single()?.jsonObject?.get("source_id")?.jsonPrimitive?.content)
+        val incomplete = ResearchSourceRegistry()
+        incomplete.annotate("run_terminal_command", input, result(JsonObject(payload + ("output_complete" to JsonPrimitive(false))).toString()))
+        assertTrue(incomplete.snapshot().isEmpty())
     }
 
     @Test fun fetchedRedirectRetainsCitationAndEnrichesMetadata() {

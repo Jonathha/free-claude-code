@@ -38,6 +38,19 @@ internal class DeepSeekWebSseRelay(
         get() = state.onFinishedNormally
         set(value) { state.onFinishedNormally = value }
 
+    internal suspend fun confirmRemoteCompletion(remoteText: String): Boolean {
+        if (!state.deferSegmentFinish || state.finished || state.streamErrorMessage != null ||
+            state.segment.end == DeepSeekSegmentEnd.LENGTH ||
+            state.segment.end == DeepSeekSegmentEnd.OTHER) return false
+        val suffix = state.segment.confirmedSuffix(remoteText) ?: return false
+        if (state.segment.resumed && !state.segment.hasNewText && suffix.isEmpty()) return false
+        if (suffix.isNotEmpty()) state.emitText(suffix, DeepSeekSegmentTextMode.APPEND)
+        if (state.streamErrorMessage != null) return false
+        state.segment.hasPendingFragment = false
+        state.segment.signal(DeepSeekSegmentEnd.WEB_FINISHED)
+        return true
+    }
+
     suspend fun start() = state.start()
     suspend fun onSseLine(rawLine: String): Boolean = state.onSseLine(rawLine)
     suspend fun finish(allowTerminalCall: Boolean = false, lengthReached: Boolean = false) =

@@ -9,4 +9,5 @@ data class ShellExecutionOutput(
     val uid: Int?,
     val timedOut: Boolean = false,
     val blockedByPolicy: Boolean = false,
+    val outputComplete: Boolean = true,
 )

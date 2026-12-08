@@ -32,7 +32,8 @@ class AgentNewsScopeTest {
     @Test fun bothPromptPhasesPreserveExplicitScopeAndDefaultToGlobalResearch() {
         for (prompt in listOf(buildAgentInitialResearchCue(), buildAgentResearchPrompt())) {
             assertTrue(prompt.contains("pesquise o mundo por padrão"))
-            assertTrue(prompt.contains("10 a 20 fontes distintas"))
+            assertTrue(prompt.contains("sem quotas fixas"))
+            assertFalse(prompt.contains("10 a 20 fontes distintas"))
             assertTrue(prompt.contains("consulte apenas esse site"))
             assertTrue(prompt.contains("fontes primárias"))
         }

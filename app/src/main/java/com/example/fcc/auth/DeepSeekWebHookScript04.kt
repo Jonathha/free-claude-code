@@ -31,6 +31,10 @@ internal val DEEPSEEK_HOOK_PART_4 = """          }
               return;
             }
           }
+          if (xhr.readyState === 4 && (xhr.status < 200 || xhr.status >= 300)) {
+            fail('DeepSeek Web (XHR HTTP ' + xhr.status + '): resposta não concluída.', xhr.status === 401);
+            return;
+          }
           if (xhr.readyState === 3 || xhr.readyState === 4) {
             readAvailable(xhr.readyState === 4);
           }

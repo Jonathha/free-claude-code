@@ -2,11 +2,16 @@ package com.example.fcc.auth
 
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
+import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
 
 /** Read the already-connected user's conversation. No writes or retries on access denial. */
 internal fun WebAccountAuthManager.readDeepSeekHistory(
     chatId: String, token: String,
+): List<DeepSeekHistoryMessage>? = readDeepSeekHistory(http, chatId, token)
+
+internal fun readDeepSeekHistory(
+    http: OkHttpClient, chatId: String, token: String,
 ): List<DeepSeekHistoryMessage>? = runCatching {
     if (token.isBlank() || !chatId.matches(Regex("[A-Za-z0-9_-]{1,128}"))) return null
     val url = (WebAccountAuthManager.DEEPSEEK_WEB_URL + "api/v0/chat/history_messages").toHttpUrl()

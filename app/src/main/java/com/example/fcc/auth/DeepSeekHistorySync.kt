@@ -63,13 +63,16 @@ internal fun parseDeepSeekHistory(raw: String, chatId: String): List<DeepSeekHis
     chain
 }.getOrNull()
 
-private fun deepSeekHistoryVisibleText(text: String): String {
+internal fun deepSeekHistoryPublicText(text: String): String {
     val parser = AgentPublicActivityParser()
     val visible = StringBuilder()
     parser.accept(text, { visible.append(it) }, {})
     parser.finish({ visible.append(it) }, {})
-    return parseResearchCitations(visible.toString()).text.trim()
+    return visible.toString()
 }
+
+private fun deepSeekHistoryVisibleText(text: String): String =
+    parseResearchCitations(deepSeekHistoryPublicText(text)).text.trim()
 
 /** A remote edit, regeneration, unfinished turn or ambiguous anchor must not overwrite local data. */
 internal fun deepSeekHistorySuffix(

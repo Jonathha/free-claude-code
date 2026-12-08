@@ -3,12 +3,13 @@ package com.example.fcc.auth
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Deixa o WebView em /a/chat/s/<chatId>. Devolve false se não for possível confirmar
- * que a página está nesse chat (quem chama volta pro comportamento de chat novo).
+ * que a página está nesse chat; uma continuação não confirmada não deve criar outro chat.
  */
 internal suspend fun DeepSeekWebBridge.openDeepSeekChat(chatId: String): Boolean {
     if (pageLoginRequired) return false
@@ -52,9 +53,16 @@ internal suspend fun DeepSeekWebBridge.finishDeepSeekTurn(reqId: String) {
     try {
         if (pending != null && completed) {
             runCatching {
-                val url = withContext(NonCancellable + Dispatchers.Main) { bgWebView?.url }
-                val chatId = deepSeekChatIdFromUrl(url)
-                if (chatId != null) {
+                val chatId = withContext(NonCancellable + Dispatchers.Main) {
+                    var id = deepSeekChatIdFromUrl(bgWebView?.url)
+                    repeat(12) {
+                        if (id != null && (pending.expectedChatId == null || pending.expectedChatId == id)) return@withContext id
+                        delay(75)
+                        id = deepSeekChatIdFromUrl(bgWebView?.url)
+                    }
+                    id
+                }
+                if (chatId != null && (pending.expectedChatId == null || pending.expectedChatId == chatId)) {
                     val saved = chatSessions.put(
                         pending.key,
                         DeepSeekWebChatSessions.Entry(
@@ -63,6 +71,12 @@ internal suspend fun DeepSeekWebBridge.finishDeepSeekTurn(reqId: String) {
                         ),
                     )
                     if (!saved) logBuffer.warn("DeepSeek-Web", "Falha ao persistir a associação do chat.")
+                    pending.localRun?.let { run ->
+                        run.confirmedRequestKey = pending.key
+                        run.confirmedSystemKey = pending.systemKey
+                        run.confirmedChatId = chatId
+                        run.unconfirmedSubmission = false
+                    }
                     val link = pending.messageLink
                     val hash = link?.promptHash
                     if (link != null && hash != null) {

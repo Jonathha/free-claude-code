@@ -29,14 +29,12 @@ internal suspend fun DeepSeekWebSseRelayState.onSseLine(rawLine: String): Boolea
         streamErrorMessage = "O DeepSeek Web retornou outra mensagem durante a retomada."
         return false
     }
-    // Final status and [DONE] may arrive separately; don't append data after either.
-    if (deferSegmentFinish && segment.end != null) return true
-
+    // Final status and [DONE] may arrive separately. Keep terminal metadata, not late text.
     // OpenAI-style delta fallback
     val choices = root["choices"] as? JsonArray
     if (choices != null && choices.isNotEmpty()) {
         val delta = (choices.firstOrNull() as? JsonObject)?.get("delta") as? JsonObject
-        if (delta != null) {
+        if (delta != null && (!deferSegmentFinish || segment.end == null)) {
             delta["reasoning_content"]?.jsonPrimitiveOrNull()?.contentOrNull
                 ?.takeIf { it.isNotEmpty() }?.let { emitThinking(it) }
             delta["content"]?.jsonPrimitiveOrNull()?.contentOrNull

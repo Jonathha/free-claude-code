@@ -1,11 +1,16 @@
 package com.example.fcc.auth
 
 import com.example.fcc.proxy.DeepSeekWebSseRelay
+import com.example.fcc.proxy.DeepSeekSegmentEnd
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.withTimeoutOrNull
 
 internal const val DEEPSEEK_PARTIAL_OUTPUT_ERROR_PREFIX = "Resposta incompleta no DeepSeek Web."
 private const val CONTINUE_FAILURE = "Não foi possível confirmar a conclusão da resposta."
+private val continuationHistoryClient = OkHttpClient()
 
 internal suspend fun DeepSeekWebBridge.streamLocalDeepSeekSegments(
     request: DeepSeekNativeContinuation,
@@ -44,8 +49,10 @@ internal suspend fun DeepSeekWebBridge.streamLocalDeepSeekSegments(
                         event = withTimeoutOrNull(25_000L) { channel.receiveCatching().getOrNull() }
                         continue
                     }
-                    if (action == DeepSeekNextSegment.Complete || action == DeepSeekNextSegment.LengthReached) {
-                        relay.finish(allowTerminalCall = action == DeepSeekNextSegment.Complete,
+                    val recovered = action == DeepSeekNextSegment.Incomplete &&
+                        confirmDeepSeekCompletion(request, relay, chatId)
+                    if (action == DeepSeekNextSegment.Complete || action == DeepSeekNextSegment.LengthReached || recovered) {
+                        relay.finish(allowTerminalCall = action == DeepSeekNextSegment.Complete || recovered,
                             lengthReached = action == DeepSeekNextSegment.LengthReached)
                         relay.streamErrorMessage?.let { emitAnthropicErrorEvent(it, emitLine) }
                         return
@@ -64,4 +71,35 @@ internal suspend fun DeepSeekWebBridge.streamLocalDeepSeekSegments(
     } finally {
         segmentId?.let(::retireNativeContinuation)
     }
+}
+
+/** EOF is not completion: reconcile with the existing account's exact remote message when possible. */
+private suspend fun DeepSeekWebBridge.confirmDeepSeekCompletion(
+    request: DeepSeekNativeContinuation, relay: DeepSeekWebSseRelay, pinnedChatId: String?,
+): Boolean {
+    if (relay.streamErrorMessage != null ||
+        relay.segment.end == DeepSeekSegmentEnd.LENGTH || relay.segment.end == DeepSeekSegmentEnd.OTHER) return false
+    val messageId = relay.segment.messageId ?: return false
+    val pending = pendingTurn?.takeIf { it.localRun === request.localRun && it.accountKey == request.accountKey }
+        ?: return false
+    val promptHash = pending.promptHash ?: return false
+    if (!isNativeContinuationActive(request)) return false
+    val chatId = withContext(Dispatchers.Main) { deepSeekChatIdFromUrl(bgWebView?.url) } ?: return false
+    if ((pinnedChatId != null && pinnedChatId != chatId) ||
+        (pending.expectedChatId != null && pending.expectedChatId != chatId)) return false
+    val token = configStore.current().deepseekWebToken
+    if (DeepSeekWebFingerprint.sha256Hex(token) != request.accountKey) return false
+    val branch = withContext(Dispatchers.IO) { readDeepSeekHistory(continuationHistoryClient, chatId, token) }
+        ?: return false
+    if (!isNativeContinuationActive(request) || pendingTurn !== pending ||
+        withContext(Dispatchers.Main) { deepSeekChatIdFromUrl(bgWebView?.url) } != chatId) return false
+    val answer = branch.lastOrNull()?.takeIf {
+        it.role == "assistant" && it.id == messageId && it.finished && it.textOnly
+    } ?: return false
+    branch.getOrNull(branch.size - 2)?.takeIf {
+        it.role == "user" && it.id == answer.parentId && it.finished && deepSeekWebPromptHash(it.text) == promptHash
+    } ?: return false
+    if (!relay.confirmRemoteCompletion(answer.text)) return false
+    logBuffer.info("DeepSeek-Web", "Conclusão confirmada no histórico da mensagem " + answer.id + ".")
+    return true
 }

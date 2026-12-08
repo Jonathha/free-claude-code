@@ -9,7 +9,11 @@ object {
 
                 @JavascriptInterface
                 fun claimSubmission(reqId: String): Boolean = synchronized(activeStreams) {
-                    activeStreams.containsKey(reqId) && submittedRequests.add(reqId)
+                    if (!activeStreams.containsKey(reqId) || !submittedRequests.add(reqId)) false
+                    else {
+                        pendingTurn?.localRun?.unconfirmedSubmission = true
+                        true
+                    }
                 }
 
                 @JavascriptInterface

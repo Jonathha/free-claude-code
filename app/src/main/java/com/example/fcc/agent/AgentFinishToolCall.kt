@@ -5,6 +5,7 @@ import kotlinx.coroutines.CancellationException
 
 internal fun AgentOrchestratorEngine.finishToolCall(
     prepared: PreparedAgentToolCall, execResult: ToolExecutionResult, state: AgentRunState,
+    protocolResult: String? = null,
 ): JsonObject {
     val toolCall = prepared.call
     val runningStep = prepared.runningStep
@@ -18,7 +19,8 @@ internal fun AgentOrchestratorEngine.finishToolCall(
     val isMemory = toolCall.name in PROJECT_MEMORY_TOOLS
     val title = completedActivityTitle(toolCall, runningStep, execResult)
     val finishedPath = if (isMemory) null else state.recordActivity(prepared.detail.copy(title = title,
-        result = execResult.output.take(128_000), status = status, diff = execResult.fileDiff))
+        result = execResult.output.take(128_000), status = status, diff = execResult.fileDiff,
+        protocolResult = protocolResult?.take(128_000)))
     state.completedToolIds += toolCall.id
     val finishedStep = runningStep.copy(
         title = title,

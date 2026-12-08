@@ -22,8 +22,13 @@ internal sealed interface DeepSeekNextSegment {
 internal suspend fun DeepSeekWebBridge.nextDeepSeekSegmentAction(
     request: DeepSeekNativeContinuation, relay: DeepSeekWebSseRelay, pinnedChatId: String?, count: Int,
 ): DeepSeekNextSegment {
-    val end = relay.segment.end ?: DeepSeekSegmentEnd.LENGTH.takeIf { relay.segment.hasPendingFragment == true }
-    if (end == DeepSeekSegmentEnd.STOP) return DeepSeekNextSegment.Complete
+    // A pending-fragment update can arrive after FINISHED; do not misclassify it as a full answer.
+    val signalledEnd = relay.segment.end
+    val end = if (relay.segment.hasPendingFragment == true &&
+        (signalledEnd == null || signalledEnd == DeepSeekSegmentEnd.WEB_FINISHED)) DeepSeekSegmentEnd.LENGTH
+        else signalledEnd
+    if (end == DeepSeekSegmentEnd.STOP) return if (relay.segment.hasPendingFragment == true)
+        DeepSeekNextSegment.Incomplete else DeepSeekNextSegment.Complete
     // EOF alone neither authorizes Continue nor proves a tool frame is complete.
     if (end == null || end == DeepSeekSegmentEnd.OTHER) return DeepSeekNextSegment.Incomplete
 
@@ -41,7 +46,8 @@ internal suspend fun DeepSeekWebBridge.nextDeepSeekSegmentAction(
         // The next agent turn may continue a known truncated response in the same chat.
         // Never do so when a tool frame is pending or the remote message is uncertain.
         if (count >= MAX_NATIVE_CONTINUATIONS && !relay.hasPendingToolFrame &&
-            relay.segment.end == DeepSeekSegmentEnd.LENGTH && result == "available") {
+            end == DeepSeekSegmentEnd.LENGTH && result == "available") {
+            relay.segment.signal(DeepSeekSegmentEnd.LENGTH)
             return DeepSeekNextSegment.LengthReached
         }
         return if (result == "missing") noControl else DeepSeekNextSegment.Incomplete

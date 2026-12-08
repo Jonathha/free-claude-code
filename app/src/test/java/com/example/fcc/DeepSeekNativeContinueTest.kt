@@ -77,6 +77,29 @@ class DeepSeekNativeContinueTest {
         assertFalse(events.any { it.contains("\"type\":\"tool_use\"") })
     }
 
+    @Test fun eofRecoveryAppendsOnlyVerifiedSuffixAndRejectsDifferentText() = runTest {
+        val relay = DeepSeekWebSseRelay("deepseek") {}.apply { deferSegmentFinish = true }
+        assertTrue(relay.onSseLine("""data: {"response_message_id":2}"""))
+        assertTrue(relay.onSseLine("""data: {"p":"response/content","o":"APPEND","v":"Parte recebida"}"""))
+        assertFalse(relay.confirmRemoteCompletion("Outra mensagem"))
+        assertEquals("Parte recebida", relay.collectedText.toString())
+        assertTrue(relay.confirmRemoteCompletion("Parte recebida e concluída."))
+        assertEquals("Parte recebida e concluída.", relay.collectedText.toString())
+        assertEquals(DeepSeekSegmentEnd.WEB_FINISHED, relay.segment.end)
+    }
+
+    @Test fun terminalMetadataAfterFinishedDoesNotAppendLateText() = runTest {
+        val relay = DeepSeekWebSseRelay("deepseek") {}.apply { deferSegmentFinish = true }
+        assertTrue(relay.onSseLine("""data: {"p":"response/content","o":"APPEND","v":"Resposta"}"""))
+        assertTrue(relay.onSseLine("""data: {"p":"response/status","v":"FINISHED"}"""))
+        assertTrue(relay.onSseLine("""data: {"p":"response/has_pending_fragment","v":true}"""))
+        assertTrue(relay.onSseLine("""data: {"p":"response/content","o":"APPEND","v":"Não anexar"}"""))
+        assertEquals(true, relay.segment.hasPendingFragment)
+        assertEquals("Resposta", relay.collectedText.toString())
+        assertTrue(relay.confirmRemoteCompletion("Resposta"))
+        assertEquals(false, relay.segment.hasPendingFragment)
+    }
+
     @Test fun uncertainLengthDoesNotConfirmRemoteSession() = runTest {
         val relay = DeepSeekWebSseRelay("deepseek") {}.apply { deferSegmentFinish = true }
         var saved = false

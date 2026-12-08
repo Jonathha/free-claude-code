@@ -6,7 +6,7 @@ import java.io.File
 
 internal fun restoreAgentAssistantHistory(message: ChatUiMessage, activityRoot: File): List<JsonObject> = buildList {
     val validId = Regex("[A-Za-z0-9_-]{1,128}")
-    val text = message.text
+    val text = if (message.isError && message.streamErrorDetail == null) "" else message.text
     var cursor = 0
     for (step in message.agentSteps) {
         if (step.toolName.isBlank() || step.toolName == "progress_note" || step.toolName == CONVERSATION_TITLE_TOOL || step.toolName in PROJECT_MEMORY_TOOLS) continue
@@ -29,7 +29,7 @@ internal fun restoreAgentAssistantHistory(message: ChatUiMessage, activityRoot: 
         add(buildJsonObject { put("role", "assistant"); put("content", blocks) })
         val result = if (activity.status == AgentStepStatus.RUNNING) pendingToolResult(call)
         else buildToolResultBlock(call, ToolExecutionResult(
-            activity.status == AgentStepStatus.DONE, activity.result, stepTitle = activity.title))
+            activity.status == AgentStepStatus.DONE, activity.protocolResult ?: activity.result, stepTitle = activity.title))
         add(buildJsonObject { put("role", "user"); put("content", JsonArray(listOf(result))) })
     }
     val tail = text.substring(cursor)

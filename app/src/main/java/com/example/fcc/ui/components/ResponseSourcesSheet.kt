@@ -55,7 +55,7 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
-private fun ResearchSource.iconHost(): String = runCatching { URI(url).host.orEmpty() }
+internal fun ResearchSource.iconHost(): String = publisherHost ?: runCatching { URI(url).host.orEmpty() }
     .getOrDefault("").removePrefix("www.")
 
 @Composable
@@ -277,7 +277,8 @@ private fun ResponseSourceRow(source: ResearchSource, onClick: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         ChatSourceIcon(source.iconHost(), Modifier.padding(top = 2.dp).size(24.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            val byline = listOfNotNull(source.siteName.takeIf { it.isNotBlank() }, source.publishedAt?.takeIf { it.isNotBlank() })
+            val via = "via Google Notícias".takeIf { runCatching { URI(source.url).host == "news.google.com" }.getOrDefault(false) }
+            val byline = listOfNotNull(source.siteName.takeIf { it.isNotBlank() }, via, source.publishedAt?.takeIf { it.isNotBlank() })
                 .joinToString(" · ")
             if (byline.isNotBlank()) Text(byline, fontSize = 12.sp, color = colors.muted, maxLines = 1,
                 overflow = TextOverflow.Ellipsis)

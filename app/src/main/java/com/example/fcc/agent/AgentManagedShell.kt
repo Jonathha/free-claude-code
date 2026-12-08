@@ -12,19 +12,20 @@ internal class AgentManagedShell(val process: Process, private val grouped: Bool
     private var groupId: Int? = null
     private var leaderStart: String? = null
 
-    fun readStartup(reader: BufferedReader) {
-        if (!grouped) return
+    fun readStartup(reader: BufferedReader): Boolean {
+        if (!grouped) return true
         val line = reader.readLine()
         synchronized(this) {
-            if (stopped) return
+            if (stopped) return false
             val id = line?.removePrefix("FCC_GROUP:")?.toIntOrNull()
             if (line?.startsWith("FCC_GROUP:") != true || id == null || id <= 1) {
                 stop()
-                return
+                return false
             }
             leaderStart = sessionLeaderStart(id)
             groupId = id.takeIf { leaderStart != null }
             process.outputStream.use { it.write("go\n".toByteArray(Charsets.UTF_8)); it.flush() }
+            return true
         }
     }
 

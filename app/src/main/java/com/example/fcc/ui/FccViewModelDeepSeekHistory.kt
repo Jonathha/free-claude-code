@@ -1,10 +1,12 @@
 package com.example.fcc.ui
 
 import androidx.lifecycle.viewModelScope
+import com.example.fcc.agent.ResearchCitation
 import com.example.fcc.agent.parseResearchCitations
 import com.example.fcc.auth.DeepSeekWebFingerprint
 import com.example.fcc.auth.DeepSeekWebChatSessions
 import com.example.fcc.auth.DeepSeekWebMessageLink
+import com.example.fcc.auth.deepSeekHistoryPublicText
 import com.example.fcc.auth.deepSeekHistorySuffix
 import com.example.fcc.auth.deepSeekWebPromptHash
 import com.example.fcc.auth.deepSeekWebTurns
@@ -85,7 +87,19 @@ private suspend fun FccViewModelChatTurn.readMergedDeepSeekHistory(
         if ((userRemoteId == null) != (answerRemoteId == null)) return@withContext null
         val anchorIds = if (userRemoteId != null && answerRemoteId != null) userRemoteId to answerRemoteId else null
         val suffix = deepSeekHistorySuffix(branch, link.promptHash, answer.text, anchorIds) ?: return@withContext null
-        if (suffix.isEmpty() || config.value.deepseekWebToken != token) return@withContext null
+        if (config.value.deepseekWebToken != token) return@withContext null
+        val knownIds = buildSet { answer.researchSources.forEach { add(it.id); addAll(it.alternateIds) } }
+        val remoteAnswer = branch.getOrNull(branch.size - suffix.size - 1)
+        val parsed = remoteAnswer?.takeIf { knownIds.isNotEmpty() }?.let {
+            parseResearchCitations(deepSeekHistoryPublicText(it.text), knownIds)
+        }
+        val restoredAnswer = if (parsed != null && parsed.text == answer.text && parsed.citations.isNotEmpty()) {
+            val citations = (answer.researchCitations + parsed.citations).groupBy { it.offset }.toSortedMap()
+                .map { (offset, items) -> ResearchCitation(offset, items.flatMap { it.sourceIds }.distinct().take(8)) }
+            answer.copy(researchCitations = citations)
+        } else answer
+        val restoredPrevious = if (restoredAnswer == answer) previous else previous.dropLast(1) + restoredAnswer
+        if (suffix.isEmpty()) return@withContext restoredPrevious.takeIf { it != previous }
         val additions = suffix.map { remote ->
             ChatUiMessage(
                 id = localId(remote.id),
@@ -96,7 +110,7 @@ private suspend fun FccViewModelChatTurn.readMergedDeepSeekHistory(
         }
         val existing = previous.mapTo(HashSet()) { it.id }
         if (additions.any { it.id in existing }) return@withContext null
-        val merged = previous + additions
+        val merged = restoredPrevious + additions
         val scope = merged.lastOrNull { it.editScope != null }?.editScope ?: convId
         val activityRoot = File(getApplication<android.app.Application>().filesDir, "agent_workspaces/$convId/internal/activities")
         fun requestFor(messages: List<ChatUiMessage>) = buildJsonObject {

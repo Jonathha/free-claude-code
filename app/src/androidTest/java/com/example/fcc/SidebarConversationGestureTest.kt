@@ -35,6 +35,7 @@ class SidebarConversationGestureTest {
                 Box(Modifier.width(300.dp)) {
                     SidebarConversationRow(
                         conv = conversation.value,
+                        rowWidth = 300.dp,
                         isActive = false,
                         dateFmt = SimpleDateFormat("dd/MM HH:mm", Locale.ROOT),
                         onSelectConversation = { opened++ },

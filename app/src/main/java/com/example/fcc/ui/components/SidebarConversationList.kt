@@ -3,9 +3,11 @@ package com.example.fcc.ui.components
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -46,29 +48,33 @@ internal fun ColumnScope.SidebarConversationList(
             )
         }
     } else {
-        LazyColumn(
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
-            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp),
-        ) {
-            items(conversations, key = { it.id }) { conv ->
-                SidebarConversationRow(
-                    conv = conv,
-                    isActive = conv.id == activeConversationId,
-                    dateFmt = dateFmt,
-                    onSelectConversation = onSelectConversation,
-                    menuOpen = menuId == conv.id,
-                    onShowMenu = { onShowMenu(conv.id) },
-                    onDismissMenu = onDismissMenu,
-                    onTogglePin = { onTogglePin(conv.id) },
-                    onRename = { onRename(conv.id) },
-                    onDelete = { onDelete(conv.id) },
-                    modifier = Modifier.animateItem(
-                        fadeInSpec = null,
-                        placementSpec = spring(stiffness = 500f),
-                        fadeOutSpec = tween(140),
-                    ),
-                )
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val rowWidth = (maxWidth - 20.dp).coerceAtLeast(0.dp)
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp),
+            ) {
+                items(conversations, key = { it.id }) { conv ->
+                    SidebarConversationRow(
+                        conv = conv,
+                        rowWidth = rowWidth,
+                        isActive = conv.id == activeConversationId,
+                        dateFmt = dateFmt,
+                        onSelectConversation = onSelectConversation,
+                        menuOpen = menuId == conv.id,
+                        onShowMenu = { onShowMenu(conv.id) },
+                        onDismissMenu = onDismissMenu,
+                        onTogglePin = { onTogglePin(conv.id) },
+                        onRename = { onRename(conv.id) },
+                        onDelete = { onDelete(conv.id) },
+                        modifier = Modifier.animateItem(
+                            fadeInSpec = null,
+                            placementSpec = spring(stiffness = 500f),
+                            fadeOutSpec = tween(140),
+                        ),
+                    )
+                }
             }
         }
     }

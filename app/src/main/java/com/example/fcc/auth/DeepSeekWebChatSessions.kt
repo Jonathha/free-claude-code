@@ -12,6 +12,10 @@ internal data class DeepSeekWebPendingTurn(
     val investigationSeen: Boolean = false,
     val customizationApplied: Boolean = false,
     val effortGuideSeen: Boolean = false,
+    val localRun: DeepSeekWebLocalRun? = null,
+    val systemKey: String? = null,
+    val expectedChatId: String? = null,
+    val promptHash: String? = null,
 )
 
 internal object DeepSeekWebFingerprint {

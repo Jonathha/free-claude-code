@@ -7,8 +7,12 @@ import kotlinx.serialization.json.JsonPrimitive
 
 internal fun DeepSeekWebBridge.cleanupRequest(reqId: String) {
         val channel = synchronized(activeStreams) {
-            submittedRequests.remove(reqId)
-            activeStreams.remove(reqId)
+            val submitted = submittedRequests.remove(reqId)
+            activeStreams.remove(reqId)?.also {
+                if (!submitted) pendingTurn?.messageLink?.run?.takeUnless { it.isEdit }?.let { run ->
+                    run.firstRequestStarted = false
+                }
+            }
         } ?: return
         channel.close()
         val reqIdJs = JsonPrimitive(reqId).toString()
