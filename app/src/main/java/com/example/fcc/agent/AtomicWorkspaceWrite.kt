@@ -46,7 +46,7 @@ private fun createWorkspaceBytes(target: File, bytes: ByteArray) {
             val opened = Os.fstat(fd)
             val current = Os.lstat(target.path)
             if (opened.st_dev == current.st_dev && opened.st_ino == current.st_ino)
-                Os.unlink(target.path)
+                Os.remove(target.path)
         }.exceptionOrNull()?.let { if (it !== error) error.addSuppressed(it) }
         throw error
     } finally {
