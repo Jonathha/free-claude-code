@@ -9,6 +9,8 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material.icons.Icons
@@ -33,10 +35,10 @@ import com.example.ui.theme.LocalFccColors
 @Composable
 internal fun PickerHeader(title: String, back: Boolean, action: () -> Unit) {
     val colors = LocalFccColors.current
-    Box(Modifier.fillMaxWidth().heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxWidth().heightIn(min = 56.dp), contentAlignment = Alignment.Center) {
         Text(title, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = colors.textStrong,
             textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 52.dp))
+            modifier = Modifier.padding(horizontal = 52.dp).semantics { heading() })
         IconButton(onClick = action, modifier = Modifier.align(Alignment.CenterStart)) {
             Icon(if (back) Icons.Default.ArrowBack else Icons.Default.Close,
                 contentDescription = if (back) "Voltar" else "Fechar", tint = colors.textStrong)
@@ -70,6 +72,7 @@ internal fun PickerRow(
             }
             if (description != null) Text(description, fontSize = 13.sp, color = colors.muted)
         }
+        if (value != null || selected || arrow) Spacer(Modifier.width(8.dp))
         if (value != null) Text(value, fontSize = 16.sp, color = colors.muted)
         if (selected) Icon(Icons.Default.Check, "Selecionado", tint = if (colors.isDark) Color(0xFF88B8ED) else Color(0xFF2563EB), modifier = Modifier.size(20.dp))
         if (arrow) Icon(Icons.Default.KeyboardArrowRight, null, tint = colors.muted)

@@ -4,6 +4,7 @@ import com.example.fcc.proxy.WireTranslators.jsonPrimitiveOrNull
 
 import com.example.fcc.agent.PreviewArtifactRecord
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.contentOrNull
 import java.io.File
 import java.util.UUID
@@ -14,8 +15,8 @@ internal fun LocalToolExecutor.executePublishPreview(args: JsonObject): ToolExec
         val html = args["html"]?.jsonPrimitiveOrNull()?.contentOrNull.orEmpty()
         val path = args["path"]?.jsonPrimitiveOrNull()?.contentOrNull?.trim().orEmpty()
         if (path.isNotEmpty()) {
-            if ("html" in args || "filename" in args)
-                return ToolExecutionResult(false, "Use path ou html/filename, não ambos.", stepTitle = "Prévia inválida")
+            if (args["html"]?.let { it != JsonNull } == true || args["filename"]?.let { it != JsonNull } == true)
+                return ToolExecutionResult(false, "Use somente title e path para publicar um arquivo existente, ou title e html com filename opcional para criar uma prévia.", stepTitle = "Prévia inválida")
             return publishExistingPreview(title, path)
         }
         if (html.isBlank()) {

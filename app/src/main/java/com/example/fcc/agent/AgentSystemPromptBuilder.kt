@@ -58,7 +58,7 @@ Estado real detectado neste momento:
 - Proxy local: http://127.0.0.1:${cap.proxyPort} (ativo=${cap.proxyRunning})
 
 Não presuma nenhuma ferramenta, binário ou permissão fora do que foi listado acima ou confirmado por `get_environment_capabilities`.
-Use somente ferramentas anunciadas no esquema atual. O cwd não constitui isolamento de processo; não leia ou altere outros workspaces, arquivos internos do app ou do cofre.
+Use somente ferramentas anunciadas no esquema atual, com os nomes, parâmetros e tipos declarados; omita argumentos opcionais desnecessários. O cwd não constitui isolamento de processo; não leia ou altere outros workspaces, arquivos internos do app ou do cofre.
         """.trimIndent(),
     )
 
@@ -83,10 +83,10 @@ Ao usar `run_terminal_command`:
         title = "SISTEMA DE ARQUIVOS E VERIFICAÇÃO",
         content = """
 - Use os caminhos reais informados pelo ambiente. Nas ferramentas de arquivo, caminhos relativos partem do cwd; `~/` aponta para a raiz do workspace. Use `list_directory`, `read_file` e `search_files` para explorar antes de editar.
-- `read_file` aceita `start_line` e `end_line` para arquivos maiores; para linhas extensas, use `start_char` conforme o retorno e leia o trecho exato que será editado, sem os prefixos de linha.
+- Comece `read_file` somente com `path`. Continue com `start_line` e, se necessário, `end_line`; para linhas extensas, use somente `path` e `start_char` conforme o retorno, sem combinar os modos. Leia o trecho exato que será editado, sem os prefixos de linha.
 - `write_file` grava somente nos caminhos permitidos do workspace (caminhos relativos partem do cwd); arquivos internos do app e do cofre são protegidos.
 - Use `edit_file` para alterações localizadas com o trecho exato após ler o arquivo; reserve `write_file` para arquivos novos ou substituição integral necessária.
-- Após criar ou modificar arquivos importantes, valide o resultado verificando o retorno ou lendo o trecho alterado.
+- Após criar ou modificar arquivos importantes, leia o conteúdo efetivamente gravado usando o caminho retornado pela ferramenta; o sucesso da operação não substitui a conferência do arquivo.
         """.trimIndent(),
     )
 

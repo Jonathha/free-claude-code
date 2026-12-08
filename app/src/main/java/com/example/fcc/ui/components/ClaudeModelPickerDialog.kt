@@ -10,16 +10,15 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.background
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import kotlinx.coroutines.launch
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -41,6 +40,7 @@ fun ClaudeModelPickerDialog(
         panel = Color(0xFF242424), panelStrong = Color(0xFF313131),
         muted = Color(0xFFB0B0AB), line = Color(0xFF414141),
     ) else themeColors
+    val configuration = LocalConfiguration.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var page by rememberSaveable { mutableIntStateOf(0) }
     var closing by remember { mutableStateOf(false) }
@@ -74,19 +74,15 @@ fun ClaudeModelPickerDialog(
         ModalBottomSheet(
             onDismissRequest = onDismiss,
             sheetState = sheetState,
+            modifier = Modifier.fillMaxHeight(if (configuration.screenHeightDp < 480 || page == 3) 0.94f else 0.72f),
+            sheetMaxWidth = 480.dp,
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
             containerColor = colors.panel,
             contentColor = colors.textStrong,
             tonalElevation = 0.dp,
             scrimColor = Color.Black.copy(alpha = 0.15f),
             contentWindowInsets = { WindowInsets.safeDrawing },
-            dragHandle = {
-                Box(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 2.dp),
-                    contentAlignment = Alignment.Center) {
-                    Box(Modifier.size(width = 32.dp, height = 4.dp)
-                        .background(colors.muted.copy(alpha = 0.5f), RoundedCornerShape(2.dp)))
-                }
-            },
+            dragHandle = null,
         ) {
             val focusManager = LocalFocusManager.current
             val keyboardController = LocalSoftwareKeyboardController.current
@@ -106,11 +102,12 @@ fun ClaudeModelPickerDialog(
                         .togetherWith(slideOutHorizontally(tween(220)) { if (forward) -it / 5 else it / 5 } + fadeOut(tween(150)))
                         .using(SizeTransform(clip = true) { _, _ -> tween(220) })
                 },
+                modifier = Modifier.fillMaxSize(),
                 label = "model_picker_page",
             ) { current ->
                 Column(
-                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     fun active() = current == page && !closing
                     val title = when (current) {
@@ -123,9 +120,9 @@ fun ClaudeModelPickerDialog(
                         if (active()) { if (current == 0) close() else returnToModels() }
                     }
                     LazyColumn(
-                        Modifier.weight(1f, fill = false).fillMaxWidth()
+                        Modifier.weight(1f).fillMaxWidth()
                             .then(if (active()) Modifier else Modifier.clearAndSetSemantics { }),
-                        contentPadding = PaddingValues(bottom = 8.dp),
+                        contentPadding = PaddingValues(bottom = 12.dp),
                     ) {
                         when (current) {
                             1 -> item { PickerEffortPage(effort) { level ->

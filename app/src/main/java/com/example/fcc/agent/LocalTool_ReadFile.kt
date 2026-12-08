@@ -2,6 +2,8 @@ package com.example.fcc.agent
 
 import com.example.fcc.proxy.WireTranslators.jsonPrimitiveOrNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.contentOrNull
 
@@ -17,15 +19,27 @@ internal fun LocalToolExecutor.executeReadFile(args: JsonObject): ToolExecutionR
     if (file.length() > MAX_READ_FILE_BYTES) {
         return ToolExecutionResult(false, "Arquivo acima do limite de leitura de 8 MB.", stepTitle = "Arquivo muito grande")
     }
-    if ("start_char" in args) {
-        val start = args["start_char"]?.jsonPrimitiveOrNull()?.intOrNull
-        if (start == null || start < 0 || "start_line" in args || "end_line" in args)
-            return ToolExecutionResult(false, "Use start_char >= 0 sem start_line/end_line.", stepTitle = "Argumentos inválidos")
+    // Some providers serialize omitted optional arguments as JSON null.
+    fun supplied(key: String) = args[key]?.takeUnless { it == JsonNull }
+    fun integer(key: String) = supplied(key)?.jsonPrimitiveOrNull()?.intOrNull
+    fun invalid(reason: String): ToolExecutionResult {
+        val example = JsonObject(mapOf("path" to JsonPrimitive(rawPath)))
+        return ToolExecutionResult(false, "$reason Para reiniciar a leitura, use read_file com $example. " +
+            "Para continuar, use apenas start_line/end_line ou apenas start_char, conforme o retorno.", stepTitle = "Argumentos inválidos")
+    }
+    if (supplied("start_char") != null) {
+        val start = integer("start_char")
+        if (start == null || start < 0 || supplied("start_line") != null || supplied("end_line") != null)
+            return invalid("Use start_char >= 0 sem start_line/end_line.")
         return readAgentCharWindow(file, start)
     }
-    val startLine = (args["start_line"]?.jsonPrimitiveOrNull()?.intOrNull ?: 1).coerceAtLeast(1)
+    val startLine = integer("start_line") ?: 1
+    if (startLine < 1 || (supplied("start_line") != null && integer("start_line") == null))
+        return invalid("start_line deve ser um inteiro >= 1.")
     val defaultEnd = (startLine.toLong() + 249).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-    val endLine = (args["end_line"]?.jsonPrimitiveOrNull()?.intOrNull ?: defaultEnd).coerceAtLeast(startLine)
+    val endLine = integer("end_line") ?: defaultEnd
+    if (endLine < startLine || (supplied("end_line") != null && integer("end_line") == null))
+        return invalid("end_line deve ser um inteiro >= start_line.")
     return runCatching {
         val read = readAgentFilePage(file, startLine, endLine, MAX_READ_FILE_BYTES.toLong())
         val page = read.page
