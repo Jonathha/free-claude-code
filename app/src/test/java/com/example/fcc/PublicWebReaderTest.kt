@@ -64,4 +64,43 @@ class PublicWebReaderTest {
         assertEquals("IA when:7d", newsSearchUrl("IA", 7).queryParameter("q"))
         assertEquals("/rss", newsSearchUrl("", 1).encodedPath)
     }
+
+    @Test fun newsSelectionSurfacesMoreThanOnePublisherBeforeRepeatingTheFirst() {
+        val newer = "Mon, 07 Dec 2026 14:54:00 GMT"
+        val older = "Mon, 07 Dec 2026 14:00:00 GMT"
+        fun item(title: String, url: String, date: String, source: String, origin: String? = null) =
+            buildJsonObject {
+                put("title", title)
+                put("url", url)
+                put("published_at", date)
+                put("source", source)
+                if (origin != null) {
+                    put("link_kind", "aggregator")
+                    put("source_url", origin)
+                }
+            }
+        val direct = List(6) { item("Notícia A$it", "https://www.jornal-a.example/$it", newer, "Jornal A") }
+        val indirectSame = item("Outra notícia A", "https://news.google.com/rss/articles/a", newer, "Jornal A",
+            "https://jornal-a.example/")
+        val other = item("Notícia B", "https://news.google.com/rss/articles/b", older, "Jornal B",
+            "https://jornal-b.example/")
+        val extra = item("Notícia C", "https://news.google.com/rss/articles/c", older, "Jornal C",
+            "https://jornal-c.example/")
+        val selected = selectNewsItems(direct + listOf(indirectSame, other, extra), limit = 3)
+        assertEquals(listOf(direct.first(), other, extra), selected)
+        val otherB = item("Segunda notícia B", "https://news.google.com/rss/articles/b2", older,
+            "Jornal B", "https://jornal-b.example/")
+        val balanced = selectNewsItems(direct + listOf(indirectSame, other, otherB, extra), limit = 5)
+        assertEquals(listOf(direct[0], direct[1], other, extra, otherB), balanced)
+    }
+
+    @Test fun narrowNewsSearchStillFillsTheLimitFromOnePublisher() {
+        val only = List(5) { index -> buildJsonObject {
+            put("title", "Notícia $index")
+            put("url", "https://jornal.example/$index")
+            put("published_at", "Mon, 07 Dec 2026 14:00:00 GMT")
+        } }
+        assertEquals(only.take(4), selectNewsItems(only, limit = 4))
+        assertTrue(selectNewsItems(only, limit = 0).isEmpty())
+    }
 }

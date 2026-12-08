@@ -7,13 +7,19 @@ import java.util.TimeZone
 
 internal const val AGENT_RESEARCH_HEADER = "## [PESQUISA WEB E NOTÍCIAS]"
 
+private const val NEWS_EDITORIAL_CHOICE =
+    "Em pedidos amplos de notícias, escolha você as manchetes e os sites pelo recorte, pela atualidade e pela qualidade da apuração. " +
+        "Não fique preso ao primeiro resultado nem a um só veículo quando houver outras boas fontes. " +
+        "Não conte republicações da mesma matéria como fontes independentes. Se o usuário pedir um site específico, respeite esse recorte."
+
 internal fun buildAgentInitialResearchCue(): String = """
     $AGENT_RESEARCH_HEADER
     Data local: ${agentResearchDate()}.
     Use as ferramentas declaradas de leitura quando precisar confirmar dados atuais, investigar
     algo desconhecido ou localizar evidências para concluir a tarefa. Um pedido de notícias
     implica pesquisa atual. Use web_search com mode=news para notícias (days=1 para hoje; query vazia para manchetes gerais),
-    mode=web para pesquisa geral. Para ler uma matéria ou documentação HTML, use fetch_url com response_format=text;
+    mode=web para pesquisa geral. $NEWS_EDITORIAL_CHOICE
+    Para ler uma matéria ou documentação HTML, use fetch_url com response_format=text;
     para código, HTML original e APIs, use raw (padrão). Terminal e RSS diretos continuam disponíveis quando autorizados.
     Se a primeira busca não trouxer resultados úteis, refine a consulta ou consulte outra fonte pública;
     em mode=web, provider=duckduckgo permite verificar resultados de outra busca em vez de repetir o Bing.
@@ -65,6 +71,8 @@ internal fun buildAgentResearchPrompt(): String = """
           Respeite o esquema das ferramentas e não solicite credenciais para conteúdo público.
           Use fetch_url ou o terminal para consultar a matéria só se o trecho não bastar.
           Extraia os dados úteis, não mostre HTML, menus nem despeje a página inteira.
+        - $NEWS_EDITORIAL_CHOICE
+          Se a busca ficar concentrada, refine os termos ou consulte o site ou RSS público de outro veículo.
         - Para notícias, use web_search em mode=news ou RSS público pelo terminal/fetch_url quando autorizado.
           Para manchetes gerais, query vazia; para tema específico, termos relevantes. days filtra as últimas N janelas de 24h.
           Para "hoje", confira a data no fuso local, pois a janela pode incluir ontem. Extraia título, veículo, data e trecho pertinente.

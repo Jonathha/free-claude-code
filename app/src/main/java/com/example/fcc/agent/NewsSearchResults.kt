@@ -1,6 +1,7 @@
 package com.example.fcc.agent
 
 import kotlinx.serialization.json.*
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.text.ParsePosition
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -45,11 +46,47 @@ internal fun selectNewsItems(items: List<JsonObject>, limit: Int = 12): List<Jso
     }
     val directFirst = items.sortedBy { it.field("link_kind") == "aggregator" }
         .distinctBy { it.field("url") }.distinctBy(::titleKey)
-    // Keep a few direct publisher results, then supplement with the broader search.
-    val direct = directFirst.filter { it.field("link_kind") != "aggregator" }
-        .sortedByDescending { parseNewsPublishedAt(it.field("published_at")) }.take(limit / 2)
-    val others = directFirst.filterNot { it in direct }
-        .sortedByDescending { parseNewsPublishedAt(it.field("published_at")) }
-    return (direct + others).take(limit)
-        .sortedByDescending { parseNewsPublishedAt(it.field("published_at")) }
+    if (limit <= 0) return emptyList()
+    fun sourceName(item: JsonObject): String = item.field("source").trim().lowercase(Locale.ROOT)
+    fun publisherHost(item: JsonObject): String? {
+        val url = (if (item.field("link_kind") == "aggregator") item.field("source_url") else item.field("url"))
+            .toHttpUrlOrNull() ?: return null
+        return if (isNewsAggregatorLink(url)) null else url.host.removePrefix("www.").removePrefix("m.")
+    }
+    val hostsByName = directFirst.mapNotNull { item ->
+        val name = sourceName(item)
+        if (name.isBlank()) null else publisherHost(item)?.let { name to it }
+    }.groupBy({ it.first }, { it.second }).mapValues { (_, hosts) -> hosts.distinct().singleOrNull() }
+    fun publisher(item: JsonObject): String? {
+        val name = sourceName(item)
+        val host = publisherHost(item) ?: hostsByName[name]
+        return if (host != null) "host:$host" else name.takeIf { it.isNotBlank() }?.let { "name:$it" }
+    }
+
+    val ranked = directFirst.sortedByDescending { parseNewsPublishedAt(it.field("published_at")) }
+        .map { item -> item to publisher(item) }
+    val counts = mutableMapOf<String, Int>()
+    val selected = linkedSetOf<JsonObject>()
+    fun add(item: JsonObject, key: String) {
+        if (selected.add(item)) counts[key] = (counts[key] ?: 0) + 1
+    }
+
+    // Reserve a few direct links, but don't spend those slots on the same publisher.
+    for ((item, key) in ranked) {
+        if (selected.size >= limit / 2) break
+        if (item.field("link_kind") != "aggregator" && key != null && key !in counts) add(item, key)
+    }
+    // Give other identified publishers a slot before repeating any of them.
+    for (perPublisher in 1..2) {
+        for ((item, key) in ranked) {
+            if (selected.size >= limit) break
+            if (key != null && (counts[key] ?: 0) < perPublisher) add(item, key)
+        }
+    }
+    // Diversity is a preference, not a reason to leave useful slots empty.
+    for ((item, _) in ranked) {
+        if (selected.size >= limit) break
+        selected.add(item)
+    }
+    return selected.sortedByDescending { parseNewsPublishedAt(it.field("published_at")) }
 }
