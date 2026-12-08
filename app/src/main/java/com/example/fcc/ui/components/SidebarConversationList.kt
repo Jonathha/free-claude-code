@@ -1,5 +1,7 @@
 package com.example.fcc.ui.components
 
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -61,6 +63,11 @@ internal fun ColumnScope.SidebarConversationList(
                     onTogglePin = { onTogglePin(conv.id) },
                     onRename = { onRename(conv.id) },
                     onDelete = { onDelete(conv.id) },
+                    modifier = Modifier.animateItem(
+                        fadeInSpec = null,
+                        placementSpec = spring(stiffness = 500f),
+                        fadeOutSpec = tween(140),
+                    ),
                 )
             }
         }

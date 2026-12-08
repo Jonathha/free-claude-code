@@ -22,6 +22,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import java.util.function.Consumer;
+import com.example.R;
 
 /** Native Android dialogs with the sidebar's theme. */
 public final class SidebarNativeDialog {
@@ -41,14 +42,15 @@ public final class SidebarNativeDialog {
         scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         LinearLayout content = new LinearLayout(context);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(dp(context, 22), dp(context, 22), dp(context, 22), dp(context, 18));
+        content.setPadding(dp(context, 24), dp(context, 24), dp(context, 24), dp(context, 20));
         scroll.addView(content, new ScrollView.LayoutParams(-1, -2));
 
         TextView heading = label(context, rename ? "Renomear chat" : "Excluir chat?", text, 21);
         heading.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        if (android.os.Build.VERSION.SDK_INT >= 28) heading.setAccessibilityHeading(true);
         content.addView(heading, new LinearLayout.LayoutParams(-1, -2));
-        TextView description = label(context, rename ? "Escolha um nome para esta conversa."
-                : "Este chat e seu histórico serão removidos do aplicativo. Esta ação não pode ser desfeita.", muted, 15);
+        TextView description = label(context, rename ? "Escolha como esta conversa aparece no seu histórico."
+                : "O chat e seu histórico serão excluídos do aplicativo. Esta ação não pode ser desfeita.", muted, 15);
         description.setLineSpacing(dp(context, 3), 1f);
         addBelow(content, description, 10);
 
@@ -64,9 +66,12 @@ public final class SidebarNativeDialog {
             input.setHint("Nome do chat");
             input.setContentDescription("Nome do chat");
             input.setText(initialTitle);
-            input.setSelection(input.length());
+            input.setSelectAllOnFocus(true);
             input.setPadding(dp(context, 14), dp(context, 12), dp(context, 14), dp(context, 12));
+            input.setBackgroundTintList(null);
             input.setBackground(shape(context, strong, 12, line));
+            input.setOnFocusChangeListener((view, focused) ->
+                    view.setBackground(shape(context, strong, 12, focused ? muted : line)));
             input.setMinimumHeight(dp(context, 52));
             addBelow(content, input, 18);
         }
@@ -110,7 +115,6 @@ public final class SidebarNativeDialog {
                 if (confirm.isEnabled()) confirm.performClick();
                 return true;
             });
-            field.requestFocus();
         } else {
             confirm.setOnClickListener(view -> {
                 confirm.setEnabled(false);
@@ -120,10 +124,15 @@ public final class SidebarNativeDialog {
         }
 
         dialog.setContentView(scroll);
+        if (input != null) {
+            input.requestFocus();
+            input.selectAll();
+        }
         dialog.setOnDismissListener(ignored -> onDismiss.run());
         Window window = dialog.getWindow();
         if (window != null) {
             window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            window.setWindowAnimations(R.style.FccSidebarDialogAnimation);
             window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
             window.setDimAmount(0.32f);
             window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
@@ -177,6 +186,7 @@ public final class SidebarNativeDialog {
         button.setMinimumWidth(0);
         button.setPadding(dp(context, 12), dp(context, 10), dp(context, 12), dp(context, 10));
         button.setStateListAnimator(null);
+        button.setGravity(Gravity.CENTER);
         int ripple = (foreground & 0x00ffffff) | 0x20000000;
         button.setBackgroundTintList(null);
         button.setBackground(new RippleDrawable(ColorStateList.valueOf(ripple),
