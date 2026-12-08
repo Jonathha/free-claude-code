@@ -121,16 +121,46 @@ class AgentContinuityTest {
         assertFalse(AgentWorkWindow(3).renew(3, 1))
     }
 
-    @Test fun webApiFallbackAndProxyUseConservativeContextBudget() {
+    @Test fun unusedFallbackDoesNotSetPrimaryContextBudget() {
         assertEquals(114808, contextBudget(FccConfig(model = "openai_api/gpt-6.2"), Int.MAX_VALUE).inputLimit)
         val fallback = FccConfig(model = "openai/gpt-6.2",
             modelFallbacks = listOf(ModelFallbackEntry(model = "deepseek_web/deepseek-chat")))
         val budget = contextBudget(fallback, Int.MAX_VALUE)
-        assertEquals(51808, budget.inputLimit)
-        assertTrue(budget.deepSeekWeb)
+        assertEquals(114808, budget.inputLimit)
+        assertFalse(budget.deepSeekWeb)
+        val attemptedFallback = contextBudget(fallback, Int.MAX_VALUE, fallback.resolveRoute(fallback.model).fallbacks.single())
+        assertEquals(51808, attemptedFallback.inputLimit)
+        assertTrue(attemptedFallback.deepSeekWeb)
         val messages = listOf(agentUserMessage("Olá, contexto com acentos."))
         val request = buildAgentRequestPayload("model", "system", JsonArray(emptyList()), messages)
         assertEquals(estimateAnthropicTokens("system", JsonArray(emptyList()), messages),
             WireTranslators.countAnthropicTokens(request))
+    }
+
+    @Test fun compactionKeepsLiteralRequestAndToolPairs() {
+        val old = agentUserMessage("Deixa o fundo branco")
+        val current = agentUserMessage("Deixa o fundo branco")
+        val call = buildJsonObject {
+            put("role", "assistant")
+            put("content", JsonArray(listOf(buildJsonObject { put("type", "tool_use"); put("id", "read1") })))
+        }
+        val result = buildJsonObject {
+            put("role", "user")
+            put("content", JsonArray(listOf(buildJsonObject {
+                put("type", "tool_result")
+                put("tool_use_id", "read1")
+                put("content", "r".repeat(12_000))
+            })))
+        }
+        assertEquals(3, compactionSplit(listOf(old, call, result, current, call, result), current, 1))
+        assertEquals(1, compactionSplit(listOf(old, call, result, current), current, 20_000))
+        assertNull(compactionSplit(listOf(current, call, result), current, 20_000))
+    }
+
+    @Test fun summaryBudgetHonorsRemainingAndRequiresReduction() {
+        assertEquals(899, compactionSummaryBudget(20_000, 19_100, 20_000))
+        assertEquals(99, compactionSummaryBudget(1_010, 910, 5_000))
+        assertEquals(0, compactionSummaryBudget(4_000, 4_100, 5_000))
+        assertEquals(4_096, compactionSummaryBudget(20_000, 100, 20_000))
     }
 }

@@ -16,13 +16,14 @@ internal suspend fun AgentOrchestratorEngine.executeSubagent(args: JsonObject): 
     val conversation = mutableListOf(agentUserMessage(redact(task)))
     val evidence = mutableListOf<JsonObject>()
     val guard = AgentLoopGuard()
-    val budget = contextBudget(cfg, maxEstimatedContextTokens).inputLimit
+    val target = cfg.resolveRoute(cfg.model).primary
+    val budget = contextBudget(cfg, maxEstimatedContextTokens, target).inputLimit
     var hasInvestigationResult = false
     repeat(6) {
         throwIfTurnCancelled()
         val instructions = listOf(toolExecutor.workspaceInstruction(readOnly = true)) +
             agentInstructionBlocks(cfg, hasInvestigationResult, includeCustomization = false)
-        if (estimateAnthropicTokens((listOf(system) + instructions).joinToString("\n"), tools, conversation) > budget)
+        if (estimateAgentContext(cfg, target, system, tools, conversation, instructions) > budget)
             return subagentReport(false, "Limite de contexto atingido.", evidence)
         val payload = buildAgentRequestPayload(cfg.model, system, tools, conversation, instructions)
         val outcome = streamSingleModelCall(cfg, payload, StringBuilder(), StringBuilder(), mutableListOf()) { _, _ -> }

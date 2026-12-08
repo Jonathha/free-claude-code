@@ -14,6 +14,8 @@ import com.example.fcc.agent.*
 import com.example.ui.theme.LocalFccColors
 import com.example.ui.theme.MonoTextStyle
 
+internal const val AGENT_DIFF_LINE_PREVIEW_LIMIT = 2_048
+
 @Composable
 internal fun AgentDiffRow(line: AgentDiffLine) {
     val colors = LocalFccColors.current
@@ -36,7 +38,15 @@ internal fun AgentDiffRow(line: AgentDiffLine) {
         AgentDiffKind.REMOVE -> removed
         else -> colors.muted
     }
-    val highlighted = remember(line.text, dark) { highlightDiffCode(line.text, dark) }
+    val highlighted = remember(line.text, dark) {
+        val text = line.text
+        val cap = AGENT_DIFF_LINE_PREVIEW_LIMIT
+        val preview = if (text.length > cap) {
+            val end = if (text[cap].isLowSurrogate()) cap - 1 else cap
+            text.substring(0, end) + " … [linha parcial]"
+        } else text
+        highlightDiffCode(preview, dark)
+    }
     Row(Modifier.fillMaxWidth().background(tint).padding(vertical = 2.dp, horizontal = 7.dp)) {
         Text(marker + (line.newLine ?: line.oldLine ?: ""), style = MonoTextStyle.copy(fontSize = 11.sp),
             color = markerColor, modifier = Modifier.width(44.dp))

@@ -22,6 +22,7 @@ internal suspend fun AgentOrchestratorEngine.runSingleAgentTurn(
     deepSeekToolFormatRepair: Boolean = false,
 ): TurnStep {
     val cfg = configProvider()
+    val route = cfg.resolveRoute(cfg.model)
     val instructions = withAgentEngineeringGuidance(
         agentEffortBlocks(cfg.reasoningPolicy) + toolExecutor.workspaceInstruction() + agentInstructionBlocks(cfg, state.hasInvestigationResult),
     )
@@ -33,10 +34,12 @@ internal suspend fun AgentOrchestratorEngine.runSingleAgentTurn(
         instructionBlocks = instructions,
         deepSeekToolFormatRepair = deepSeekToolFormatRepair,
     )
-    val unconfirmedEdit = cfg.resolveRoute(cfg.model).primary.providerId == "deepseek_web" &&
+    val unconfirmedEdit = route.primary.providerId == "deepseek_web" &&
         DeepSeekWebLocalRuns.find(payload())?.let { it.isEdit && !it.remoteEditConfirmed } == true
     val canCompact = !deepSeekToolFormatRepair && !unconfirmedEdit
-    if (canCompact) compactActiveConversation(systemPrompt, toolsSchema, conversation, state, instructions)
+    if (canCompact) compactActiveConversation(
+        cfg, route.primary, systemPrompt, toolsSchema, conversation, state, instructions,
+    )
     val previousStepCount = state.steps.size
     val previousSteps = state.steps.toList()
     val previousTextLength = state.visibleText.length
@@ -51,11 +54,16 @@ internal suspend fun AgentOrchestratorEngine.runSingleAgentTurn(
         emitProgress = { phase, label -> state.emit(phase, label) },
     )
     var turnOutcome = call()
+    val rejectedTarget = turnOutcome.targetRef?.let { ref ->
+        (listOf(route.primary) + route.fallbacks).firstOrNull { it.fullRef == ref }
+    } ?: route.primary.takeIf { turnOutcome.targetRef == null && route.fallbacks.isEmpty() }
     // Retry only before any output or tool activity from this call was published.
-    if (canCompact && isContextLimitError(turnOutcome.errorMessage) &&
+    if (canCompact && rejectedTarget != null && isContextLimitError(turnOutcome.errorMessage) &&
         state.visibleText.length == previousTextLength && state.thinkingText.length == previousThinkingLength &&
         state.steps.size == previousStepCount &&
-        compactActiveConversation(systemPrompt, toolsSchema, conversation, state, instructions, force = true)) {
+        compactActiveConversation(
+            cfg, rejectedTarget, systemPrompt, toolsSchema, conversation, state, instructions, force = true,
+        )) {
         throwIfTurnCancelled()
         // A rejected request must not leave a failed progress marker from the previous tool boundary.
         state.steps.clear()

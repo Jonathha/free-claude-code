@@ -19,5 +19,6 @@ sealed interface ProxyDispatchResult {
     data class Failure(
         val statusCode: Int,
         val message: String,
+        val targetRef: String? = null,
     ) : ProxyDispatchResult
 }

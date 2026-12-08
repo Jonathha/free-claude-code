@@ -15,10 +15,12 @@ internal suspend fun ProviderHttpClient.dispatchImpl(
     val targets = listOf(route.primary) + route.fallbacks
     val failure = DispatchFailure(502, "No configured API key for ${route.primary.providerId}.")
 
+    var lastTargetRef: String? = null
     val nativeEdit = DeepSeekWebLocalRuns.find(requestJson)?.isEdit == true
     for ((targetIdx, target) in targets.withIndex()) {
         val keys = resolveOrderedKeys(cfg, target)
         if (keys.isEmpty()) {
+            lastTargetRef = null
             failure.status = 401
             failure.message =
                 "Missing credential for ${target.providerId}. Configure an API key in Providers."
@@ -27,6 +29,7 @@ internal suspend fun ProviderHttpClient.dispatchImpl(
             continue
         }
 
+        lastTargetRef = target.fullRef
         runKeyAttempts(cfg, clientFormat, requestJson, route, target, keys, stream, failure)
             ?.let { return it }
 
@@ -41,5 +44,5 @@ internal suspend fun ProviderHttpClient.dispatchImpl(
 
     failedRequests.incrementAndGet()
     lastError = failure.message
-    return ProxyDispatchResult.Failure(failure.status, failure.message)
+    return ProxyDispatchResult.Failure(failure.status, failure.message, lastTargetRef)
 }

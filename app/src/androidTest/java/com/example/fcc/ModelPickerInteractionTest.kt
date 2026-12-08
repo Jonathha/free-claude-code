@@ -1,14 +1,20 @@
 package com.example.fcc
 
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import com.example.fcc.model.FccConfig
 import com.example.fcc.model.ReasoningPreference
 import com.example.fcc.ui.components.ClaudeModelPickerDialog
 import com.example.ui.theme.FccTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -53,5 +59,21 @@ class ModelPickerInteractionTest {
             assertEquals("openai/gpt-6.0-luna", config.value.model)
             assertEquals(false, opened.value)
         }
+    }
+
+    @Test fun shortDeepSeekListKeepsHeaderAndActionsWithinCompactBody() {
+        compose.setContent {
+            FccTheme(darkTheme = true) {
+                ClaudeModelPickerDialog(
+                    config = FccConfig(model = "deepseek_web/deepseek-chat"),
+                    onDismiss = {},
+                    onSelect = { _, _ -> },
+                )
+            }
+        }
+        compose.onNodeWithText("Selecionar modelo").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Fechar").assertIsDisplayed()
+        compose.onNodeWithText("Mais modelos").assertIsDisplayed()
+        assertTrue(compose.onNodeWithTag("model_picker_body").getUnclippedBoundsInRoot().height <= 380.dp)
     }
 }

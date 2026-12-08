@@ -5,10 +5,13 @@ import com.example.fcc.proxy.WireTranslators.jsonPrimitiveOrNull
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.request.receiveText
+import io.ktor.server.response.header
 import io.ktor.server.response.respondTextWriter
 import io.ktor.server.routing.RoutingCall
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
+
+internal const val AGENT_ROUTE_HEADER = "X-FCC-Agent-Route"
 
 internal class FccProxyInference(
     private val configStore: SecureConfigStore,
@@ -42,11 +45,17 @@ internal class FccProxyInference(
         val route = cfg.resolveRoute(requestedModel)
         logBuffer.info("Proxy", "${format.name} -> ${route.primary.fullRef} (stream=$stream, effort=${route.primary.reasoning.wireValue})")
 
+        fun includeTarget(ref: String?) {
+            if (ref != null && call.request.headers[AGENT_ROUTE_HEADER] == "1") {
+                call.response.header(AGENT_ROUTE_HEADER, java.net.URLEncoder.encode(ref, "UTF-8"))
+            }
+        }
         when (val result = providerClient.dispatch(format, reqJson, route, stream)) {
             is ProxyDispatchResult.JsonSuccess -> {
                 call.respondFccProxyJson(HttpStatusCode.fromValue(result.statusCode), result.body)
             }
             is ProxyDispatchResult.SseSuccess -> {
+                includeTarget("${result.providerId}/${result.modelId}")
                 call.respondTextWriter(contentType = ContentType.Text.EventStream, status = HttpStatusCode.OK) {
                     result.writeSse { chunk ->
                         write(chunk)
@@ -55,6 +64,7 @@ internal class FccProxyInference(
                 }
             }
             is ProxyDispatchResult.Failure -> {
+                includeTarget(result.targetRef)
                 call.respondFccProxyError(HttpStatusCode.fromValue(result.statusCode), result.message)
             }
         }

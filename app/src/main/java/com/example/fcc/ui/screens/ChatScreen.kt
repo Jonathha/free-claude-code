@@ -138,7 +138,7 @@ fun ChatScreen(
     }
     val listState = rememberLazyListState()
     var bottomOverlayHeightPx by remember { mutableIntStateOf(0) }
-    var summaryTargetMessageId by remember { mutableStateOf<String?>(null) }
+    var summaryTargetMessageId by rememberSaveable(conversationId) { mutableStateOf<String?>(null) }
     var selectedMessageText by remember(conversationId) { mutableStateOf<String?>(null) }
     var editingMessageId by rememberSaveable(conversationId) { mutableStateOf<String?>(null) }
     val editingMessage = editingMessageId?.let { id -> messages.firstOrNull { it.id == id && it.role == "user" } }

@@ -18,9 +18,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import com.example.fcc.model.FccConfig
@@ -40,7 +41,6 @@ fun ClaudeModelPickerDialog(
         panel = Color(0xFF242424), panelStrong = Color(0xFF313131),
         muted = Color(0xFFB0B0AB), line = Color(0xFF414141),
     ) else themeColors
-    val configuration = LocalConfiguration.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var page by rememberSaveable { mutableIntStateOf(0) }
     var closing by remember { mutableStateOf(false) }
@@ -74,7 +74,6 @@ fun ClaudeModelPickerDialog(
         ModalBottomSheet(
             onDismissRequest = onDismiss,
             sheetState = sheetState,
-            modifier = Modifier.fillMaxHeight(if (configuration.screenHeightDp < 480 || page == 3) 0.94f else 0.72f),
             sheetMaxWidth = 480.dp,
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
             containerColor = colors.panel,
@@ -102,11 +101,23 @@ fun ClaudeModelPickerDialog(
                         .togetherWith(slideOutHorizontally(tween(220)) { if (forward) -it / 5 else it / 5 } + fadeOut(tween(150)))
                         .using(SizeTransform(clip = true) { _, _ -> tween(220) })
                 },
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxWidth().testTag("model_picker_body").layout { measurable, constraints ->
+                    // The sheet has already applied its insets. Keep its own anchors on the full window.
+                    val bodyConstraints = if (constraints.hasBoundedHeight) {
+                        val available = constraints.maxHeight
+                        val shortWindowCap = (available * 0.94f).toInt()
+                        val compactCap = minOf(shortWindowCap, 340.dp.roundToPx())
+                        val maxBody = if (page == 3) shortWindowCap
+                            else maxOf((available * 0.72f).toInt(), compactCap)
+                        constraints.copy(maxHeight = maxBody.coerceAtLeast(constraints.minHeight))
+                    } else constraints
+                    val child = measurable.measure(bodyConstraints)
+                    layout(child.width, child.height) { child.placeRelative(0, 0) }
+                },
                 label = "model_picker_page",
             ) { current ->
                 Column(
-                    Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     fun active() = current == page && !closing
@@ -120,7 +131,7 @@ fun ClaudeModelPickerDialog(
                         if (active()) { if (current == 0) close() else returnToModels() }
                     }
                     LazyColumn(
-                        Modifier.weight(1f).fillMaxWidth()
+                        Modifier.weight(1f, fill = false).fillMaxWidth()
                             .then(if (active()) Modifier else Modifier.clearAndSetSemantics { }),
                         contentPadding = PaddingValues(bottom = 12.dp),
                     ) {

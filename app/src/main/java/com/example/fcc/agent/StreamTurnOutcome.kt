@@ -10,4 +10,5 @@ internal data class StreamTurnOutcome(
     val nativeThinkingBlocks: List<kotlinx.serialization.json.JsonObject> = emptyList(),
     val protocolText: String? = null,
     val needsContinuation: Boolean = false,
+    val targetRef: String? = null,
 )

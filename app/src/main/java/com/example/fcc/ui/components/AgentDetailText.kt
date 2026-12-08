@@ -25,7 +25,7 @@ internal fun AgentDetailText(label: String, body: String) {
         return
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(label, style = MaterialTheme.typography.titleSmall, color = if (label == "Erro") colors.error else colors.muted)
+        if (label.isNotEmpty()) Text(label, style = MaterialTheme.typography.titleSmall, color = if (label == "Erro") colors.error else colors.muted)
         Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(8.dp), color = colors.panel,
             border = BorderStroke(1.dp, colors.lineStrong)) {
             SelectionContainer {

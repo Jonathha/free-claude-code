@@ -5,6 +5,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 
 internal suspend fun AgentOrchestratorEngine.runAgentTurn(
     initialMessages: List<JsonObject>,
@@ -31,6 +33,9 @@ internal suspend fun AgentOrchestratorEngine.runAgentTurn(
     try {
         val saved = store?.load(previousAnchor, previousPrefix)
         val initial = if (saved != null && initialMessages.isNotEmpty()) saved + initialMessages.last() else fallbackInitialMessages?.invoke() ?: initialMessages
+        state.literalUserRequest = initial.lastOrNull {
+            (it["role"] as? JsonPrimitive)?.contentOrNull == "user" && !isToolResultMessage(it)
+        }
         state.checkpoint(initial)
         runTurnSequence(initial, state, conversationScopeOverride)
     } catch (ce: CancellationException) {

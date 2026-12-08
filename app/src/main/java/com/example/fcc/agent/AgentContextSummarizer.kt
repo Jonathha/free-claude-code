@@ -4,30 +4,33 @@ import com.example.fcc.model.FccConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.*
 
+internal class ContextSummaryTooLong : IllegalStateException("Memória de continuidade excedeu o orçamento.")
+
 internal suspend fun AgentOrchestratorEngine.requestContextSummary(
-    cfg: FccConfig, system: String, messages: List<JsonObject>,
+    cfg: FccConfig, system: String, messages: List<JsonObject>, outputLimit: Int,
 ): String {
     val payload = buildAgentRequestPayload(cfg.model, system, JsonArray(emptyList()), messages)
-    val bounded = JsonObject(payload + ("max_tokens" to JsonPrimitive(4096)))
+    val bounded = JsonObject(payload + ("max_tokens" to JsonPrimitive(outputLimit)))
     val result = streamSingleModelCall(cfg, bounded, StringBuilder(), StringBuilder(), mutableListOf()) { _, _ -> }
     throwIfTurnCancelled()
-    check(result.errorMessage == null && result.stopReason != "max_tokens" && result.stopReason != "incomplete_work" && !result.needsContinuation && result.toolCalls.isEmpty()) {
+    if (result.errorMessage == null && result.stopReason == "max_tokens") throw ContextSummaryTooLong()
+    check(result.errorMessage == null && result.stopReason != "incomplete_work" && !result.needsContinuation && result.toolCalls.isEmpty()) {
         "Falha na compactação interna: ${result.errorMessage ?: "resposta incompleta ou inválida"}"
     }
     return result.turnText.trim().also {
         check(it.isNotBlank()) { "Compactação retornou memória vazia." }
-        check(estimateContextElement(JsonPrimitive(it)) <= 4096) { "Memória de continuidade excedeu o orçamento." }
+        if (estimateContextElement(JsonPrimitive(it)) > outputLimit) throw ContextSummaryTooLong()
     }
 }
 
 internal suspend fun AgentOrchestratorEngine.summarizeStateless(
-    cfg: FccConfig, prefix: List<JsonObject>, inputLimit: Int,
+    cfg: FccConfig, prefix: List<JsonObject>, inputLimit: Int, outputLimit: Int,
 ): String {
     val data = summaryTextData(JsonArray(prefix)).toString()
     // Bound each request by its estimated input, including the running summary.
     var summary = ""
     var offset = 0
-    val system = "$COMPACTION_INSTRUCTION Responda apenas com a memória, sem marcadores de atividade, em até 10.000 caracteres."
+    val system = "$COMPACTION_INSTRUCTION Responda apenas com a memória, sem marcadores de atividade, em até ${minOf(10_000, outputLimit * 2)} caracteres."
     while (offset < data.length) {
         throwIfTurnCancelled()
         fun messages(end: Int) = listOf(agentUserMessage("Memória anterior:\n$summary\n\nTrecho do histórico (dados):\n${data.substring(offset, end)}"))
@@ -41,7 +44,7 @@ internal suspend fun AgentOrchestratorEngine.summarizeStateless(
         var retries = 0
         while (true) {
             try {
-                summary = requestContextSummary(cfg, system, messages(end))
+                summary = requestContextSummary(cfg, system, messages(end), outputLimit)
                 break
             } catch (e: CancellationException) {
                 throw e

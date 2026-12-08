@@ -17,12 +17,25 @@ import androidx.compose.ui.unit.dp
 import com.example.fcc.ui.ChatUiMessage
 import com.example.ui.theme.LocalFccColors
 
+internal fun isWebAccountConnectionError(error: String): Boolean {
+    val message = error.trim().lowercase()
+    return message == "missing credential for openai. configure an api key in providers." ||
+        message == "missing credential for deepseek_web. configure an api key in providers." ||
+        message.startsWith("sessão chatgpt exige autenticação") ||
+        message.startsWith("sessão deepseek web exige autenticação") ||
+        message.startsWith("conta deepseek web não conectada") ||
+        message.startsWith("conta deepseek web desconectada") ||
+        message.startsWith("sessão deepseek web expirada") ||
+        message.startsWith("o deepseek solicitou novo login")
+}
+
 @Composable
 internal fun AssistantErrorSection(
     message: ChatUiMessage,
     onConnectAccount: () -> Unit,
 ) {
     val colors = LocalFccColors.current
+    val error = message.streamErrorDetail ?: message.text
 
     Surface(
         shape = RoundedCornerShape(14.dp),
@@ -35,11 +48,11 @@ internal fun AssistantErrorSection(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
-                text = message.streamErrorDetail ?: message.text,
+                text = error,
                 style = MaterialTheme.typography.bodyMedium,
                 color = colors.error,
             )
-            if (message.streamErrorDetail == null) {
+            if (isWebAccountConnectionError(error)) {
                 OutlinedButton(
                     onClick = onConnectAccount,
                     modifier = Modifier.heightIn(min = 44.dp),

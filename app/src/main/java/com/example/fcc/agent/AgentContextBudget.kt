@@ -5,12 +5,14 @@ import com.example.fcc.model.ModelTarget
 
 internal data class AgentContextBudget(val inputLimit: Int, val deepSeekWeb: Boolean)
 
-internal fun contextBudget(cfg: FccConfig, explicitLimit: Int): AgentContextBudget {
-    val route = cfg.resolveRoute(cfg.model)
-    val targets = listOf(route.primary) + route.fallbacks
-    val input = targets.minOf { target -> inputBudget(cfg, target) }.coerceAtMost(explicitLimit)
-    return AgentContextBudget(input, targets.any { it.providerId == "deepseek_web" })
-}
+internal fun contextBudget(
+    cfg: FccConfig,
+    explicitLimit: Int,
+    target: ModelTarget = cfg.resolveRoute(cfg.model).primary,
+): AgentContextBudget = AgentContextBudget(
+    inputBudget(cfg, target).coerceAtMost(explicitLimit),
+    target.providerId == "deepseek_web",
+)
 
 private fun inputBudget(cfg: FccConfig, target: ModelTarget): Int {
     val settings = cfg.providerExtraSettings

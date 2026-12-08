@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.material3.Text
 import com.example.ui.theme.LocalFccColors
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.fcc.agent.AgentPhase
 import com.example.fcc.agent.AgentStepRecord
@@ -22,7 +23,7 @@ internal fun AgentSummaryTimelineList(
     val showTail = isStreaming && steps.none { it.status == AgentStepStatus.RUNNING } &&
         activePhase != AgentPhase.IDLE && activePhase != AgentPhase.STREAMING_FINAL &&
         activePhase != AgentPhase.COMPLETED && activePhase != AgentPhase.FAILED && activePhase != AgentPhase.CANCELLED
-    LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 20.dp), state = listState,
+    LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 20.dp).testTag("agent_summary_timeline"), state = listState,
         contentPadding = PaddingValues(vertical = 8.dp)) {
         itemsIndexed(steps, key = { _, item -> item.id }) { idx, step ->
             val hasNext = idx < steps.lastIndex || showTail

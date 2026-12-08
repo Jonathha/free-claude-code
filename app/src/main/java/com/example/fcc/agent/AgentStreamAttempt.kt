@@ -1,5 +1,6 @@
 package com.example.fcc.agent
 
+import com.example.fcc.proxy.AGENT_ROUTE_HEADER
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -17,11 +18,26 @@ internal suspend fun AgentOrchestratorEngine.executeStreamAttempt(
     activeCallRef.set(call)
     return try {
         call.execute().use { resp ->
-            if (!resp.isSuccessful) {
+            val result = if (!resp.isSuccessful) {
                 handleStreamHttpFailure(resp, attempt, maxRetries)
             } else {
                 handleStreamResponse(resp, accumulator)
             }
+            if (result is StreamAttemptResult.Completed && result.outcome.errorMessage != null) {
+                val targetRef = resp.header(AGENT_ROUTE_HEADER)?.let {
+                    runCatching { java.net.URLDecoder.decode(it, "UTF-8") }.getOrNull()
+                }
+                val error = result.outcome.errorMessage
+                val authProvider = if (resp.code == 401) when (targetRef?.substringBefore('/')) {
+                    "openai" -> "ChatGPT"
+                    "deepseek_web" -> "DeepSeek Web"
+                    else -> null
+                } else null
+                StreamAttemptResult.Completed(result.outcome.copy(
+                    targetRef = targetRef,
+                    errorMessage = if (authProvider != null) "Sessão $authProvider exige autenticação. $error" else error,
+                ))
+            } else result
         }
     } catch (ioe: IOException) {
         accumulator.finishPublicActivity(interrupted = true)
