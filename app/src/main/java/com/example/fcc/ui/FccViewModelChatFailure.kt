@@ -2,6 +2,7 @@ package com.example.fcc.ui
 
 import android.app.Application
 import com.example.fcc.agent.AgentPhase
+import com.example.fcc.agent.AgentStepStatus
 
 open class FccViewModelChatFailure(application: Application) : FccViewModelChatStream(application) {
 
@@ -13,6 +14,9 @@ open class FccViewModelChatFailure(application: Application) : FccViewModelChatS
                 prev.copy(
                     text = prev.text.ifBlank { "Geração interrompida." },
                     isStreaming = false,
+                    agentSteps = prev.agentSteps.map { step ->
+                        if (step.status == AgentStepStatus.RUNNING) step.copy(status = AgentStepStatus.ERROR, detail = "Interrompido") else step
+                    },
                     activePhase = AgentPhase.CANCELLED,
                     activePhaseLabel = AgentPhase.CANCELLED.defaultLabel,
                 )

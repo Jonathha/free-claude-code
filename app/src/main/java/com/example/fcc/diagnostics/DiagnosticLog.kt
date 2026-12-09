@@ -74,7 +74,10 @@ internal object DiagnosticLog {
 
     fun clear(): Boolean {
         val root = directory ?: return true
-        val task = FutureTask<Boolean> { DiagnosticFiles.clear(root) }
+        val task = FutureTask<Boolean> {
+            dropped.set(0)
+            DiagnosticFiles.clear(root)
+        }
         return try {
             writer.prestartCoreThread()
             writer.queue.put(task)

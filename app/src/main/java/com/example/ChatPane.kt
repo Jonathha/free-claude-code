@@ -70,7 +70,9 @@ internal fun ChatPane(
             onManualDraftEditDuringVoice = voice.onManualEdit,
             conversationId = conversationId,
             onEditMessage = viewModel::editChatMessage,
-            onBeforeSend = viewModel::requireChatHistoryReady,
+            onBeforeSend = {
+                viewModel.requireChatHistoryReady() && !viewModel.isChatStreaming.value && !viewModel.isPreparingImage.value
+            },
         )
         if (pendingSecretRequest?.conversationId != conversationId || pendingSecretRequest == null) {
             credentialOperations.firstOrNull { it.conversationId == conversationId }?.let { operation ->

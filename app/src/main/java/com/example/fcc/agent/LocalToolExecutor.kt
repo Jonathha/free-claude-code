@@ -66,7 +66,7 @@ internal suspend fun <T> Call.executeForTool(read: (Response) -> T): T =
 
             override fun onResponse(call: Call, response: Response) {
                 if (!continuation.isActive) {
-                    response.close()
+                    runCatching { response.close() }
                     return
                 }
                 val result = runCatching { response.use { read(it) } }

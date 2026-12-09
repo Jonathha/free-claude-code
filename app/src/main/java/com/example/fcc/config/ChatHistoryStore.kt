@@ -156,7 +156,8 @@ class ChatHistoryStore(private val context: Context) {
                                 isCancelled = msg.isCancelled || (msg.role == "assistant" && msg.isStreaming && !msg.isError),
                                 agentSteps = msg.agentSteps.filterNot { it.toolName == CONVERSATION_TITLE_TOOL }.map { step ->
                                     if (step.status == AgentStepStatus.RUNNING) {
-                                        step.copy(status = AgentStepStatus.DONE)
+                                        step.copy(status = if (msg.isCancelled || msg.isStreaming || msg.isError)
+                                            AgentStepStatus.ERROR else AgentStepStatus.DONE)
                                     } else {
                                         step
                                     }

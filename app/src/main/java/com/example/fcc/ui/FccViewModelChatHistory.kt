@@ -29,9 +29,10 @@ open class FccViewModelChatHistory(application: Application) : FccViewModelChatS
         val activeId = snapshot.activeConversationId
             ?.takeIf { id -> snapshot.conversations.any { it.id == id } }
         if (activeId != null) {
-            _activeConversationId.value = activeId
             val conv = snapshot.conversations.firstOrNull { it.id == activeId }
-            _chatMessages.value = conv?.messages?.map { it.toUi() }.orEmpty()
+            val messages = withContext(Dispatchers.Default) { conv?.messages?.map { it.toUi() }.orEmpty() }
+            _activeConversationId.value = activeId
+            _chatMessages.value = messages
         }
         historyReady.value = true
     }

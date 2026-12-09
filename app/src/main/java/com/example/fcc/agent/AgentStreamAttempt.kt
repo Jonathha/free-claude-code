@@ -5,6 +5,7 @@ import com.example.fcc.proxy.AGENT_ROUTE_HEADER
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import okhttp3.Request
 import java.io.IOException
@@ -18,6 +19,8 @@ internal suspend fun AgentOrchestratorEngine.executeStreamAttempt(
     val call = httpClient.newCall(request)
     activeCallRef.set(call)
     return try {
+        currentCoroutineContext().ensureActive()
+        if (cancelledFlag.get()) throw CancellationException("Execução cancelada")
         call.execute().use { resp ->
             val result = if (!resp.isSuccessful) {
                 handleStreamHttpFailure(resp, attempt, maxRetries)
