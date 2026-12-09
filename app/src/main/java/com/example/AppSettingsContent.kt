@@ -11,7 +11,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -19,16 +18,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import com.example.fcc.model.FccConfig
-import com.example.fcc.model.ThemeMode
 import com.example.fcc.ui.FccViewModel
 import com.example.fcc.ui.screens.SecretVaultScreen
-import com.example.ui.theme.LocalFccColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 @Composable
 internal fun AppSettingsContent(viewModel: FccViewModel, config: FccConfig, ui: AppUiState) {
-    val dark = LocalFccColors.current.isDark
     val context = LocalContext.current
     AnimatedContent(
         targetState = ui.settingsPage,
@@ -42,39 +38,24 @@ internal fun AppSettingsContent(viewModel: FccViewModel, config: FccConfig, ui: 
     ) { page ->
         val onBack = { if (ui.showSettings && ui.settingsPage == page) ui.closeSettingsPage() }
         when (page) {
-            AppSettingsPage.HOME, AppSettingsPage.VOICE -> Box(
-                Modifier.fillMaxSize().testTag(if (page == AppSettingsPage.HOME) "app_settings_home" else "app_settings_voice"),
-            ) {
-                SettingsLocalHtml(
-                    voice = page == AppSettingsPage.VOICE,
-                    dark = dark,
-                    themeMode = config.themeMode.name,
-                    initialScroll = { if (page == AppSettingsPage.HOME) ui.settingsScrollY else 0 },
-                    onScroll = { if (page == AppSettingsPage.HOME) ui.settingsScrollY = it },
-                    onAction = action@{ action ->
-                        if (!ui.showSettings || ui.settingsPage != page || !action.isAvailableOn(page)) return@action
-                        when (action) {
-                            AppSettingsAction.CLOSE -> ui.closeSettingsPage()
-                            AppSettingsAction.PERSONALIZATION -> ui.openSettingsPage(AppSettingsPage.PERSONALIZATION)
-                            AppSettingsAction.VOICE -> ui.openSettingsPage(AppSettingsPage.VOICE)
-                            AppSettingsAction.VAULT -> ui.openSettingsPage(AppSettingsPage.VAULT)
-                            AppSettingsAction.MEMORY -> ui.openSettingsPage(AppSettingsPage.MEMORY)
-                            AppSettingsAction.TECHNICAL -> ui.openSettingsPage(AppSettingsPage.TECHNICAL)
-                            AppSettingsAction.THEME_LIGHT -> viewModel.setThemeMode(ThemeMode.LIGHT)
-                            AppSettingsAction.THEME_DARK -> viewModel.setThemeMode(ThemeMode.DARK)
-                            AppSettingsAction.THEME_SYSTEM -> viewModel.setThemeMode(ThemeMode.SYSTEM)
-                            AppSettingsAction.MICROPHONE_PERMISSION -> {
-                                val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-                                    .setData(Uri.fromParts("package", context.packageName, null))
-                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                runCatching { context.startActivity(intent) }.onFailure {
-                                    Toast.makeText(context, "Não foi possível abrir as permissões.", Toast.LENGTH_SHORT).show()
-                                }
-                            }
-                        }
-                    },
-                )
-            }
+            AppSettingsPage.HOME -> SettingsHomePage(
+                themeMode = config.themeMode,
+                initialScroll = ui.settingsScrollY,
+                onScroll = { ui.settingsScrollY = it },
+                onClose = onBack,
+                onOpen = { destination ->
+                    if (ui.showSettings && ui.settingsPage == page) ui.openSettingsPage(destination)
+                },
+                onThemeChange = { mode -> viewModel.setThemeMode(mode) },
+            )
+            AppSettingsPage.VOICE -> SettingsVoicePage(onBack = onBack, onMicrophonePermission = {
+                val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                    .setData(Uri.fromParts("package", context.packageName, null))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                runCatching { context.startActivity(intent) }.onFailure {
+                    Toast.makeText(context, "Não foi possível abrir as permissões.", Toast.LENGTH_SHORT).show()
+                }
+            })
             AppSettingsPage.PERSONALIZATION -> SettingsPersonalizationPage(
                 customization = config.agentCustomization,
                 onBack = onBack,
@@ -91,7 +72,6 @@ internal fun AppSettingsContent(viewModel: FccViewModel, config: FccConfig, ui: 
             AppSettingsPage.MEMORY -> SettingsMemoryPage(
                 store = viewModel.runtime.projectMemory,
                 conversations = viewModel.conversations,
-                dark = dark,
                 isActive = { ui.showSettings && ui.settingsPage == page },
                 onBack = onBack,
             )
