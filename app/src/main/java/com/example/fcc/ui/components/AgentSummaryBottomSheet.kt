@@ -178,11 +178,10 @@ fun AgentSummaryBottomSheet(
                     shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
                     color = colors.panel, contentColor = colors.textStrong,
                 ) {
-                    // Keep the outer surface stable and measure only the visible content viewport.
-                    // Keep the drag owner composed when the sheet is pulled almost offscreen.
-                    // The window clips this minimum viewport; no additional content becomes visible.
-                    val minViewport = with(density) { 112.dp.toPx() }.coerceAtMost(screen - full)
-                    val visiblePx = (screen - progress.floatValue).coerceAtLeast(minViewport)
+                    // Resize the content between the expanded and half anchors. Below half,
+                    // retain the half viewport so the scroll owner survives until the finger lifts.
+                    // The window clips the portion of the sheet that moves offscreen.
+                    val visiblePx = (screen - progress.floatValue).coerceAtLeast(screen - half)
                     Column(Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top)
                         .height(with(density) { visiblePx.toDp() })
                         .testTag("agent_summary_sheet").semantics { paneTitle = "Resumo" }
