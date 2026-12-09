@@ -15,7 +15,7 @@ internal fun exceptionSummary(error: Throwable): String {
 
 private fun StackTraceElement.diagnosticLocation(): String =
     className + "." + methodName + " (" + (fileName ?: "arquivo indisponível") +
-        if (lineNumber >= 0) ":$lineNumber)" else ")"
+        (if (lineNumber >= 0) ":$lineNumber)" else ")")
 
 internal fun frameSummary(frames: Array<StackTraceElement>): String {
     val first = frames.take(14)
@@ -44,7 +44,11 @@ internal fun diagnosticCategory(raw: String, tag: String = ""): String? {
     if (cause != null) return cause
     return when {
         "outofmemory" in text || "out of memory" in text -> "Possível falta de memória"
-        "timeout" in text || "timed out" in text -> "Tempo limite excedido"
+        "timeout" in text || "timed out" in text || "tempo esgotado" in text || "tempo limite" in text -> "Tempo limite excedido"
+        "connection reset" in text || "broken pipe" in text || "unexpected end of stream" in text -> "Conexão interrompida"
+        "no space left" in text || "enospc" in text -> "Armazenamento insuficiente"
+        "permission denied" in text || "acesso negado" in text -> "Permissão negada"
+        "networkerror" in text || "network error" in text || "falha de rede" in text -> "Falha de comunicação"
         "compacta" in text || "compaction" in text -> "Compactação de contexto"
         "cancel" in text || "interromp" in text -> "Cancelamento/interrupção"
         "checkpoint" in text || "transcript" in text -> "Persistência de execução"

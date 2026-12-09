@@ -25,10 +25,23 @@ internal fun readDeepSeekHistory(
     val reader = http.newBuilder().followRedirects(false).followSslRedirects(false)
         .retryOnConnectionFailure(false).callTimeout(10, TimeUnit.SECONDS).build()
     reader.newCall(request).execute().use { response ->
-        if (!response.isSuccessful) return null
+        if (!response.isSuccessful) {
+            com.example.fcc.diagnostics.DiagnosticLog.record("WARN", "DeepSeek-Web",
+                "Leitura do histórico rejeitada | HTTP ${response.code} | DeepSeekHistoryRead.kt:readDeepSeekHistory")
+            return null
+        }
         val maxBytes = 4L * 1024 * 1024
         val body = response.peekBody(maxBytes + 1).bytes()
-        if (body.size.toLong() > maxBytes) return null
-        parseDeepSeekHistory(body.toString(Charsets.UTF_8), chatId)
+        if (body.size.toLong() > maxBytes) {
+            com.example.fcc.diagnostics.DiagnosticLog.record("WARN", "DeepSeek-Web",
+                "Histórico excedeu o limite de leitura | DeepSeekHistoryRead.kt:readDeepSeekHistory")
+            return null
+        }
+        parseDeepSeekHistory(body.toString(Charsets.UTF_8), chatId).also { parsed ->
+            if (parsed == null) com.example.fcc.diagnostics.DiagnosticLog.record("WARN", "DeepSeek-Web",
+                "Histórico inválido, incompleto ou incompatível | DeepSeekHistoryRead.kt:readDeepSeekHistory")
+        }
     }
+}.onFailure { error ->
+    if (error is Exception) com.example.fcc.diagnostics.DiagnosticLog.exception("DeepSeek-Web", error)
 }.getOrNull()

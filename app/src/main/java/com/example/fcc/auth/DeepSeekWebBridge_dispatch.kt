@@ -147,7 +147,7 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
             // A completed local transcript can differ from the wire prefix (e.g. ephemeral
             // memory records were removed). Recover only a new user turn after an exact
             // remote history match, with the same confirmed scope, account and context.
-            if (localRun != null && latest != null && anchorKey != null && !allowFresh &&
+            if (localRun != null && scope != null && latest != null && anchorKey != null && !allowFresh &&
                 (taken?.matchedKey != anchorKey || taken?.chatId != anchorChat) &&
                 firstLocalRequest && !localRun.isEdit && !localRun.previousUnconfirmedDeepSeek &&
                 confirmedKey == null && latest.confirmedKey == anchorKey &&
@@ -158,9 +158,10 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
                 if (link != null) {
                     com.example.fcc.diagnostics.DiagnosticLog.record("INFO", "DeepSeek-Web",
                         "Recuperação do prefixo iniciada | requisição=$reqId | DeepSeekWebBridge_dispatch.kt:dispatchImpl")
-                    val recovered = recoverLegacyDeepSeekContinuation(localRun, link, cfg.deepseekWebToken)
+                    val recovered = recoverLegacyDeepSeekContinuation(localRun, link, cfg.deepseekWebToken,
+                        requireTextOnly = true)
                     if (recovered != null && DeepSeekWebLocalRuns.isActive(localRun) &&
-                        chatSessions.latest(scope ?: "", target.modelId, accountKey) == latest) {
+                        chatSessions.latest(scope, target.modelId, accountKey) == latest) {
                         taken = recovered.copy(
                             investigationSeen = latest.investigationSeen,
                             customizationApplied = latest.customizationApplied,
@@ -292,6 +293,7 @@ internal fun deepSeekMayStartNewGeneration(
 
 private suspend fun DeepSeekWebBridge.recoverLegacyDeepSeekContinuation(
     run: DeepSeekWebLocalRun, link: DeepSeekWebMessageLink, token: String,
+    requireTextOnly: Boolean = false,
 ): DeepSeekWebChatSessions.Continuation? {
     if ((run.memoryEpoch ?: 0L) != 0L) return null
     val previousText = run.previousUserText ?: return null
@@ -301,6 +303,7 @@ private suspend fun DeepSeekWebBridge.recoverLegacyDeepSeekContinuation(
         ?: return null
     if (configStore.current().deepseekWebToken != token ||
         deepSeekHistorySuffix(branch, link.promptHash, answer)?.isEmpty() != true) return null
+    if (requireTextOnly && (branch.size < 2 || branch.takeLast(2).any { !it.finished || !it.textOnly })) return null
     logBuffer.info("DeepSeek-Web", "Continuidade legada confirmada no histórico remoto.")
     return DeepSeekWebChatSessions.Continuation(link.chatId, listOf("user" to run.userText))
 }

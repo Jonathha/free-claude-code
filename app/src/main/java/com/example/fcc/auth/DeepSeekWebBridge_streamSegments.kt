@@ -107,31 +107,38 @@ internal suspend fun DeepSeekWebBridge.streamLocalDeepSeekSegments(
 private suspend fun DeepSeekWebBridge.confirmDeepSeekCompletion(
     request: DeepSeekNativeContinuation, relay: DeepSeekWebSseRelay, pinnedChatId: String?,
 ): Boolean {
+    fun reject(reason: String): Boolean {
+        com.example.fcc.diagnostics.DiagnosticLog.record("WARN", "DeepSeek-Web",
+            "Recuperação não confirmada | motivo=$reason | requisição=${request.originalReqId} | DeepSeekWebBridge_streamSegments.kt:confirmDeepSeekCompletion")
+        return false
+    }
     if (relay.streamErrorMessage != null ||
-        relay.segment.end == DeepSeekSegmentEnd.LENGTH || relay.segment.end == DeepSeekSegmentEnd.OTHER) return false
-    val messageId = relay.segment.messageId ?: return false
+        relay.segment.end == DeepSeekSegmentEnd.LENGTH || relay.segment.end == DeepSeekSegmentEnd.OTHER)
+        return reject("FLUXO_INCOMPLETO_OU_INVALIDO")
+    val messageId = relay.segment.messageId ?: return reject("MENSAGEM_SEM_IDENTIDADE")
     val pending = pendingTurn?.takeIf { it.localRun === request.localRun && it.accountKey == request.accountKey }
-        ?: return false
-    val promptHash = pending.promptHash ?: return false
-    if (!isNativeContinuationActive(request)) return false
-    val chatId = withContext(Dispatchers.Main) { deepSeekChatIdFromUrl(bgWebView?.url) } ?: return false
+        ?: return reject("REQUISICAO_DIVERGENTE")
+    val promptHash = pending.promptHash ?: return reject("ENVIO_SEM_COMPROVACAO")
+    if (!isNativeContinuationActive(request)) return reject("SESSAO_INATIVA")
+    val chatId = withContext(Dispatchers.Main) { deepSeekChatIdFromUrl(bgWebView?.url) }
+        ?: return reject("CHAT_NAO_IDENTIFICADO")
     if ((pinnedChatId != null && pinnedChatId != chatId) ||
-        (pending.expectedChatId != null && pending.expectedChatId != chatId)) return false
+        (pending.expectedChatId != null && pending.expectedChatId != chatId)) return reject("CHAT_DIVERGENTE")
     val token = configStore.current().deepseekWebToken
-    if (DeepSeekWebFingerprint.sha256Hex(token) != request.accountKey) return false
+    if (DeepSeekWebFingerprint.sha256Hex(token) != request.accountKey) return reject("CONTA_ALTERADA")
     val branch = withContext(Dispatchers.IO) { readDeepSeekHistory(continuationHistoryClient, chatId, token) }
-        ?: return false
+        ?: return reject("HISTORICO_INDISPONIVEL")
     if (!isNativeContinuationActive(request) || pendingTurn !== pending ||
-        withContext(Dispatchers.Main) { deepSeekChatIdFromUrl(bgWebView?.url) } != chatId) return false
+        withContext(Dispatchers.Main) { deepSeekChatIdFromUrl(bgWebView?.url) } != chatId) return reject("SESSAO_MUDOU_DURANTE_LEITURA")
     val answer = branch.lastOrNull()?.takeIf {
         it.role == "assistant" && it.id == messageId && it.finished && it.textOnly
-    } ?: return false
+    } ?: return reject("RESPOSTA_NAO_CONCLUIDA_OU_DIVERGENTE")
     branch.getOrNull(branch.size - 2)?.takeIf {
         it.role == "user" && it.id == answer.parentId && it.finished && deepSeekWebPromptHash(it.text) == promptHash
-    } ?: return false
-    if (!relay.confirmRemoteCompletion(answer.text)) return false
+    } ?: return reject("MENSAGEM_ORIGINAL_DIVERGENTE")
+    if (!relay.confirmRemoteCompletion(answer.text)) return reject("CONTEUDO_RECEBIDO_DIVERGENTE")
     com.example.fcc.diagnostics.DiagnosticLog.record("INFO", "DeepSeek-Web",
-        "Resposta recuperada do histórico confirmado | DeepSeekWebBridge_streamSegments.kt:confirmDeepSeekCompletion")
+        "Resposta recuperada do histórico confirmado | requisição=${request.originalReqId} | DeepSeekWebBridge_streamSegments.kt:confirmDeepSeekCompletion")
     logBuffer.info("DeepSeek-Web", "Conclusão confirmada no histórico da mensagem " + answer.id + ".")
     return true
 }

@@ -25,6 +25,18 @@ class DiagnosticSummaryTest {
         assertNull(diagnosticCategory("token=private-value", "DeepSeek-Web"))
     }
 
+    @Test fun conflictReasonsAndSourceLocationsRemainSpecificWithoutRawPayloads() {
+        assertEquals("HTTP 409 | Prefixo confirmado divergiu da continuação",
+            diagnosticCategory("deepseek_web/chat HTTP 409: Continuidade do DeepSeek Web não confirmada. Não foi possível associar a próxima etapa ao chat original. private-value", "Proxy"))
+        assertEquals("HTTP 409 | Solicitação anterior sem confirmação",
+            diagnosticCategory("HTTP 409: A última solicitação ainda não foi confirmada.", "DeepSeek-Web"))
+        val failure = IllegalStateException("secret-value")
+        failure.stackTrace = arrayOf(StackTraceElement("com.example.fcc.Example", "execute", "Example.kt", 42))
+        val summary = exceptionSummary(failure)
+        assertTrue(summary.contains("Example.kt:42"))
+        assertFalse(summary.contains("secret-value"))
+    }
+
     @Test fun crashSummaryKeepsTypeAndFramesWithoutMessage() {
         val failure = IllegalStateException("private-value", IllegalArgumentException("hidden"))
         val summary = exceptionSummary(failure)

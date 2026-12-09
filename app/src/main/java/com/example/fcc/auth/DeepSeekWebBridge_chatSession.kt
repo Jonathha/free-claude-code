@@ -62,7 +62,8 @@ internal suspend fun DeepSeekWebBridge.finishDeepSeekTurn(reqId: String) {
                     }
                     id
                 }
-                if (chatId != null && (pending.expectedChatId == null || pending.expectedChatId == chatId)) {
+                val accountMatches = DeepSeekWebFingerprint.sha256Hex(configStore.current().deepseekWebToken) == pending.accountKey
+                if (accountMatches && chatId != null && (pending.expectedChatId == null || pending.expectedChatId == chatId)) {
                     val entry = DeepSeekWebChatSessions.Entry(
                         chatId, pending.modelId, pending.accountKey, pending.investigationSeen, pending.customizationApplied,
                         pending.effortGuideSeen, pending.instructionHashes,
@@ -70,6 +71,8 @@ internal suspend fun DeepSeekWebBridge.finishDeepSeekTurn(reqId: String) {
                     )
                     val saved = chatSessions.putConfirmed(pending.scope, pending.key, entry)
                     if (!saved) logBuffer.warn("DeepSeek-Web", "Falha ao persistir a associação do chat.")
+                    else com.example.fcc.diagnostics.DiagnosticLog.record("INFO", "DeepSeek-Web",
+                        "Continuidade confirmada e persistida | requisição=$reqId | DeepSeekWebBridge_chatSession.kt:finishDeepSeekTurn")
                     pending.localRun?.let { run ->
                         run.confirmedRequestKey = pending.key
                         run.confirmedSystemKey = pending.systemKey
@@ -108,8 +111,18 @@ internal suspend fun DeepSeekWebBridge.finishDeepSeekTurn(reqId: String) {
                         if (!stored) logBuffer.warn("DeepSeek-Web", "Falha ao persistir a associação da mensagem.")
                         if (link.run.isEdit) link.run.remoteEditConfirmed = true
                     }
+                } else {
+                    val reason = if (!accountMatches) "CONTA_ALTERADA" else "CHAT_NAO_CONFIRMADO"
+                    com.example.fcc.diagnostics.DiagnosticLog.record("WARN", "DeepSeek-Web",
+                        "Fim remoto sem associação confirmada | motivo=$reason | requisição=$reqId | DeepSeekWebBridge_chatSession.kt:finishDeepSeekTurn")
                 }
+            }.onFailure { error ->
+                if (error is Exception && error !is kotlinx.coroutines.CancellationException)
+                    com.example.fcc.diagnostics.DiagnosticLog.exception("DeepSeek-Web", error)
             }
+        } else if (pending?.localRun?.unconfirmedSubmission == true) {
+            com.example.fcc.diagnostics.DiagnosticLog.record("WARN", "DeepSeek-Web",
+                "Envio anterior sem conclusão confirmada | requisição=$reqId | DeepSeekWebBridge_chatSession.kt:finishDeepSeekTurn")
         }
     } finally {
         cleanupRequest(reqId)
