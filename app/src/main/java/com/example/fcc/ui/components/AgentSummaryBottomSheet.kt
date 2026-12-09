@@ -2,7 +2,6 @@ package com.example.fcc.ui.components
 
 import android.os.Build
 import android.view.ViewGroup
-import android.view.Window
 import android.view.WindowManager
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
@@ -22,6 +21,8 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -78,7 +79,8 @@ fun AgentSummaryBottomSheet(
         SideEffect {
             window?.apply {
                 setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-                addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                setDimAmount(0f)
+                if (Build.VERSION.SDK_INT >= 31) addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
                 statusBarColor = android.graphics.Color.TRANSPARENT
                 navigationBarColor = android.graphics.Color.TRANSPARENT
                 if (Build.VERSION.SDK_INT >= 29) isNavigationBarContrastEnforced = false
@@ -140,10 +142,20 @@ fun AgentSummaryBottomSheet(
                 else animateTo(if (expanded) full else half)
             }
             LaunchedEffect(closeRequested) { if (closeRequested) dismiss() }
-            LaunchedEffect(window, screen, half, density) {
+            fun backdropFraction() =
+                ((screen - progress.floatValue) / (screen - half).coerceAtLeast(1f)).coerceIn(0f, 1f)
+
+            LaunchedEffect(window, progress, density) {
                 val dialogWindow = window ?: return@LaunchedEffect
-                snapshotFlow { progress.floatValue <= half }.collect { visible ->
-                    dialogWindow.updateSummaryBackdrop(if (visible) 1f else 0f, with(density) { 12.dp.roundToPx() })
+                if (Build.VERSION.SDK_INT >= 31) {
+                    val maxRadius = with(density) { 12.dp.roundToPx() }
+                    snapshotFlow { (maxRadius * backdropFraction()).roundToInt() }.collect { radius ->
+                        val params = dialogWindow.attributes
+                        if (params.blurBehindRadius != radius) {
+                            params.blurBehindRadius = radius
+                            dialogWindow.attributes = params
+                        }
+                    }
                 }
             }
 
@@ -165,6 +177,8 @@ fun AgentSummaryBottomSheet(
                 }
             }
             Box(Modifier.matchParentSize()
+                .graphicsLayer { alpha = 0.37f * backdropFraction() }
+                .background(Color.Black)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null,
                     onClickLabel = "Fechar resumo", onClick = ::dismiss))
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
@@ -176,11 +190,10 @@ fun AgentSummaryBottomSheet(
                     shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
                     color = colors.panel, contentColor = colors.textStrong,
                 ) {
-                    // Resize the content between the expanded and half anchors. Below half,
-                    // retain the half viewport so the scroll owner survives until the finger lifts.
-                    // The window clips the portion of the sheet that moves offscreen.
+                    // Switch viewport size only when crossing the half anchor.
+                    val aboveHalf by remember(progress) { derivedStateOf { progress.floatValue < half } }
                     Column(Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top)
-                        .height(with(density) { (screen - full).toDp() })
+                        .height(with(density) { (screen - if (aboveHalf) full else half).toDp() })
                         .testTag("agent_summary_sheet").semantics { paneTitle = "Resumo" }
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
                         .padding(bottom = 16.dp)) {
@@ -254,18 +267,4 @@ internal fun settleSummaryAnchor(
     }
     return settleSourcesAnchor(startedExpanded, position - if (startedExpanded) full else half,
         velocity, half - full, screen - half, flingThreshold, cancelled)
-}
-
-private fun Window.updateSummaryBackdrop(fraction: Float, blurRadiusPx: Int) {
-    setDimAmount(0.37f * fraction.coerceIn(0f, 1f))
-    if (Build.VERSION.SDK_INT >= 31) {
-        val radius = (blurRadiusPx * fraction.coerceIn(0f, 1f)).toInt()
-        val params = attributes
-        if (params.blurBehindRadius != radius) {
-            params.blurBehindRadius = radius
-            attributes = params
-        }
-        if (radius > 0) addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-        else clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-    }
 }
