@@ -9,7 +9,7 @@ internal const val AGENT_EFFORT_GUIDE_HEADER = "## [ORIENTAÇÃO DE ESFORÇO]"
 internal const val AGENT_EFFORT_LEVEL_HEADER = "## [ESFORÇO ATUAL]"
 
 private const val AGENT_PUBLIC_FOCUS_RULE =
-    "Quando as notas públicas estiverem habilitadas, abra uma etapa ao iniciar um foco relevante de análise, antes da primeira ferramenta quando houver uma. Refinamentos do mesmo foco permanecem na etapa atual; use [[FCC_ACTIVITY_UPDATE: título refinado]] apenas para ajustar o título. Ao mudar de foco relevante, encerre a etapa aberta e crie outra, preservando as anteriores. "
+    "Quando as notas públicas estiverem habilitadas, abra uma etapa ao iniciar um foco relevante de análise, antes da primeira ferramenta quando houver uma. Refinamentos do mesmo foco permanecem na etapa atual; use [[FCC_ACTIVITY_UPDATE: título refinado]] apenas para ajustar o título. Cada etapa representa um foco, não a tarefa inteira. Desenvolva esse foco com a profundidade necessária; ao concluir sua análise, decida se outro aspecto precisa ser examinado. Se precisar, encerre a etapa com [[FCC_ACTIVITY_DONE]] e abra outra com [[FCC_ACTIVITY: título específico]], na mesma sequência de notas, preservando as anteriores. Podem existir várias etapas consecutivas sem ferramentas, inclusive dentro do mesmo objetivo. A quantidade é sua decisão: poucos blocos são adequados quando bastam; não concentre focos distintos em um único bloco nem encerre a análise só porque encontrou uma primeira solução. "
 private const val AGENT_ARTIFACT_REVIEW_STAGE_RULE =
     "Ao revisar a versão efetivamente salva de um artefato, abra uma etapa de conferência quando as notas públicas estiverem habilitadas; encerre a anterior se estiver aberta. Se a etapa de criação já estiver encerrada, abra a revisão diretamente, sem DONE adicional. "
 
@@ -45,10 +45,10 @@ private val agentEffortLevels = """
     $AGENT_EFFORT_GUIDE_HEADER
     O esforço regula a profundidade da análise, não o tamanho da resposta nem a quantidade de blocos. Pense antes de responder e use o raciocínio nativo quando disponível, sem reproduzi-lo. Não invente etapas nem verificações.
     Baixo: faça uma análise curta mas bem feita. Entenda o pedido, confira a premissa e valide o essencial antes de concluir. Não abra etapas artificiais em pedidos simples.
-    Médio: trabalhe os detalhes que o pedido exige, compare alternativas pertinentes e confira se a conclusão decorre dos dados. Separe os focos relevantes mesmo quando a pergunta difícil couber numa resposta curta ou não exigir ferramentas.
-    Alto: investigue mais a fundo cada aspecto importante, confronte alternativas, premissas, casos extremos e riscos de regressão pertinentes, e revise o resultado antes de entregar.
-    Extra: aprofunde as verificações de Alto e procure lacunas relevantes.
-    Máx: explore os aspectos incertos com a maior profundidade útil, sem ampliar o escopo. Uma saudação continua simples em qualquer nível.
+    Médio: desenvolva quantas etapas forem necessárias para resolver os aspectos relevantes do pedido. Compare alternativas pertinentes, reavalie conclusões parciais e confira se a conclusão decorre dos dados, mesmo sem ferramentas. Uma tarefa simples pode exigir poucas etapas; uma complexa pode exigir muitas.
+    Alto: aprofunde cada aspecto importante mais do que no Médio. Explore novas hipóteses, dependências, alternativas, premissas, casos extremos e riscos de regressão pertinentes; reconsidere decisões e revise o resultado. Continue em novas etapas enquanto houver pontos relevantes a resolver, sem limite artificial de quantidade.
+    Extra: amplie as verificações de Alto, investigue lacunas relevantes e confronte evidências independentes antes de concluir.
+    Máx: desenvolva a análise e a revisão com a maior profundidade útil, incluindo incertezas e consequências relevantes, sem ampliar o escopo. Uma saudação continua simples em qualquer nível.
 """.trimIndent()
 
 internal val DEEPSEEK_AGENT_EFFORT_GUIDE = "$agentEffortLevels\n" + """
@@ -57,7 +57,7 @@ internal val DEEPSEEK_AGENT_EFFORT_GUIDE = "$agentEffortLevels\n" + """
     $AGENT_PUBLIC_FOCUS_RULE
     $AGENT_ARTIFACT_REVIEW_STAGE_RULE
 """.trimIndent() + "\n" + agentWorkExample + "\n" + """
-    Fale quando houver algo útil; não repita o Resumo nem retome etapas após [[FCC_FINAL]]. No esforço Desligado, não mostre etapas extras.
+    Fale quando houver algo útil; não repita o Resumo nem retome etapas após [[FCC_FINAL]]. O nível mais recente substitui o anterior. No esforço Desligado, não mostre etapas extras.
 """.trimIndent()
 
 internal val AGENT_EFFORT_GUIDE = "$agentEffortLevels\n" + """

@@ -30,18 +30,10 @@ internal fun buildDeepSeekWebPrompt(
     val systemRaw = deepSeekBaseSystem(sourceAsAnthropic)
     val isBuiltInAgentPrompt = systemRaw.contains("[IDENTIDADE E FLUXO DO AGENTE]")
     val customSystem = if (isBuiltInAgentPrompt) {
-        val research = systemRaw.substringAfter(AGENT_RESEARCH_HEADER, "").trim()
-        val environment = systemRaw
-            .substringAfter("## [CAPACIDADES REAIS DO AMBIENTE ATUAL]", "")
-            .substringBefore("\n\n## [").trim()
         val instructionBlocks = deepSeekAgentInstructionBlocks(sourceAsAnthropic)
-        listOfNotNull(
-            terminal?.instructions,
-            environment.takeIf { terminal != null && it.isNotEmpty() }?.let {
-                "## [AMBIENTE ANDROID DETECTADO]\n$it"
-            },
-            research.takeIf { it.isNotEmpty() }?.let { "$AGENT_RESEARCH_HEADER\n$it" },
-        ).plus(deepSeekRenderedInstructionBlocks(instructionBlocks)).plus(listOfNotNull(deepSeekProgressReminder(instructionBlocks)))
+        listOfNotNull(terminal?.instructions)
+            .plus(deepSeekBaseGuidance(sourceAsAnthropic, terminal))
+            .plus(deepSeekRenderedInstructionBlocks(instructionBlocks)).plus(listOfNotNull(deepSeekProgressReminder(instructionBlocks)))
             .joinToString("\n\n")
     } else {
         systemRaw
@@ -117,6 +109,7 @@ internal fun buildDeepSeekWebFollowUp(
     newTurns: List<DeepSeekTurn>,
     terminal: DeepSeekWebTerminal? = null,
     instructionBlocks: List<String> = emptyList(),
+    includeProgressReminder: Boolean = true,
 ): String {
     val body = if (newTurns.size == 1) {
         newTurns.first().second
@@ -129,11 +122,84 @@ internal fun buildDeepSeekWebFollowUp(
             append("Usuário: ").append(newTurns.last().second)
         }
     }
-    val progressReminder = deepSeekProgressReminder(instructionBlocks)
+    val progressReminder = if (includeProgressReminder) deepSeekProgressReminder(instructionBlocks) else null
     val guidance = (listOfNotNull(terminal?.followUpNotice) + deepSeekRenderedInstructionBlocks(instructionBlocks) +
         listOfNotNull(progressReminder)).joinToString("\n\n")
     if (guidance.isBlank()) return body.trim()
     return "[Instruções]\n$guidance\n\n$body".trim()
+}
+
+private const val DEEPSEEK_ENVIRONMENT_HEADER = "## [AMBIENTE ANDROID DETECTADO]"
+private const val DEEPSEEK_TOOL_DEFINITIONS_KEY = "tool-definitions"
+private val deepSeekNoToolsHash = DeepSeekWebFingerprint.sha256Hex("no-local-tools")
+
+private fun deepSeekBaseGuidance(request: JsonObject, terminal: DeepSeekWebTerminal?): List<String> {
+    val system = deepSeekBaseSystem(request)
+    val research = system.substringAfter(AGENT_RESEARCH_HEADER, "").trim()
+    val environment = system.substringAfter("## [CAPACIDADES REAIS DO AMBIENTE ATUAL]", "")
+        .substringBefore("\n\n## [").trim()
+    return listOfNotNull(
+        environment.takeIf { terminal != null && it.isNotEmpty() }?.let { "$DEEPSEEK_ENVIRONMENT_HEADER\n$it" },
+        research.takeIf { it.isNotEmpty() }?.let { "$AGENT_RESEARCH_HEADER\n$it" },
+    )
+}
+
+private fun deepSeekGuidanceHash(block: String): String {
+    // Free disk space varies without changing permissions; cwd is tracked by the workspace block.
+    val rendered = if (block == AGENT_EFFORT_GUIDE) DEEPSEEK_AGENT_EFFORT_GUIDE else block
+    val stable = if (rendered.startsWith(DEEPSEEK_ENVIRONMENT_HEADER)) rendered.lineSequence().filterNot {
+        it.startsWith("- Espaço livre:") || it.startsWith("- Diretório atual (cwd):")
+    }.joinToString("\n") else rendered
+    return DeepSeekWebFingerprint.sha256Hex(stable)
+}
+
+/** Only confirmed remote prefixes may suppress previously delivered instructions. */
+internal fun deepSeekInstructionHashes(request: JsonObject, terminal: DeepSeekWebTerminal?): Map<String, String> {
+    if ("[IDENTIDADE E FLUXO DO AGENTE]" !in deepSeekBaseSystem(request)) return emptyMap()
+    return buildMap {
+        val blocks = deepSeekBaseGuidance(request, terminal) + deepSeekAgentInstructionBlocks(request)
+        for (block in blocks) {
+            val header = block.substringBefore('\n')
+            if (header != CONVERSATION_TITLE_HEADER) put(header, deepSeekGuidanceHash(block))
+        }
+        put(DEEPSEEK_TOOL_DEFINITIONS_KEY, terminal?.definitionsHash ?: deepSeekNoToolsHash)
+    }
+}
+
+internal data class DeepSeekFollowUpPlan(val text: String, val instructionHashes: Map<String, String>)
+
+internal fun planDeepSeekWebFollowUp(
+    request: JsonObject, newTurns: List<DeepSeekTurn>, terminal: DeepSeekWebTerminal?,
+    previousHashes: Map<String, String>, clearCustomization: Boolean = false,
+): DeepSeekFollowUpPlan {
+    if ("[IDENTIDADE E FLUXO DO AGENTE]" !in deepSeekBaseSystem(request)) {
+        return DeepSeekFollowUpPlan(buildDeepSeekWebFollowUp(newTurns, terminal), emptyMap())
+    }
+    val updated = previousHashes.toMutableMap()
+    val blocks = mutableListOf<String>()
+    val toolHash = terminal?.definitionsHash ?: deepSeekNoToolsHash
+    val toolsChanged = previousHashes[DEEPSEEK_TOOL_DEFINITIONS_KEY] != toolHash
+    if (terminal != null) blocks += terminal.currentTurnNotice(toolsChanged)
+    else if (toolsChanged) blocks += "Nenhuma ferramenta local está disponível neste turno."
+    updated[DEEPSEEK_TOOL_DEFINITIONS_KEY] = toolHash
+
+    val guidance = deepSeekBaseGuidance(request, terminal) +
+        deepSeekAgentInstructionBlocks(request, clearCustomization = clearCustomization)
+    for (block in guidance) {
+        val header = block.substringBefore('\n')
+        if (header == CONVERSATION_TITLE_HEADER) {
+            // Task-specific, not a permanent instruction for later turns.
+            blocks += block
+            continue
+        }
+        val hash = deepSeekGuidanceHash(block)
+        if (updated[header] != hash) blocks += block
+        updated[header] = hash
+    }
+    return DeepSeekFollowUpPlan(
+        buildDeepSeekWebFollowUp(newTurns, instructionBlocks = blocks, includeProgressReminder = false),
+        updated.toMap(),
+    )
 }
 
 private fun deepSeekRenderedInstructionBlocks(blocks: List<String>): List<String> =

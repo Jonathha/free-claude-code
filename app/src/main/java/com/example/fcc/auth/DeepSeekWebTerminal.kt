@@ -28,13 +28,13 @@ internal class DeepSeekWebTerminal private constructor(
     private val readFileExample = "$opening{\"tool\":\"read_file\",\"arguments\":{\"path\":\"arquivo.txt\"}}$closing"
     private val extraInstructions = if (extraSchemas.isEmpty()) "" else
         "Outras ferramentas: " +
-            (if (hasReadFile) "emita uma única linha $readFileExample. " else "use o marcador atual com o nome e argumentos da ferramenta. ") +
+            (if (hasReadFile) "emita uma única linha $readFileExample. " else "use $opening e $closing com um objeto JSON contendo tool e arguments. ") +
             "Use o nome e os argumentos do esquema: ${JsonArray(extraSchemas)}"
 
     val instructions = """
         ${if (extraSchemas.isEmpty()) "Esta integração do DeepSeek Web expõe somente a ferramenta $NAME por marcador textual," else "Esta integração do DeepSeek Web expõe ferramentas locais por marcador textual,"}
         não por chamadas nativas de outras APIs.
-        ${if (toolSchema != null) "Para executar comando permitido, emita uma única linha $opening{\"command\":\"pwd\"}$closing. Verifique os binários informados; não use Shizuku sem necessidade. Aguarde stdout, stderr e exit_code reais." else "O shell não está autorizado nesta sessão. Use somente as ferramentas locais listadas."}
+        ${if (toolSchema != null) "Para executar comando permitido, emita uma única linha $opening{\"command\":\"pwd\"}$closing. Verifique os binários informados; não use Shizuku sem necessidade. Confira stdout, stderr, exit_code, timed_out e output_complete reais. Uma saída vazia não prova corrupção." else "O shell não está autorizado nesta sessão. Use somente as ferramentas locais listadas."}
         Sem crases, sem bloco Markdown, sem frases antes ou depois na linha da ferramenta.
         Use no máximo uma chamada por resposta; continue após receber o resultado.
         Use somente os argumentos do esquema atual; leia os valores reais, sem completar saídas ausentes por suposição.
@@ -44,6 +44,21 @@ internal class DeepSeekWebTerminal private constructor(
         $extraInstructions
         ${if (hasResearch && !initialResearchCuePresent) com.example.fcc.agent.RESEARCH_CITATION_INSTRUCTION else ""}
     """.trimIndent()
+
+    // Hash the delivered contract, including schemas, but not its rotating request ID.
+    val definitionsHash: String
+        get() = DeepSeekWebFingerprint.sha256Hex(instructions.replace(opening, "<fcc-terminal:CURRENT>"))
+
+    fun currentTurnNotice(includeDefinitions: Boolean): String {
+        if (includeDefinitions) return instructions
+        val names = (listOfNotNull(toolSchema) + extraSchemas).mapNotNull {
+            it["name"]?.jsonPrimitiveOrNull()?.contentOrNull
+        }
+        return "Ferramentas disponíveis neste turno: ${names.joinToString(", ")}. " +
+            "Use exclusivamente $opening e $closing com JSON válido em uma única linha, sem Markdown. " +
+            "Uma chamada por resposta, conforme o esquema já informado; aguarde seu resultado. " +
+            (if (toolSchema != null) "O shell está listado; respeite os limites atuais do workspace." else "O shell não está autorizado.")
+    }
 
     private val memorySchemas = extraSchemas.filter {
         it["name"]?.jsonPrimitiveOrNull()?.contentOrNull in PROJECT_MEMORY_TOOLS

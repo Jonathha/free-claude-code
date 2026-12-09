@@ -41,6 +41,23 @@ class DeepSeekSessionPersistenceTest {
         }
     }
 
+    @Test fun confirmedInstructionHashesSurviveReopenAndStayBoundToPrefix() {
+        val file = Files.createTempFile("deepseek-instruction-receipt", ".bin").toFile()
+        try {
+            val first = listOf(u("pedido"))
+            val next = first + listOf(a("resposta"), u("continuar"))
+            val hashes = mapOf("guia" to DeepSeekWebFingerprint.sha256Hex("instrução"))
+            val key = DeepSeekWebFingerprint.chain("agent", first).last()
+            val disk = DeepSeekWebSessionDisk(file)
+            val sessions = DeepSeekWebChatSessions(disk = disk)
+            assertEquals(true, sessions.put(key, DeepSeekWebChatSessions.Entry("chat", "model", "account", instructionHashes = hashes)))
+            val reopened = DeepSeekWebChatSessions(disk = disk)
+            assertEquals(hashes, reopened.find(DeepSeekWebFingerprint.chain("agent", next), next, "model", "account")?.instructionHashes)
+            assertNull(reopened.find(DeepSeekWebFingerprint.chain("agent:compact:new", next), next, "model", "account"))
+            assertNull(reopened.find(DeepSeekWebFingerprint.chain("agent", next), next, "model", "other-account"))
+        } finally { file.delete() }
+    }
+
     @Test fun legacySessionsAreRestoredWithoutAssumingInstructionsWereSent() {
         val file = Files.createTempFile("deepseek-legacy-session", ".bin").toFile()
         try {
@@ -54,6 +71,7 @@ class DeepSeekSessionPersistenceTest {
             assertNotNull(entry)
             assertEquals(false, entry!!.investigationSeen)
             assertEquals(false, entry.customizationApplied)
+            assertEquals(emptyMap<String, String>(), entry.instructionHashes)
         } finally {
             file.delete()
         }

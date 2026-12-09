@@ -111,6 +111,67 @@ class DeepSeekProviderPromptTest {
         assertTrue(terminal.followUpNotice.contains(terminal.opening))
     }
 
+    @Test fun confirmedContinuationsSendOnlyChangedGuidanceAndCurrentToolMarker() {
+        val system = "## [IDENTIDADE E FLUXO DO AGENTE]\n\n" +
+            com.example.fcc.agent.buildAgentInitialResearchCue()
+        fun request(level: ReasoningPreference, workspace: String = "/work", preference: String? = null,
+                    investigated: Boolean = false, shell: Boolean = true) = buildAgentRequestPayload(
+            "deepseek_web/deepseek-chat", system,
+            if (shell) buildJsonArray { add(buildJsonObject { put("name", "run_terminal_command") }) }
+            else JsonArray(emptyList()),
+            emptyList(),
+            withAgentEngineeringGuidance(agentEffortBlocks(level) +
+                "${com.example.fcc.agent.AGENT_WORKSPACE_HEADER}\nWorkspace: $workspace" +
+                listOfNotNull(preference?.let { "${com.example.fcc.agent.AGENT_CUSTOMIZATION_HEADER}\n$it" },
+                    if (investigated) "${com.example.fcc.agent.AGENT_INVESTIGATION_HEADER}\nConfira a evidência." else null)),
+        )
+        val initial = request(ReasoningPreference.MEDIUM, preference = "Seja breve")
+        val initialTerminal = requireNotNull(DeepSeekWebTerminal.forRequest(initial, "first"))
+        val receipt = com.example.fcc.auth.deepSeekInstructionHashes(initial, initialTerminal)
+        val turns = listOf("user" to "Continuar")
+        val nextTerminal = requireNotNull(DeepSeekWebTerminal.forRequest(initial, "second"))
+        assertEquals(initialTerminal.definitionsHash, nextTerminal.definitionsHash)
+        val next = com.example.fcc.auth.planDeepSeekWebFollowUp(initial, turns, nextTerminal, receipt, true)
+        assertEquals(receipt, next.instructionHashes)
+        assertTrue(next.text.contains(nextTerminal.opening))
+        assertFalse(next.text.contains(initialTerminal.opening))
+        assertFalse(next.text.contains(com.example.fcc.agent.AGENT_ENGINEERING_HEADER))
+        assertFalse(next.text.contains(com.example.fcc.agent.AGENT_EFFORT_GUIDE_HEADER))
+        assertFalse(next.text.contains(com.example.fcc.agent.AGENT_EFFORT_LEVEL_HEADER))
+        assertFalse(next.text.contains(com.example.fcc.agent.AGENT_RESEARCH_HEADER))
+        assertFalse(next.text.contains(com.example.fcc.agent.AGENT_WORKSPACE_HEADER))
+        assertFalse(next.text.contains("Seja breve"))
+        assertTrue(next.text.endsWith("Continuar"))
+
+        val changed = request(ReasoningPreference.HIGH, "/work/sub", investigated = true)
+        val changedTerminal = requireNotNull(DeepSeekWebTerminal.forRequest(changed, "third"))
+        val delta = com.example.fcc.auth.planDeepSeekWebFollowUp(changed, turns, changedTerminal, receipt, true)
+        assertTrue(delta.text.contains("Nível atual: Alto."))
+        assertTrue(delta.text.contains("/work/sub"))
+        assertTrue(delta.text.contains("foi limpa"))
+        assertTrue(delta.text.contains("Confira a evidência."))
+        assertFalse(delta.text.contains(com.example.fcc.agent.AGENT_ENGINEERING_HEADER))
+        assertFalse(delta.text.contains(com.example.fcc.agent.AGENT_EFFORT_GUIDE_HEADER))
+        val repeat = com.example.fcc.auth.planDeepSeekWebFollowUp(changed, turns, changedTerminal, delta.instructionHashes)
+        assertFalse(repeat.text.contains("Confira a evidência."))
+        assertFalse(repeat.text.contains("foi limpa"))
+
+        val disabled = request(ReasoningPreference.HIGH, "/work/sub", investigated = true, shell = false)
+        val disabledPlan = com.example.fcc.auth.planDeepSeekWebFollowUp(disabled, turns, null, delta.instructionHashes)
+        assertTrue(disabledPlan.text.contains("Nenhuma ferramenta local"))
+        val restored = com.example.fcc.auth.planDeepSeekWebFollowUp(changed, turns, changedTerminal, disabledPlan.instructionHashes)
+        assertTrue(restored.text.contains("Esquema do terminal realmente disponível"))
+
+        val unknown = com.example.fcc.auth.planDeepSeekWebFollowUp(initial, turns, nextTerminal, emptyMap())
+        assertTrue(unknown.text.contains(com.example.fcc.agent.AGENT_ENGINEERING_GUIDANCE))
+        assertTrue(unknown.text.contains(com.example.fcc.agent.DEEPSEEK_AGENT_EFFORT_GUIDE))
+        assertTrue(unknown.text.contains(com.example.fcc.agent.AGENT_RESEARCH_HEADER))
+        assertTrue(unknown.text.contains("Podem existir várias etapas consecutivas sem ferramentas"))
+        assertTrue(unknown.text.contains("poucos blocos são adequados quando bastam"))
+        assertTrue(unknown.text.contains("Médio: desenvolva quantas etapas forem necessárias"))
+        assertTrue(unknown.text.contains("Alto: aprofunde cada aspecto importante mais do que no Médio"))
+    }
+
     @Test fun ordinaryChatKeepsItsCustomInstructionsWithoutTerminal() {
         val request = buildJsonObject {
             put("system", "Responda normalmente.")

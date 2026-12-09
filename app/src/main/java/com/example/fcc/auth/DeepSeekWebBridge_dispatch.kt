@@ -87,21 +87,20 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
                 }
                 val prior = chatSessions.find(hashes, turns, target.modelId, accountKey)
                     ?.takeIf { !editTarget.fullPrompt && it.chatId == editTarget.chatId }
-                val replacement = when {
-                    editTarget.fullPrompt -> buildDeepSeekWebPrompt(sourceAsAnthropic, terminal)
-                    editTarget.freshCount in 1..turns.size ->
-                        buildDeepSeekWebFollowUp(
-                            turns.takeLast(editTarget.freshCount), terminal,
-                            deepSeekAgentInstructionBlocks(
-                                sourceAsAnthropic,
-                                includeInvestigation = prior?.investigationSeen != true,
-                                clearCustomization = prior?.customizationApplied == true,
-                                // Replacing an earlier turn can remove the original instructions.
-                                includeEffortGuide = true,
-                            ),
-                        )
+                // Editing may remove the turn that delivered an instruction. Reinstall the
+                // current guidance in the replacement instead of trusting the discarded suffix.
+                val replacementPlan = when {
+                    editTarget.fullPrompt -> DeepSeekFollowUpPlan(
+                        buildDeepSeekWebPrompt(sourceAsAnthropic, terminal),
+                        deepSeekInstructionHashes(sourceAsAnthropic, terminal),
+                    )
+                    editTarget.freshCount in 1..turns.size -> planDeepSeekWebFollowUp(
+                        sourceAsAnthropic, turns.takeLast(editTarget.freshCount), terminal,
+                        previousHashes = emptyMap(), clearCustomization = prior?.customizationApplied == true,
+                    )
                     else -> null
                 }
+                val replacement = replacementPlan?.text
                 localRun.firstRequestStarted = true
                 localRun.remoteEditAttempted = true
                 localRun.compactionGeneration = generation
@@ -112,6 +111,7 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
                     customizationApplied = if (replacement != null) hasCustomization else prior?.customizationApplied == true,
                     effortGuideSeen = if (replacement != null) hasEffortGuide else prior?.effortGuideSeen == true,
                     localRun = localRun, systemKey = systemKey, expectedChatId = editTarget.chatId,
+                    instructionHashes = replacementPlan?.instructionHashes.orEmpty(),
                 )
                 editDeepSeekPrompt(reqId, editTarget, localRun.userText, replacement, deepThinkEnabled)
                 val firstEvent = withTimeoutOrNull(30_000L) { channel.receive() }
@@ -172,18 +172,17 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
                 cleanupRequest(reqId)
                 return deepSeekPageFailure("Não foi possível preparar o chat anterior no DeepSeek Web.")
             }
-            val instructionBlocks = deepSeekAgentInstructionBlocks(
-                sourceAsAnthropic,
-                includeInvestigation = follow?.investigationSeen != true,
-                clearCustomization = follow?.customizationApplied == true,
-                includeEffortGuide = firstLocalRequest || follow?.effortGuideSeen != true,
-            )
-            val promptText = if (follow != null) {
+            val promptPlan = if (follow != null) {
                 logBuffer.info("DeepSeek-Web", "[$reqId] continuando chat existente (${follow.newTurns.size} mensagem(ns) nova(s)).")
-                buildDeepSeekWebFollowUp(follow.newTurns, terminal, instructionBlocks)
+                planDeepSeekWebFollowUp(
+                    sourceAsAnthropic, follow.newTurns, terminal, follow.instructionHashes,
+                    clearCustomization = follow.customizationApplied,
+                )
             } else {
-                buildDeepSeekWebPrompt(sourceAsAnthropic, terminal)
+                DeepSeekFollowUpPlan(buildDeepSeekWebPrompt(sourceAsAnthropic, terminal),
+                    deepSeekInstructionHashes(sourceAsAnthropic, terminal))
             }
+            val promptText = promptPlan.text
             if (turns.isNotEmpty()) {
                 val link = if (firstLocalRequest && localRun != null) {
                     localRun.firstRequestStarted = true
@@ -199,6 +198,7 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
                     effortGuideSeen = follow?.effortGuideSeen == true || hasEffortGuide,
                     localRun = localRun, systemKey = systemKey, expectedChatId = follow?.chatId,
                     promptHash = deepSeekWebPromptHash(promptText),
+                    instructionHashes = promptPlan.instructionHashes,
                 )
             }
             sendDeepSeekPrompt(reqId, promptText, follow?.chatId, deepThinkEnabled)

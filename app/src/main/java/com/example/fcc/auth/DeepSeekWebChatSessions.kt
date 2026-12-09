@@ -16,6 +16,7 @@ internal data class DeepSeekWebPendingTurn(
     val systemKey: String? = null,
     val expectedChatId: String? = null,
     val promptHash: String? = null,
+    val instructionHashes: Map<String, String> = emptyMap(),
 )
 
 internal object DeepSeekWebFingerprint {
@@ -62,12 +63,14 @@ internal class DeepSeekWebChatSessions(
         val chatId: String, val modelId: String, val accountKey: String,
         val investigationSeen: Boolean = false, val customizationApplied: Boolean = false,
         val effortGuideSeen: Boolean = false,
+        val instructionHashes: Map<String, String> = emptyMap(),
     )
 
     data class Continuation(
         val chatId: String, val newTurns: List<DeepSeekTurn>,
         val investigationSeen: Boolean = false, val customizationApplied: Boolean = false,
         val effortGuideSeen: Boolean = false,
+        val instructionHashes: Map<String, String> = emptyMap(),
     )
 
     private val entries = object : LinkedHashMap<String, Entry>(16, 0.75f, true) {
@@ -119,7 +122,7 @@ internal class DeepSeekWebChatSessions(
                 entries.remove(hashes[k])
                 disk?.save(entries)
             }
-            return Continuation(entry.chatId, fresh.toList(), entry.investigationSeen, entry.customizationApplied, entry.effortGuideSeen)
+            return Continuation(entry.chatId, fresh.toList(), entry.investigationSeen, entry.customizationApplied, entry.effortGuideSeen, entry.instructionHashes)
         }
         return null
     }
