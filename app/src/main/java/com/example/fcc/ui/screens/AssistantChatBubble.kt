@@ -189,7 +189,7 @@ internal fun AssistantChatBubble(
                 AssistantPreviewSection(message = message, onOpenPreview = onOpenPreview)
             }
             AssistantErrorSection(message = message, onConnectAccount = onConnectAccount)
-            ResponseSourcesButton(sources, openAllSources)
+            if (!message.isStreaming) ResponseSourcesButton(sources, openAllSources)
         } else {
             val waitingFirstToken = message.isStreaming &&
                 message.text.isEmpty() &&
@@ -219,7 +219,7 @@ internal fun AssistantChatBubble(
                     onSelectText = onSelectText,
                     onOpenSources = openAllSources,
                 )
-            } else {
+            } else if (!message.isStreaming) {
                 ResponseSourcesButton(sources, openAllSources)
             }
         }

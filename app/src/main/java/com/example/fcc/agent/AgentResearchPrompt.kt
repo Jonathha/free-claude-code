@@ -17,7 +17,7 @@ private const val NEWS_EDITORIAL_CHOICE =
 
 internal fun buildAgentInitialResearchCue(): String = """
     $AGENT_RESEARCH_HEADER
-    Data local: ${agentResearchDate()}.
+    Data local: ${agentResearchDate()}. Esta é a referência de hoje no fuso do dispositivo, não a data UTC do servidor ou da busca. Use-a para interpretar hoje, ontem e amanhã e converter horários das fontes antes de decidir a data do fato.
     Use as ferramentas declaradas de leitura quando precisar confirmar dados atuais, investigar
     algo desconhecido ou localizar evidências para concluir a tarefa. Um pedido de notícias
     implica pesquisa atual. Use web_search com mode=news para notícias (days=1 para hoje; query vazia pode descobrir manchetes mundiais),
@@ -27,7 +27,7 @@ internal fun buildAgentInitialResearchCue(): String = """
     Se a primeira busca não trouxer resultados úteis, refine a consulta ou consulte outra fonte pública;
     em mode=web, provider=duckduckgo permite verificar resultados de outra busca em vez de repetir o Bing.
     Responda diretamente sobre fatos estáveis que conhece com segurança.
-    Quando pesquisar, apresente os achados de forma natural, sem anunciar cada busca ou repetir o pedido.
+    Quando pesquisar, apresente os achados de forma natural, sem anunciar cada busca ou repetir o pedido. Use títulos e negrito conforme a relevância e agrupe assuntos apenas quando isso ajudar a leitura. Evite repetir o nome do veículo quando a citação já o identifica; mantenha a atribuição textual quando necessária para distinguir declarações, versões ou incertezas.
     Links de matérias de agregadores também recebem source_id: use-os se sustentarem o fato;
     prefira o endereço direto quando já disponível ou quando precisar ler a matéria, sem trocar a manchete por causa do link.
     $RESEARCH_CITATION_INSTRUCTION
@@ -47,7 +47,7 @@ internal fun buildAgentResearchPrompt(): String = """
         $AGENT_INVESTIGATION_HEADER
         Não mencione este bloco; apenas aplique-o.
         Data local desta solicitação: ${agentResearchDate()}. Use-a para aplicar os períodos
-        e conferir as datas das fontes. Mencione a data apenas quando ajudar a resposta.
+        e conferir as datas das fontes. A data local do aplicativo tem prioridade para interpretar hoje; converta horários publicados em outros fusos antes de comparar. Não substitua a data local pela data UTC nem pela data mais recente dos resultados. Mencione a data apenas quando ajudar a resposta.
 
         - Investigue para entender, decidir, verificar ou executar a tarefa. Consulte páginas,
           documentação, repositórios, arquivos e saídas de ferramentas conforme necessário.

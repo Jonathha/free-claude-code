@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
@@ -76,8 +77,8 @@ internal fun ResearchCitationText(
     val content = model.second.mapValues { (_, group) ->
         val first = group.first()
         val plus = if (group.size > 1) 22 else 0
-        val width = (34 + first.siteName.length.coerceAtMost(15) * 6 + plus).coerceIn(54, 144)
-        InlineTextContent(Placeholder(width.sp, 24.sp, PlaceholderVerticalAlign.TextCenter)) {
+        val width = (34 + first.siteName.length.coerceAtMost(20) * 6 + plus).coerceIn(54, 164)
+        InlineTextContent(Placeholder(width.sp, 23.sp, PlaceholderVerticalAlign.TextCenter)) {
             DisableSelection {
                 Surface(
                     onClick = { presentation?.onOpen?.invoke(group) },
@@ -92,7 +93,7 @@ internal fun ResearchCitationText(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        ChatSourceIcon(first.iconHost())
+                        ChatSourceIcon(first.iconHost(), modifier = Modifier.size(13.dp))
                         Text(first.siteName, modifier = Modifier.weight(1f), color = colors.textStrong,
                             fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (group.size > 1) Text("+${group.size - 1}", color = colors.muted, fontSize = 10.sp)

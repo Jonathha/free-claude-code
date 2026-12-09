@@ -1,8 +1,9 @@
 package com.example.fcc.ui.components
 
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -51,12 +52,21 @@ fun ChatMarkdownContent(
         SelectionContainer {
             Column(
                 modifier = modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                blocks.forEach { block ->
+                blocks.forEachIndexed { index, block ->
+                    val spacing = markdownBlockSpacing(blocks.getOrNull(index - 1), block)
+                    if (spacing > 0) Spacer(Modifier.height(spacing.dp))
                     MarkdownBlockView(block = block, colors = colors)
                 }
             }
         }
     }
+}
+
+internal fun markdownBlockSpacing(previous: MarkdownBlock?, current: MarkdownBlock): Int = when {
+    previous == null -> 0
+    current is MarkdownBlock.Heading -> if (previous is MarkdownBlock.Heading) 8 else 22
+    previous is MarkdownBlock.Heading -> 8
+    previous is MarkdownBlock.Paragraph && current is MarkdownBlock.Paragraph -> 12
+    else -> 14
 }
