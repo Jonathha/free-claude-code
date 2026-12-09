@@ -15,7 +15,6 @@ import com.example.fcc.agent.DEEPSEEK_AGENT_EFFORT_GUIDE
 import com.example.fcc.agent.DEEPSEEK_PROGRESS_REMINDER
 import com.example.fcc.agent.AGENT_RESEARCH_HEADER
 import com.example.fcc.agent.agentEffortLevelBlock
-import com.example.fcc.agent.projectMemoryToolCallIds
 import com.example.fcc.agent.parseResearchCitations
 import com.example.fcc.model.ReasoningPreference
 import com.example.fcc.proxy.WireTranslators.jsonPrimitiveOrNull
@@ -92,16 +91,18 @@ private const val DEEPSEEK_BUILT_IN_AGENT_KEY = "[agente-embutido]"
  * Parte do system que identifica a conversa. O prompt do agente embutido muda por data/cwd,
  * mas só vale na primeira mensagem do chat, então entra como chave fixa.
  */
-internal fun deepSeekWebSystemKey(sourceAsAnthropic: JsonObject): String {
+internal fun deepSeekWebSystemKey(
+    sourceAsAnthropic: JsonObject,
+    memoryEpoch: Long? = DeepSeekWebLocalRuns.find(sourceAsAnthropic)?.memoryEpoch,
+): String {
     val systemRaw = deepSeekBaseSystem(sourceAsAnthropic)
     if (!systemRaw.contains("[IDENTIDADE E FLUXO DO AGENTE]")) return systemRaw
     val scope = Regex("""\[FCC_SESSION_SCOPE:([0-9a-fA-F-]{36})]""").find(systemRaw)?.groupValues?.get(1)
     val base = scope?.let { "$DEEPSEEK_BUILT_IN_AGENT_KEY:$it" } ?: DEEPSEEK_BUILT_IN_AGENT_KEY
     val generation = deepSeekCompactionGeneration(sourceAsAnthropic)
     val compactKey = if (generation == null) base else "$base:compact:$generation"
-    val messages = (sourceAsAnthropic["messages"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
-    val memoryRun = projectMemoryToolCallIds(messages, setOf("search_memory")).firstOrNull()
-    return if (memoryRun == null) compactKey else "$compactKey:project-memory:$memoryRun"
+    // Memory queries and writes are ordinary turns. Only explicit deletion changes the epoch.
+    return if (memoryEpoch == null || memoryEpoch == 0L) compactKey else "$compactKey:memory-epoch:$memoryEpoch"
 }
 
 /** Mensagem para um chat do DeepSeek que já tem o histórico: só os turnos novos. */

@@ -122,14 +122,14 @@ class AgentContinuityTest {
     }
 
     @Test fun unusedFallbackDoesNotSetPrimaryContextBudget() {
-        assertEquals(114808, contextBudget(FccConfig(model = "openai_api/gpt-6.2"), Int.MAX_VALUE).inputLimit)
+        assertEquals(291808, contextBudget(FccConfig(model = "openai_api/gpt-6.2"), Int.MAX_VALUE).inputLimit)
         val fallback = FccConfig(model = "openai/gpt-6.2",
             modelFallbacks = listOf(ModelFallbackEntry(model = "deepseek_web/deepseek-chat")))
         val budget = contextBudget(fallback, Int.MAX_VALUE)
-        assertEquals(114808, budget.inputLimit)
+        assertEquals(291808, budget.inputLimit)
         assertFalse(budget.deepSeekWeb)
         val attemptedFallback = contextBudget(fallback, Int.MAX_VALUE, fallback.resolveRoute(fallback.model).fallbacks.single())
-        assertEquals(51808, attemptedFallback.inputLimit)
+        assertEquals(291808, attemptedFallback.inputLimit)
         assertTrue(attemptedFallback.deepSeekWeb)
         val messages = listOf(agentUserMessage("Olá, contexto com acentos."))
         val request = buildAgentRequestPayload("model", "system", JsonArray(emptyList()), messages)

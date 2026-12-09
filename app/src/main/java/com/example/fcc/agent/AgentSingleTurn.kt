@@ -35,25 +35,32 @@ internal suspend fun AgentOrchestratorEngine.runSingleAgentTurn(
         instructionBlocks = instructions,
         deepSeekToolFormatRepair = deepSeekToolFormatRepair,
     )
+    val localRun = DeepSeekWebLocalRuns.find(payload())
     val unconfirmedEdit = route.primary.providerId == "deepseek_web" &&
-        DeepSeekWebLocalRuns.find(payload())?.let { it.isEdit && !it.remoteEditConfirmed } == true
+        localRun?.let { it.isEdit && !it.remoteEditConfirmed } == true
+    fun authorizeCompaction() {
+        localRun?.authorizedCompactionGeneration = com.example.fcc.auth.deepSeekCompactionGeneration(payload())
+    }
     val canCompact = !deepSeekToolFormatRepair && !unconfirmedEdit
-    if (canCompact) compactActiveConversation(
+    if (canCompact && compactActiveConversation(
         cfg, route.primary, systemPrompt, toolsSchema, conversation, state, instructions,
-    )
+    )) authorizeCompaction()
     val previousStepCount = state.steps.size
     val previousSteps = state.steps.toList()
     val previousTextLength = state.visibleText.length
     val previousThinkingLength = state.thinkingText.length
-    suspend fun call() = streamSingleModelCall(
-        cfg = cfg,
-        payload = payload(),
-        visibleText = state.visibleText,
-        thinkingText = state.thinkingText,
-        steps = state.steps,
-        publicActivityCarry = state.publicActivityCarry,
-        emitProgress = { phase, label -> state.emit(phase, label) },
-    )
+    suspend fun call(): StreamTurnOutcome {
+        localRun?.completedHistoryWriter = null
+        return streamSingleModelCall(
+            cfg = cfg,
+            payload = payload(),
+            visibleText = state.visibleText,
+            thinkingText = state.thinkingText,
+            steps = state.steps,
+            publicActivityCarry = state.publicActivityCarry,
+            emitProgress = { phase, label -> state.emit(phase, label) },
+        )
+    }
     var turnOutcome = call()
     val rejectedTarget = contextLimitRetryTarget(route, turnOutcome)
     // Retry only before any output or tool activity from this call was published.
@@ -63,6 +70,7 @@ internal suspend fun AgentOrchestratorEngine.runSingleAgentTurn(
         compactActiveConversation(
             cfg, rejectedTarget, systemPrompt, toolsSchema, conversation, state, instructions, force = true,
         )) {
+        authorizeCompaction()
         throwIfTurnCancelled()
         // A rejected request must not leave a failed progress marker from the previous tool boundary.
         state.steps.clear()
@@ -98,6 +106,9 @@ internal suspend fun AgentOrchestratorEngine.runSingleAgentTurn(
     if (turnOutcome.stopReason == "max_tokens") {
         if (allowTokenContinuation) return TurnStep.ContinueTokens(turnOutcome.needsContinuation)
         return TurnStep.Failed("A resposta ficou incompleta após as tentativas de continuação.")
+    }
+    state.completedHistoryWriter = localRun?.completedHistoryWriter?.let { writer ->
+        { messages: List<JsonObject> -> writer(redactTranscriptMessages(messages, toolExecutor.secretRedactor.snapshot())) }
     }
     return TurnStep.Completed
 }

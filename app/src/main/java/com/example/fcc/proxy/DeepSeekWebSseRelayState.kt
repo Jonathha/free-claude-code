@@ -26,7 +26,9 @@ internal class DeepSeekWebSseRelayState(
     var started = false
     var finished = false
     var estimatedOutTokens = 0
-    val terminalScanner = terminal?.let { DeepSeekTerminalScanner(DeepSeekWebTerminal.MAX_FRAME_LENGTH) }
+    val terminalScanner: DeepSeekTerminalScanner? by lazy {
+        if (terminal != null || hideNativeThinking) DeepSeekTerminalScanner(DeepSeekWebTerminal.MAX_FRAME_LENGTH) else null
+    }
 
     var streamErrorMessage: String? = null
 

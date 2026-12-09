@@ -6,6 +6,8 @@ import com.example.fcc.model.ModelTarget
 import com.example.fcc.proxy.AttemptResult
 import com.example.fcc.proxy.ClientWireFormat
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObject
@@ -54,6 +56,7 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
             val hasEffortGuide = requestedInstructions.any { it == com.example.fcc.agent.AGENT_EFFORT_GUIDE }
             val accountKey = DeepSeekWebFingerprint.sha256Hex(cfg.deepseekWebToken)
             val localRun = DeepSeekWebLocalRuns.find(sourceAsAnthropic)
+            val scope = deepSeekWebConversationScope(sourceAsAnthropic)?.takeIf { localRun != null }
             val generation = deepSeekCompactionGeneration(sourceAsAnthropic)
             if (localRun?.unconfirmedSubmission == true) {
                 cleanupRequest(reqId)
@@ -76,6 +79,12 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
                 if (editTarget == null) {
                     cleanupRequest(reqId)
                     return AttemptResult.HttpError(409, "Não foi possível associar com segurança a mensagem ao chat original do DeepSeek.")
+                }
+                val original = localRun.originalScope?.let { chatSessions.latest(it, target.modelId, accountKey) }
+                if (original?.systemKey != null && (deepSeekMemoryEpoch(original.systemKey) != (localRun.memoryEpoch ?: 0L) ||
+                        ((localRun.memoryEpoch ?: 0L) > 0L && original.chatId != editTarget.chatId))) {
+                    cleanupRequest(reqId)
+                    return AttemptResult.HttpError(409, "O contexto da memória foi removido. Não é possível reabrir a sessão antiga para edição.")
                 }
                 if (!openDeepSeekChat(editTarget.chatId) || !ensureLoadedReady()) {
                     cleanupRequest(reqId)
@@ -111,7 +120,7 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
                     customizationApplied = if (replacement != null) hasCustomization else prior?.customizationApplied == true,
                     effortGuideSeen = if (replacement != null) hasEffortGuide else prior?.effortGuideSeen == true,
                     localRun = localRun, systemKey = systemKey, expectedChatId = editTarget.chatId,
-                    instructionHashes = replacementPlan?.instructionHashes.orEmpty(),
+                    instructionHashes = replacementPlan?.instructionHashes.orEmpty(), scope = scope,
                 )
                 editDeepSeekPrompt(reqId, editTarget, localRun.userText, replacement, deepThinkEnabled)
                 val firstEvent = withTimeoutOrNull(30_000L) { channel.receive() }
@@ -121,22 +130,39 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
                 )
             }
 
-            val taken = chatSessions.find(hashes, turns, target.modelId, accountKey)
-            val confirmedKey = localRun?.confirmedRequestKey
-            if (localRun != null && confirmedKey != null && localRun.confirmedSystemKey == systemKey &&
-                (hashes.indexOf(confirmedKey) !in 1 until turns.size || taken?.chatId != localRun.confirmedChatId)) {
+            val latest = scope?.let { chatSessions.latest(it, target.modelId, accountKey) }
+            val sameTarget = localRun?.confirmedModelId == target.modelId && localRun?.confirmedAccountKey == accountKey
+            val confirmedKey = localRun?.confirmedRequestKey?.takeIf { sameTarget }
+            val priorSystem = localRun?.confirmedSystemKey?.takeIf { sameTarget } ?: latest?.systemKey
+            val allowFresh = localRun != null && deepSeekMayStartNewGeneration(
+                priorSystem, generation, localRun.authorizedCompactionGeneration, localRun.memoryEpoch,
+            )
+            var taken = if (allowFresh) null else chatSessions.find(hashes, turns, target.modelId, accountKey)
+            val anchorKey = confirmedKey ?: latest?.confirmedKey
+            val anchorChat = localRun?.confirmedChatId?.takeIf { sameTarget } ?: latest?.chatId
+            if (!allowFresh && anchorKey != null && latest != null && latest.confirmedKey == anchorKey && taken?.matchedKey != anchorKey) {
+                taken = chatSessions.fromConfirmed(latest, hashes, turns)
+            }
+            // Match the last confirmed prefix, not just any older prefix of the same chat.
+            if (localRun != null && anchorKey != null && !allowFresh &&
+                (taken?.matchedKey != anchorKey || taken?.chatId != anchorChat)) {
                 cleanupRequest(reqId)
                 return AttemptResult.HttpError(409, "$DEEPSEEK_UNCONFIRMED_SESSION_PREFIX Não foi possível associar a próxima etapa ao chat original. Nenhum novo chat foi criado.")
             }
-            // A verified prior local message must not silently fall back to a fresh remote chat.
-            // Explicit compaction and the isolated project-memory system key retain their existing behavior.
             if (localRun != null && !localRun.isEdit && confirmedKey == null) {
                 val priorLink = localRun.previousUserMessageId?.let { messageLinks.find(localRun.conversationId, it) }
+                    ?.takeIf { it.modelId == target.modelId && it.accountKey == accountKey }
+                val nextUser = listOf("user" to localRun.userText)
+                if (!allowFresh && latest == null && priorLink != null && firstLocalRequest &&
+                    !localRun.previousUnconfirmedDeepSeek &&
+                    (taken?.newTurns != nextUser || (generation == null && taken?.chatId != priorLink.chatId))) {
+                    taken = recoverLegacyDeepSeekContinuation(localRun, priorLink, cfg.deepseekWebToken)
+                }
                 val unsafeReplay = localRun.previousUnconfirmedDeepSeek &&
-                    (taken?.newTurns != listOf("user" to localRun.userText) ||
-                        (priorLink != null && taken?.chatId != priorLink.chatId))
-                val missingLink = taken == null && generation == null && !systemKey.contains(":project-memory:") &&
-                    priorLink != null && priorLink.modelId == target.modelId && priorLink.accountKey == accountKey
+                    (taken?.newTurns != nextUser ||
+                        (anchorChat != null && taken?.chatId != anchorChat) ||
+                        (anchorChat == null && priorLink != null && taken?.chatId != priorLink.chatId))
+                val missingLink = taken == null && !allowFresh && (priorLink != null || latest != null)
                 if (unsafeReplay || missingLink) {
                     cleanupRequest(reqId)
                     return AttemptResult.HttpError(409, "$DEEPSEEK_UNCONFIRMED_SESSION_PREFIX Nenhum novo chat foi criado.")
@@ -147,7 +173,7 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
                 return AttemptResult.HttpError(409, "Não foi possível reformular a chamada no chat original.")
             }
             if (localRun?.isEdit == true && taken == null &&
-                (!localRun.remoteEditConfirmed || generation == null || generation == localRun.compactionGeneration)) {
+                (!localRun.remoteEditConfirmed || !allowFresh)) {
                 cleanupRequest(reqId)
                 return AttemptResult.HttpError(409, "Não foi possível continuar o chat editado. Nenhuma conversa nova foi criada.")
             }
@@ -161,9 +187,13 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
                 taken
             } else null
             if (follow == null) {
-                if (generation != null) {
-                    logBuffer.info("DeepSeek-Web", "[$reqId] iniciando sessão para contexto compactado.")
+                val reason = when {
+                    allowFresh && generation != null && generation == localRun?.authorizedCompactionGeneration -> "compactação confirmada pelo agente"
+                    allowFresh -> "remoção explícita da memória"
+                    localRun != null -> "primeira sessão deste modelo/conta"
+                    else -> "requisição independente"
                 }
+                logBuffer.info("DeepSeek-Web", "[$reqId] iniciando sessão: $reason.")
                 if (!prepareFreshDeepSeekChat() || !ensureLoadedReady()) {
                     cleanupRequest(reqId)
                     return deepSeekPageFailure("Não foi possível preparar uma conversa nova no DeepSeek Web.")
@@ -198,7 +228,7 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
                     effortGuideSeen = follow?.effortGuideSeen == true || hasEffortGuide,
                     localRun = localRun, systemKey = systemKey, expectedChatId = follow?.chatId,
                     promptHash = deepSeekWebPromptHash(promptText),
-                    instructionHashes = promptPlan.instructionHashes,
+                    instructionHashes = promptPlan.instructionHashes, scope = scope,
                 )
             }
             sendDeepSeekPrompt(reqId, promptText, follow?.chatId, deepThinkEnabled)
@@ -217,6 +247,33 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
             return AttemptResult.NetworkError(e.message ?: "Erro no proxy WebView DeepSeek")
         }
     }
+
+internal fun deepSeekMemoryEpoch(systemKey: String?): Long =
+    systemKey?.substringAfter(":memory-epoch:", "0")?.toLongOrNull() ?: 0L
+
+internal fun deepSeekMayStartNewGeneration(
+    priorSystem: String?, generation: String?, authorizedGeneration: String?, memoryEpoch: Long?,
+): Boolean {
+    val previousGeneration = priorSystem?.substringAfter(":compact:", "")?.substringBefore(':')
+    if (generation != null && generation == authorizedGeneration && generation != previousGeneration) return true
+    // Deleting local memory must not continue a remote context containing removed notes.
+    return priorSystem != null && memoryEpoch != null && memoryEpoch > deepSeekMemoryEpoch(priorSystem)
+}
+
+private suspend fun DeepSeekWebBridge.recoverLegacyDeepSeekContinuation(
+    run: DeepSeekWebLocalRun, link: DeepSeekWebMessageLink, token: String,
+): DeepSeekWebChatSessions.Continuation? {
+    if ((run.memoryEpoch ?: 0L) != 0L) return null
+    val previousText = run.previousUserText ?: return null
+    val answer = run.previousAnswerText ?: return null
+    if (DeepSeekWebFingerprint.sha256Hex(previousText) != link.userTextHash) return null
+    val branch = withContext(Dispatchers.IO) { readDeepSeekHistory(continuationHistoryClient, link.chatId, token) }
+        ?: return null
+    if (configStore.current().deepseekWebToken != token ||
+        deepSeekHistorySuffix(branch, link.promptHash, answer)?.isEmpty() != true) return null
+    logBuffer.info("DeepSeek-Web", "Continuidade legada confirmada no histórico remoto.")
+    return DeepSeekWebChatSessions.Continuation(link.chatId, listOf("user" to run.userText))
+}
 
 private fun DeepSeekWebBridge.deepSeekPageFailure(message: String): AttemptResult =
     if (pageLoginRequired) AttemptResult.HttpError(401, "O DeepSeek solicitou novo login. Reconecte a conta.")

@@ -91,6 +91,24 @@ class ChatHistoryAndUiTest {
     }
 
     @Test
+    fun oldAssistantHistoryIsSanitizedWithoutChangingUserTextOrPublicOffsets() {
+        val frame = "<fcc-terminal:old-request>{\"command\":\"pwd\"}</fcc-terminal>"
+        val raw = "[[FCC_WORK_BEGIN]]\nnota interna\n[[FCC_WORK_END]]\n" + frame + "\n[[FCC_FINAL]]\nResposta."
+        val record = ChatMessageRecord(role = "assistant", text = raw, agentSteps = listOf(
+            AgentStepRecord(title = "Conferindo", toolName = "progress_note", textOffset = raw.length),
+        ))
+        val restored = com.example.fcc.config.sanitizeStoredAssistant(record)
+        assertFalse(restored.text.contains("pwd"))
+        assertFalse(restored.text.contains("FCC_"))
+        assertEquals(true, restored.text.endsWith("Resposta."))
+        assertEquals(restored.text.length, restored.agentSteps.single().textOffset)
+        val user = record.copy(role = "user")
+        assertEquals(user, com.example.fcc.config.sanitizeStoredAssistant(user))
+        val code = record.copy(text = "```\n$frame\n```", agentSteps = emptyList())
+        assertEquals(code, com.example.fcc.config.sanitizeStoredAssistant(code))
+    }
+
+    @Test
     fun sidebarSettingsFooterMicAndSingleOptionPlusMenuWork() {
         composeRule.setContent {
             FccAppRoot()

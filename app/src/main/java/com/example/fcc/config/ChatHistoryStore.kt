@@ -12,6 +12,9 @@ import com.example.fcc.agent.AgentStepStatus
 import com.example.fcc.agent.PreviewArtifactRecord
 import com.example.fcc.agent.ResearchCitation
 import com.example.fcc.agent.ResearchSource
+import com.example.fcc.agent.parseResearchCitations
+import com.example.fcc.auth.deepSeekHistoryPublicText
+import com.example.fcc.auth.containsDeepSeekInternalHistory
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.ByteArrayOutputStream
@@ -39,6 +42,30 @@ data class ChatMessageRecord(
     val researchSources: List<ResearchSource> = emptyList(),
     val researchCitations: List<ResearchCitation> = emptyList(),
 )
+
+// Old installations may have persisted protocol text instead of the public projection.
+// Keep legitimate code and quoted examples; use the same non-executing parser as history sync.
+internal fun sanitizeStoredAssistant(message: ChatMessageRecord): ChatMessageRecord {
+    val raw = message.text
+    if (message.role != "assistant" || (!containsDeepSeekInternalHistory(raw) && '〔' !in raw)) return message
+    val knownIds = buildSet { message.researchSources.forEach { add(it.id); addAll(it.alternateIds) } }
+    val parsed = parseResearchCitations(deepSeekHistoryPublicText(raw), knownIds)
+    if (parsed.text == raw) return message
+    val offsets = HashMap<Int, Int>()
+    fun offset(value: Int): Int = offsets.getOrPut(value) {
+        val end = value.coerceIn(0, raw.length)
+        if (end == raw.length) parsed.text.length
+        else parseResearchCitations(deepSeekHistoryPublicText(raw.substring(0, end))).text.length.coerceAtMost(parsed.text.length)
+    }
+    val citations = message.researchCitations.map { it.copy(offset = offset(it.offset)) } + parsed.citations
+    return message.copy(
+        text = parsed.text,
+        agentSteps = message.agentSteps.map { it.copy(textOffset = offset(it.textOffset)) },
+        researchCitations = citations.groupBy { it.offset }.toSortedMap().map { (at, items) ->
+            ResearchCitation(at, items.flatMap { it.sourceIds }.filter { it in knownIds }.distinct().take(8))
+        }.filter { it.sourceIds.isNotEmpty() },
+    )
+}
 
 @Serializable
 data class ChatConversationRecord(
@@ -84,7 +111,8 @@ class ChatHistoryStore(private val context: Context) {
                 // Normalize any interrupted streaming state from prior app exit
                 val sanitized = parsed.conversations.map { conv ->
                     conv.copy(
-                        messages = conv.messages.map { msg ->
+                        messages = conv.messages.map { stored ->
+                            val msg = sanitizeStoredAssistant(stored)
                             val cleanSteps = msg.agentSteps.filterNot { it.toolName == CONVERSATION_TITLE_TOOL }.map { step ->
                                 if (step.status == AgentStepStatus.RUNNING) {
                                     step.copy(status = AgentStepStatus.ERROR)
@@ -119,7 +147,8 @@ class ChatHistoryStore(private val context: Context) {
             val clean = snapshot.copy(
                 conversations = snapshot.conversations.map { conv ->
                     conv.copy(
-                        messages = conv.messages.map { msg ->
+                        messages = conv.messages.map { stored ->
+                            val msg = sanitizeStoredAssistant(stored)
                             msg.copy(
                                 isStreaming = false,
                                 agentSteps = msg.agentSteps.filterNot { it.toolName == CONVERSATION_TITLE_TOOL }.map { step ->

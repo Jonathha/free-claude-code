@@ -96,6 +96,15 @@ class DeepSeekDsmlRelayTest {
         assertFalse(visible.contains("DSML"))
     }
 
+    @Test fun alternateAsciiMarkersAreHiddenButNeverExecuted() = runTest {
+        for (raw in listOf(frame.replace("｜｜", "||"), frame.replace("｜｜", "|"))) {
+            val (events, visible) = relayFor(raw, true)
+            assertFalse(events.contains("\"type\":\"tool_use\""))
+            assertFalse(visible.contains("DSML"))
+            assertTrue(visible.contains("não foi executada"))
+        }
+    }
+
     @Test fun codeExamplesStayLiteralAndOversizedFramesStayHidden() {
         val fence = "\u0060".repeat(3)
         for (text in listOf("Exemplo: $frame", "$fence\n$frame\n$fence", "> $frame")) {

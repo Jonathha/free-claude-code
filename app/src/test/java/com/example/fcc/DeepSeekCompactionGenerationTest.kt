@@ -31,6 +31,25 @@ class DeepSeekCompactionGenerationTest {
         assertEquals(1, sessions.size())
     }
 
+    @Test fun memoryLookupDoesNotChangeSessionAndOldGenerationCannotOpenAnotherChat() {
+        val messages = listOf(agentUserMessage("pedido"))
+        val call = Json.parseToJsonElement("""{"role":"assistant","content":[{"type":"tool_use","id":"mem","name":"search_memory","input":{"query":"projeto"}}]}""").jsonObject
+        val result = Json.parseToJsonElement("""{"role":"user","content":[{"type":"tool_result","tool_use_id":"mem","content":"nota"}]}""").jsonObject
+        val key = deepSeekWebSystemKey(request(messages), 0L)
+        assertEquals(key, deepSeekWebSystemKey(request(messages + call + result), 0L))
+        assertNotEquals(key, deepSeekWebSystemKey(request(messages), 1L))
+        val compact = request(listOf(compactedMemoryMessage("resumo")) + messages)
+        val generation = requireNotNull(deepSeekCompactionGeneration(compact))
+        val compactKey = deepSeekWebSystemKey(compact, 0L)
+        assertFalse(deepSeekMayStartNewGeneration(key, generation, null, 0L))
+        assertTrue(deepSeekMayStartNewGeneration(key, generation, generation, 0L))
+        assertFalse(deepSeekMayStartNewGeneration(compactKey, generation, null, 0L))
+        assertFalse(deepSeekMayStartNewGeneration(compactKey, generation, generation, 0L))
+        assertFalse(deepSeekMayStartNewGeneration(compactKey, generation, null, null))
+        assertTrue(deepSeekMayStartNewGeneration(compactKey, generation, null, 1L))
+        assertFalse(deepSeekMayStartNewGeneration("$compactKey:memory-epoch:1", generation, null, 1L))
+    }
+
     @Test fun readOnlySessionCannotEmitTerminalCommand() {
         val read = LocalToolRegistry.buildAnthropicToolsSchema().filterIsInstance<JsonObject>()
             .first { it["name"]?.jsonPrimitive?.content == "read_file" }

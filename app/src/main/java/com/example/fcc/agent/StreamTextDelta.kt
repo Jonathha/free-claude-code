@@ -24,5 +24,6 @@ internal fun StreamAccumulator.appendVisibleText(chunk: String) {
     separatedParagraphForTurn = true
     turnText.append(chunk)
     visibleText.append(chunk)
-    publishDelta(if (publicActivityParser.isUpdate) AgentPhase.CONTINUING_TASK else AgentPhase.STREAMING_FINAL, turnText.length)
+    publishDelta(if (publicActivityParser.isIntermediateText(canCarryDeepSeekActivity))
+        AgentPhase.CONTINUING_TASK else AgentPhase.STREAMING_FINAL, turnText.length)
 }

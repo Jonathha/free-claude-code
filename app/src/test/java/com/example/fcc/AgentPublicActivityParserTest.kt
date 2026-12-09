@@ -143,6 +143,32 @@ class AgentPublicActivityParserTest {
         }
     }
 
+    @Test fun unmarkedDeepSeekProgressAfterWorkKeepsTheContinuationIndicatorUntilFinal() {
+        val parser = AgentPublicActivityParser()
+        val phases = mutableListOf<Boolean>()
+        val visible = StringBuilder()
+        val onText: (String) -> Unit = {
+            if (it.isNotBlank()) phases += parser.isIntermediateText(deepSeek = true)
+            visible.append(it)
+        }
+        val input = "[[FCC_WORK_BEGIN]]\n[[FCC_ACTIVITY: Planejando]]\nNota\n[[FCC_ACTIVITY_DONE]]\n" +
+            "[[FCC_WORK_END]]\nVou conferir.\n[[FCC_FINAL]]\nConcluído."
+        input.chunked(3).forEach { parser.accept(it, onText, {}) }
+        assertEquals(true, phases.first())
+        assertEquals(false, phases.last())
+        assertEquals(true, parser.hasExplicitFinal)
+        assertEquals(false, parser.isIntermediateText(deepSeek = true))
+        assertEquals("Vou conferir.\nConcluído.", visible.toString())
+        assertEquals(false, parser.needsContinuation)
+        val direct = AgentPublicActivityParser()
+        direct.accept("Resposta direta", {}, {})
+        assertEquals(false, direct.isIntermediateText(deepSeek = true))
+        val legacy = AgentPublicActivityParser()
+        legacy.accept("[[FCC_ACTIVITY: Conferindo]]\nVou continuar.", {}, {})
+        assertEquals(true, legacy.isIntermediateText(deepSeek = true))
+        assertEquals(false, legacy.isIntermediateText(deepSeek = false))
+    }
+
     @Test fun incompleteWorkNeverLeaksIntoAnswer() {
         check("[[FCC_WORK_BEGIN]]\nNota incompleta\n[[FCC_ACTIVITY_UPDATE: parcial", "", emptyList())
     }

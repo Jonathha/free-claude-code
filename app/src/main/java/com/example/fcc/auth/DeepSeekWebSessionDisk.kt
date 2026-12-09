@@ -10,11 +10,11 @@ import java.io.IOException
 /** Persiste as associações entre histórico local e chats remotos no armazenamento privado. */
 internal class DeepSeekWebSessionDisk(private val file: File) {
     fun load(maxEntries: Int): List<Pair<String, DeepSeekWebChatSessions.Entry>> {
-        if (!file.isFile || file.length() > 4_000_000L) return emptyList()
+        if (!file.isFile || file.length() > 5_000_000L) return emptyList()
         return runCatching {
             DataInputStream(BufferedInputStream(file.inputStream())).use { input ->
                 val magic = input.readInt()
-                if (magic != MAGIC && magic != EFFORT_MAGIC && magic != PREVIOUS_MAGIC && magic != LEGACY_MAGIC) return@use emptyList()
+                if (magic != MAGIC && magic != HASHES_MAGIC && magic != EFFORT_MAGIC && magic != PREVIOUS_MAGIC && magic != LEGACY_MAGIC) return@use emptyList()
                 val count = input.readInt()
                 if (count !in 0..maxEntries) return@use emptyList()
                 List(count) {
@@ -24,8 +24,8 @@ internal class DeepSeekWebSessionDisk(private val file: File) {
                     val account = input.readUTF()
                     val investigationSeen = magic != LEGACY_MAGIC && input.readBoolean()
                     val customizationApplied = magic != LEGACY_MAGIC && input.readBoolean()
-                    val effortGuideSeen = (magic == MAGIC || magic == EFFORT_MAGIC) && input.readBoolean()
-                    val instructionHashes = if (magic == MAGIC) {
+                    val effortGuideSeen = (magic == MAGIC || magic == HASHES_MAGIC || magic == EFFORT_MAGIC) && input.readBoolean()
+                    val instructionHashes = if (magic == MAGIC || magic == HASHES_MAGIC) {
                         val size = input.readInt()
                         check(size in 0..MAX_INSTRUCTION_HASHES)
                         buildMap {
@@ -37,7 +37,9 @@ internal class DeepSeekWebSessionDisk(private val file: File) {
                             }
                         }
                     } else emptyMap()
-                    key to DeepSeekWebChatSessions.Entry(chat, model, account, investigationSeen, customizationApplied, effortGuideSeen, instructionHashes)
+                    val systemKey = if (magic == MAGIC) input.readUTF().ifEmpty { null } else null
+                    val confirmedKey = if (magic == MAGIC) input.readUTF().ifEmpty { null } else null
+                    key to DeepSeekWebChatSessions.Entry(chat, model, account, investigationSeen, customizationApplied, effortGuideSeen, instructionHashes, systemKey, confirmedKey)
                 }
             }
         }.getOrDefault(emptyList())
@@ -64,6 +66,8 @@ internal class DeepSeekWebSessionDisk(private val file: File) {
                         output.writeUTF(name)
                         output.writeUTF(hash)
                     }
+                    output.writeUTF(entry.systemKey.orEmpty())
+                    output.writeUTF(entry.confirmedKey.orEmpty())
                 }
             }
             if (!temporary.renameTo(file)) {
@@ -76,7 +80,8 @@ internal class DeepSeekWebSessionDisk(private val file: File) {
         const val LEGACY_MAGIC = 0x44534331
         const val PREVIOUS_MAGIC = 0x44534332
         const val EFFORT_MAGIC = 0x44534333
-        const val MAGIC = 0x44534335
+        const val HASHES_MAGIC = 0x44534335
+        const val MAGIC = 0x44534336
         const val MAX_INSTRUCTION_HASHES = 12
         val INSTRUCTION_HASH = Regex("[0-9a-f]{64}")
     }

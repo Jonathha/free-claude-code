@@ -61,9 +61,11 @@ open class FccViewModelChatTurn(application: Application) : FccViewModelChatApiM
                 val effectiveHistory = if (pendingChatEdit?.assistantId == assistantId) historyBefore
                     else syncDeepSeekBeforeSend(convId, historyBefore, userMsg.id, assistantId)
                 // Editing an existing message keeps its remote session and must not switch to a memory-only session.
-                val memoryContext = if (pendingChatEdit?.assistantId == assistantId) null else withContext(Dispatchers.IO) {
-                    runCatching { AgentMemoryContext(convId, runtime.projectMemory.epoch()) }.getOrNull()
+                val memoryEpoch = withContext(Dispatchers.IO) {
+                    runCatching { runtime.projectMemory.epoch() }.getOrNull()
                 }
+                val memoryContext = if (pendingChatEdit?.assistantId == assistantId) null
+                    else memoryEpoch?.let { AgentMemoryContext(convId, it) }
                 if (!runtime.proxyServer.isRunning()) {
                     runtime.startServer()
                     var waited = 0
@@ -95,7 +97,8 @@ open class FccViewModelChatTurn(application: Application) : FccViewModelChatApiM
                 } == true
                 val localRun = DeepSeekWebLocalRun(
                     convId, userMsg.id, deepSeekWebUserText(currentMessage), originalText, originalScope,
-                    legacyUnambiguous, previousUser?.id, previousUnconfirmed,
+                    legacyUnambiguous, previousUser?.id, previousUnconfirmed, memoryEpoch,
+                    previousUser?.text?.trim(), previousAnswer?.takeUnless { it.isError }?.text,
                 )
                 webRun = localRun
                 DeepSeekWebLocalRuns.register(scope, localRun)

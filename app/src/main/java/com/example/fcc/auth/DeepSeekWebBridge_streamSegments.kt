@@ -10,7 +10,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 internal const val DEEPSEEK_PARTIAL_OUTPUT_ERROR_PREFIX = "Resposta incompleta no DeepSeek Web."
 private const val CONTINUE_FAILURE = "Não foi possível confirmar a conclusão da resposta."
-private val continuationHistoryClient = OkHttpClient()
+internal val continuationHistoryClient = OkHttpClient()
 
 internal suspend fun DeepSeekWebBridge.streamLocalDeepSeekSegments(
     request: DeepSeekNativeContinuation,
@@ -34,7 +34,14 @@ internal suspend fun DeepSeekWebBridge.streamLocalDeepSeekSegments(
                     else relay.streamErrorMessage ?: CONTINUE_FAILURE
                 }
                 is DeepSeekStreamEvent.Error -> current.message
-                null -> "Resposta do DeepSeek Web interrompida antes da conclusão."
+                null -> {
+                    if (confirmDeepSeekCompletion(request, relay, chatId)) {
+                        relay.finish(allowTerminalCall = true)
+                        relay.streamErrorMessage?.let { emitAnthropicErrorEvent(it, emitLine) }
+                        return
+                    }
+                    "Resposta do DeepSeek Web interrompida antes da conclusão."
+                }
                 is DeepSeekStreamEvent.Done -> {
                     segmentId?.let(::retireNativeContinuation)
                     segmentId = null
@@ -61,6 +68,12 @@ internal suspend fun DeepSeekWebBridge.streamLocalDeepSeekSegments(
                 }
             }
             if (error != null) {
+                if ((event is DeepSeekStreamEvent.Error || relay.streamErrorMessage != null) &&
+                    com.example.fcc.agent.isContextLimitError(error) && count == 0 &&
+                    relay.collectedText.isEmpty() && !relay.segment.hasNewText && !relay.hasPendingToolFrame) {
+                    request.localRun.unconfirmedSubmission = false
+                    if (pendingTurn?.messageLink?.run === request.localRun) request.localRun.firstRequestStarted = false
+                }
                 logBuffer.warn("DeepSeek-Web", error)
                 val detail = if (relay.collectedText.isNotBlank()) "$DEEPSEEK_PARTIAL_OUTPUT_ERROR_PREFIX $error" else error
                 emitAnthropicErrorEvent(detail, emitLine)

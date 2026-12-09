@@ -39,6 +39,19 @@ class DeepSeekTerminalScannerTest {
         assertTrue(oversized.invalidFrame)
     }
 
+    @Test fun malformedOpeningsAndOrphanClosingTagsNeverExposeThePayload() {
+        val bad = listOf(
+            frame.replace("<fcc-terminal:abc123>", "<fcc-terminal>"),
+            frame.replace("fcc-terminal", "FCC-TERMINAL"),
+            "</fcc-terminal:old>",
+        )
+        for (raw in bad) for (size in 1..raw.length) {
+            val scanner = DeepSeekTerminalScanner(8_192)
+            val output = raw.chunked(size).joinToString("") { scanner.accept(it) } + scanner.finish()
+            assertEquals("", output)
+        }
+    }
+
     @Test fun leavesCodeAndQuotedExamplesAsText() {
         val examples = listOf("Exemplo $frame", "> $frame", "```\n$frame\n```")
         for (example in examples) {

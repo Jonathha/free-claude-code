@@ -63,19 +63,39 @@ internal suspend fun DeepSeekWebBridge.finishDeepSeekTurn(reqId: String) {
                     id
                 }
                 if (chatId != null && (pending.expectedChatId == null || pending.expectedChatId == chatId)) {
-                    val saved = chatSessions.put(
-                        pending.key,
-                        DeepSeekWebChatSessions.Entry(
-                            chatId, pending.modelId, pending.accountKey, pending.investigationSeen, pending.customizationApplied,
-                            pending.effortGuideSeen, pending.instructionHashes,
-                        ),
+                    val entry = DeepSeekWebChatSessions.Entry(
+                        chatId, pending.modelId, pending.accountKey, pending.investigationSeen, pending.customizationApplied,
+                        pending.effortGuideSeen, pending.instructionHashes,
+                        systemKey = pending.systemKey.takeIf { pending.scope != null },
                     )
+                    val saved = chatSessions.putConfirmed(pending.scope, pending.key, entry)
                     if (!saved) logBuffer.warn("DeepSeek-Web", "Falha ao persistir a associação do chat.")
                     pending.localRun?.let { run ->
                         run.confirmedRequestKey = pending.key
                         run.confirmedSystemKey = pending.systemKey
                         run.confirmedChatId = chatId
+                        run.confirmedModelId = pending.modelId
+                        run.confirmedAccountKey = pending.accountKey
                         run.unconfirmedSubmission = false
+                        run.authorizedCompactionGeneration = null
+                        // The durable transcript omits ephemeral memory calls and their results.
+                        // Associate its exact completed prefix with this same confirmed remote chat.
+                        run.completedHistoryWriter = { messages ->
+                            val scope = pending.scope
+                            val system = pending.systemKey
+                            if (scope != null && system != null && DeepSeekWebLocalRuns.isActive(run) &&
+                                run.confirmedRequestKey == pending.key &&
+                                DeepSeekWebFingerprint.sha256Hex(configStore.current().deepseekWebToken) == pending.accountKey &&
+                                chatSessions.latest(scope, pending.modelId, pending.accountKey)?.confirmedKey == pending.key) {
+                                val turns = deepSeekWebTurns(kotlinx.serialization.json.JsonObject(mapOf(
+                                    "messages" to kotlinx.serialization.json.JsonArray(messages))))
+                                if (turns.lastOrNull()?.first == "assistant") {
+                                    val key = DeepSeekWebFingerprint.chain(system, turns).last()
+                                    if (!chatSessions.putConfirmed(scope, key, entry))
+                                        logBuffer.warn("DeepSeek-Web", "Falha ao persistir o prefixo concluído.")
+                                }
+                            }
+                        }
                     }
                     val link = pending.messageLink
                     val hash = link?.promptHash

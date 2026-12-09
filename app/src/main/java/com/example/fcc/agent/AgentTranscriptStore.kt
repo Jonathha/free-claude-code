@@ -73,7 +73,7 @@ class AgentTranscriptStore(private val file: File, private val redactor: SecretR
             put("anchor", anchor)
             if (prefix != null) put("history_prefix", prefix)
             put("covered_tool_ids", JsonArray(covered.map { JsonPrimitive(it) }))
-            put("messages", redactElement(JsonArray(messages), redactor.snapshot()))
+            put("messages", JsonArray(redactTranscriptMessages(messages, redactor.snapshot())))
         }
         val atomic = AtomicFile(target)
         val stream = atomic.startWrite()
@@ -86,6 +86,9 @@ class AgentTranscriptStore(private val file: File, private val redactor: SecretR
         }
     }
 }
+
+internal fun redactTranscriptMessages(messages: List<JsonObject>, redactor: (String) -> String): List<JsonObject> =
+    messages.map { redactElement(it, redactor).jsonObject }
 
 private fun redactElement(element: JsonElement, redactor: (String) -> String): JsonElement = when (element) {
     is JsonObject -> JsonObject(element.mapValues { redactElement(it.value, redactor) })

@@ -26,6 +26,11 @@ internal suspend fun DeepSeekWebBridge.handleDeepSeekFirstEvent(
         )
     }
     is DeepSeekStreamEvent.Error -> {
+        if (!firstEvent.isAuthError && localRun?.isEdit == false &&
+            com.example.fcc.agent.isContextLimitError(firstEvent.message)) {
+            localRun.unconfirmedSubmission = false
+            if (pendingTurn?.messageLink?.run === localRun) localRun.firstRequestStarted = false
+        }
         cleanupRequest(reqId)
         val code = deepSeekErrorHttpStatus(firstEvent)
         AttemptResult.HttpError(code, firstEvent.message)

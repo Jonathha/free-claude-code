@@ -37,6 +37,7 @@ internal suspend fun AgentOrchestratorEngine.compactActiveConversation(
     val estimated = estimate(conversation)
     val trigger = inputLimit - minOf(4_000, inputLimit / 12)
     if (!force && estimated <= trigger) return false
+    logBuffer.info("Agent", "Compactação: estimativa=$estimated, gatilho=$trigger, motivo=${if (force) "limite do provedor" else "orçamento local"}.")
 
     val retain = (inputLimit / (if (force) 10 else 5)).coerceIn(2_000, 24_000)
     val split = compactionSplit(conversation, literalUser, retain)

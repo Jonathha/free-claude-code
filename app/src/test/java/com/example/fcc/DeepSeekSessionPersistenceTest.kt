@@ -58,6 +58,45 @@ class DeepSeekSessionPersistenceTest {
         } finally { file.delete() }
     }
 
+    @Test fun completedMemoryFreePrefixKeepsTheSameRemoteChatAfterReopening() {
+        val file = Files.createTempFile("deepseek-confirmed-prefix", ".bin").toFile()
+        try {
+            val scope = "scope"
+            val system = "agent"
+            val raw = kotlinx.serialization.json.Json.parseToJsonElement("""[
+                {"role":"user","content":"pedido"},
+                {"role":"assistant","content":[{"type":"tool_use","id":"mem","name":"search_memory","input":{"query":"projeto"}}]},
+                {"role":"user","content":[{"type":"tool_result","tool_use_id":"mem","content":"nota privada"}]},
+                {"role":"assistant","content":"resposta"}
+            ]""").let { it as kotlinx.serialization.json.JsonArray }.map { it as kotlinx.serialization.json.JsonObject }
+            fun turns(messages: List<kotlinx.serialization.json.JsonObject>) =
+                com.example.fcc.auth.deepSeekWebTurns(kotlinx.serialization.json.JsonObject(mapOf("messages" to kotlinx.serialization.json.JsonArray(messages))))
+            val requestKey = DeepSeekWebFingerprint.chain(system, turns(raw.dropLast(1))).last()
+            val durable = turns(com.example.fcc.agent.withoutProjectMemoryTools(raw))
+            assertEquals(listOf(u("pedido"), a("resposta")), durable)
+            val completedKey = DeepSeekWebFingerprint.chain(system, durable).last()
+            val entry = DeepSeekWebChatSessions.Entry("same-chat", "model", "account", systemKey = system)
+            val disk = DeepSeekWebSessionDisk(file)
+            val sessions = DeepSeekWebChatSessions(disk = disk)
+            assertEquals(true, sessions.putConfirmed(scope, requestKey, entry))
+            assertEquals(true, sessions.putConfirmed(scope, completedKey, entry))
+            val restored = DeepSeekWebChatSessions(disk = disk)
+            val latest = requireNotNull(restored.latest(scope, "model", "account"))
+            assertEquals(completedKey, latest.confirmedKey)
+            assertEquals(system, latest.systemKey)
+            val next = durable + u("continuar")
+            val hashes = DeepSeekWebFingerprint.chain(system, next)
+            val follow = requireNotNull(restored.find(hashes, next, "model", "account"))
+            assertEquals("same-chat", follow.chatId)
+            assertEquals(listOf(u("continuar")), follow.newTurns)
+            assertEquals(completedKey, follow.matchedKey)
+            assertEquals(follow, restored.fromConfirmed(latest, hashes, next))
+            assertNull(restored.fromConfirmed(latest, DeepSeekWebFingerprint.chain("other", next), next))
+            assertNull(restored.latest(scope, "model", "other-account"))
+            assertNull(restored.latest("other-scope", "model", "account"))
+        } finally { file.delete() }
+    }
+
     @Test fun legacySessionsAreRestoredWithoutAssumingInstructionsWereSent() {
         val file = Files.createTempFile("deepseek-legacy-session", ".bin").toFile()
         try {

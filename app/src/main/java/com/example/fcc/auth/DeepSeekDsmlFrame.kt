@@ -13,10 +13,13 @@ internal object DeepSeekDsmlFrame {
     private val invokeEnd = Regex("""</｜｜DSML｜｜[ \t]*invoke[ \t]*>""")
     private val callsEnd = Regex("""</｜｜DSML｜｜[ \t]*calls[ \t]*>""")
 
-    fun isMarker(text: String): Boolean = text == MARKER || text == CLOSE_MARKER
-    fun couldStart(text: String): Boolean = MARKER.startsWith(text) || CLOSE_MARKER.startsWith(text)
+    // ASCII variants are reserved for filtering only. decode() still requires the exact
+    // supported Unicode protocol, so a variant cannot acquire execution permission.
+    private val reservedMarkers = listOf(MARKER, CLOSE_MARKER, "<|DSML|", "</|DSML|", "<||DSML||", "</||DSML||")
+    fun isMarker(text: String): Boolean = text in reservedMarkers
+    fun couldStart(text: String): Boolean = reservedMarkers.any { it.startsWith(text) }
     fun isPartialMarker(text: String): Boolean =
-        (text.startsWith("<｜") || text.startsWith("</｜")) && couldStart(text)
+        (text.startsWith("<｜") || text.startsWith("</｜") || text.startsWith("<|") || text.startsWith("</|")) && couldStart(text)
 
     fun decode(text: String, maxLength: Int): JsonObject? {
         if (text.length > maxLength) return null

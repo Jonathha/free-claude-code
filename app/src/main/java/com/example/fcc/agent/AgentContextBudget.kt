@@ -21,8 +21,8 @@ private fun inputBudget(cfg: FccConfig, target: ModelTarget): Int {
         ?.toIntOrNull()?.takeIf { it >= 16_384 }
     val model = target.modelId.lowercase()
     val total = when {
-        target.providerId in setOf("openai", "openai_api") -> minOf(configured ?: 123_000, 123_000)
-        target.providerId == "deepseek_web" -> minOf(configured ?: 60_000, 60_000)
+        target.providerId in setOf("openai", "openai_api") -> minOf(configured ?: 300_000, 300_000)
+        target.providerId == "deepseek_web" -> minOf(configured ?: 300_000, 300_000)
         configured != null -> configured
         target.providerId == "anthropic" && model.startsWith("claude-") -> 200_000
         target.providerId == "gemini" && (model.startsWith("gemini-2.") || model.startsWith("gemini-3")) -> 1_000_000

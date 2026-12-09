@@ -66,10 +66,55 @@ internal fun parseDeepSeekHistory(raw: String, chatId: String): List<DeepSeekHis
 internal fun deepSeekHistoryPublicText(text: String): String {
     val parser = AgentPublicActivityParser()
     val visible = StringBuilder()
-    parser.accept(text, { visible.append(it) }, {})
+    val scanner = DeepSeekTerminalScanner(DeepSeekWebTerminal.MAX_FRAME_LENGTH, historyOnly = true)
+    parser.accept(scanner.accept(stripInternalHistoryRecords(text)), { visible.append(it) }, {})
+    parser.accept(scanner.finish(), { visible.append(it) }, {})
     parser.finish({ visible.append(it) }, {})
     return visible.toString()
 }
+
+private val INTERNAL_HISTORY_RECORDS = listOf("[tool:", "[REGISTRO INTERNO]", "[FCC_PENDING_TOOL]", "[FCC_SESSION_SCOPE:")
+private val INTERNAL_HISTORY_ENVELOPES = listOf("[Resultado da ferramenta]", "[MEMÓRIA INTERNA DE CONTINUIDADE", "[Instruções]", "[Histórico da conversa]")
+private val INTERNAL_HISTORY_FENCE = Regex("""^ {0,3}(`{3,}|~{3,})(.*)$""")
+
+/** Only stored, non-executing synthetic records are filtered here; ordinary code stays literal. */
+private fun stripInternalHistoryRecords(text: String): String {
+    if ((INTERNAL_HISTORY_RECORDS + INTERNAL_HISTORY_ENVELOPES).none { text.contains(it, ignoreCase = true) }) return text
+    return buildString(text.length) {
+        var start = 0
+        var fence: String? = null
+        var envelope = false
+        while (start < text.length) {
+            val newline = text.indexOf('\n', start)
+            val end = if (newline < 0) text.length else newline + 1
+            val line = text.substring(start, end)
+            val trimmed = line.trim()
+            val marker = INTERNAL_HISTORY_FENCE.matchEntire(line.trimEnd('\r', '\n'))
+            val publicBoundary = trimmed.equals("[[FCC_FINAL]]", true) ||
+                trimmed.equals("[[FCC_UPDATE]]", true) || trimmed.equals("[[FCC_WORK_BEGIN]]", true)
+            if (envelope && publicBoundary) envelope = false
+            if (!envelope && fence == null && INTERNAL_HISTORY_ENVELOPES.any { trimmed.startsWith(it, true) }) envelope = true
+            val internal = fence == null && INTERNAL_HISTORY_RECORDS.any { trimmed.startsWith(it, true) }
+            if (!envelope && !internal) {
+                append(line)
+                if (marker != null) {
+                    val token = marker.groupValues[1]
+                    val current = fence
+                    if (current == null) fence = token
+                    else if (token.first() == current.first() && token.length >= current.length && marker.groupValues[2].isBlank()) fence = null
+                }
+            }
+            start = end
+        }
+    }
+}
+
+internal fun containsDeepSeekInternalHistory(text: String): Boolean =
+    listOf("<fcc-terminal", "</fcc-terminal", "DSML", "[[FCC_", "[FCC_PENDING_TOOL]",
+        "[FCC_SESSION_SCOPE:", "[tool:", "[REGISTRO INTERNO]", "[MEMÓRIA INTERNA DE CONTINUIDADE",
+        "[Instruções]", "[Resultado da ferramenta]", "[Histórico da conversa]").any {
+        text.contains(it, ignoreCase = true)
+    }
 
 private fun deepSeekHistoryVisibleText(text: String): String =
     parseResearchCitations(deepSeekHistoryPublicText(text)).text.trim()
@@ -93,9 +138,6 @@ internal fun deepSeekHistorySuffix(
     val tail = branch.drop(anchors.single() + 2)
     if (tail.size % 2 != 0 || tail.any { !it.finished || !it.textOnly || it.text.isBlank() }) return null
     // Never import internal tool protocol or instruction blocks as user-visible messages.
-    if (tail.any { it.text.contains("<fcc-terminal:") || it.text.contains("DSML") ||
-            it.text.contains("[[FCC_ACTIVITY", ignoreCase = true) ||
-            it.text.contains("[[FCC_WORK", ignoreCase = true) || it.text.contains("[[FCC_FINAL", ignoreCase = true) || it.text.startsWith("[Instruções]") ||
-            it.text.startsWith("[Resultado da ferramenta]") }) return null
+    if (tail.any { containsDeepSeekInternalHistory(it.text) }) return null
     return tail
 }

@@ -17,6 +17,7 @@ internal data class DeepSeekWebPendingTurn(
     val expectedChatId: String? = null,
     val promptHash: String? = null,
     val instructionHashes: Map<String, String> = emptyMap(),
+    val scope: String? = null,
 )
 
 internal object DeepSeekWebFingerprint {
@@ -64,6 +65,8 @@ internal class DeepSeekWebChatSessions(
         val investigationSeen: Boolean = false, val customizationApplied: Boolean = false,
         val effortGuideSeen: Boolean = false,
         val instructionHashes: Map<String, String> = emptyMap(),
+        val systemKey: String? = null,
+        val confirmedKey: String? = null,
     )
 
     data class Continuation(
@@ -71,6 +74,7 @@ internal class DeepSeekWebChatSessions(
         val investigationSeen: Boolean = false, val customizationApplied: Boolean = false,
         val effortGuideSeen: Boolean = false,
         val instructionHashes: Map<String, String> = emptyMap(),
+        val matchedKey: String? = null,
     )
 
     private val entries = object : LinkedHashMap<String, Entry>(16, 0.75f, true) {
@@ -122,7 +126,7 @@ internal class DeepSeekWebChatSessions(
                 entries.remove(hashes[k])
                 disk?.save(entries)
             }
-            return Continuation(entry.chatId, fresh.toList(), entry.investigationSeen, entry.customizationApplied, entry.effortGuideSeen, entry.instructionHashes)
+            return Continuation(entry.chatId, fresh.toList(), entry.investigationSeen, entry.customizationApplied, entry.effortGuideSeen, entry.instructionHashes, hashes[k])
         }
         return null
     }
@@ -134,6 +138,33 @@ internal class DeepSeekWebChatSessions(
     @Synchronized
     fun put(key: String, entry: Entry): Boolean {
         entries[key] = entry
+        return disk?.save(entries) ?: true
+    }
+
+    private fun scopeKey(scope: String, modelId: String, accountKey: String): String =
+        DeepSeekWebFingerprint.sha256Hex("fcc-confirmed-scope:$scope:$modelId:$accountKey")
+
+    @Synchronized
+    fun latest(scope: String, modelId: String, accountKey: String): Entry? =
+        exact(scopeKey(scope, modelId, accountKey), modelId, accountKey)
+
+    /** The scope receipt can outlive its duplicate prefix entry in the bounded cache. */
+    fun fromConfirmed(entry: Entry, hashes: List<String>, turns: List<DeepSeekTurn>): Continuation? {
+        val key = entry.confirmedKey ?: return null
+        if (turns.size < 2 || hashes.size != turns.size + 1 || turns.last().first != "user") return null
+        val k = hashes.indexOf(key)
+        if (k !in 1 until turns.size) return null
+        val start = if (turns[k].first == "assistant") k + 1 else k
+        if (start >= turns.size) return null
+        return Continuation(entry.chatId, turns.subList(start, turns.size).toList(), entry.investigationSeen,
+            entry.customizationApplied, entry.effortGuideSeen, entry.instructionHashes, key)
+    }
+
+    @Synchronized
+    fun putConfirmed(scope: String?, key: String, entry: Entry): Boolean {
+        val confirmed = entry.copy(confirmedKey = key)
+        entries[key] = confirmed
+        if (scope != null) entries[scopeKey(scope, entry.modelId, entry.accountKey)] = confirmed
         return disk?.save(entries) ?: true
     }
 

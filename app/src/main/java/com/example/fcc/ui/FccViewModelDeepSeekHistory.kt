@@ -7,6 +7,7 @@ import com.example.fcc.auth.DeepSeekWebFingerprint
 import com.example.fcc.auth.DeepSeekWebChatSessions
 import com.example.fcc.auth.DeepSeekWebMessageLink
 import com.example.fcc.auth.deepSeekHistoryPublicText
+import com.example.fcc.auth.deepSeekMemoryEpoch
 import com.example.fcc.auth.deepSeekHistorySuffix
 import com.example.fcc.auth.deepSeekWebPromptHash
 import com.example.fcc.auth.deepSeekWebTurns
@@ -76,8 +77,12 @@ private suspend fun FccViewModelChatTurn.readMergedDeepSeekHistory(
         it.accountKey == account && it.userTextHash == DeepSeekWebFingerprint.sha256Hex(user.text.trim())
     } ?: return@withContext null
     if (answer.modelLabel != link.modelId) return@withContext null
+    val scope = previous.lastOrNull { it.editScope != null }?.editScope ?: convId
+    val epoch = runCatching { runtime.projectMemory.epoch() }.getOrNull() ?: return@withContext null
     if (!bridge.requestMutex.tryLock()) return@withContext null
     try {
+        val latest = bridge.chatSessions.latest(scope, link.modelId, account)
+        if (latest != null && (latest.chatId != link.chatId || deepSeekMemoryEpoch(latest.systemKey) != epoch)) return@withContext null
         val branch = runtime.webAuthManager.readDeepSeekHistory(link.chatId, token) ?: return@withContext null
         currentCoroutineContext().ensureActive()
         fun localId(remoteId: Long) =
@@ -111,7 +116,6 @@ private suspend fun FccViewModelChatTurn.readMergedDeepSeekHistory(
         val existing = previous.mapTo(HashSet()) { it.id }
         if (additions.any { it.id in existing }) return@withContext null
         val merged = restoredPrevious + additions
-        val scope = merged.lastOrNull { it.editScope != null }?.editScope ?: convId
         val activityRoot = File(getApplication<android.app.Application>().filesDir, "agent_workspaces/$convId/internal/activities")
         fun requestFor(messages: List<ChatUiMessage>) = buildJsonObject {
             put("system", "## [IDENTIDADE E FLUXO DO AGENTE]\n[FCC_SESSION_SCOPE:$scope]")
@@ -123,10 +127,14 @@ private suspend fun FccViewModelChatTurn.readMergedDeepSeekHistory(
             }))
         }
         val prior = requestFor(previous)
-        val priorHashes = DeepSeekWebFingerprint.chain(deepSeekWebSystemKey(prior), deepSeekWebTurns(prior))
-        val entry = priorHashes.asReversed().firstNotNullOfOrNull { hash ->
+        val priorHashes = DeepSeekWebFingerprint.chain(deepSeekWebSystemKey(prior, epoch), deepSeekWebTurns(prior))
+        val entry = latest ?: priorHashes.asReversed().firstNotNullOfOrNull { hash ->
             bridge.chatSessions.exact(hash, link.modelId, account)?.takeIf { it.chatId == link.chatId }
         } ?: DeepSeekWebChatSessions.Entry(link.chatId, link.modelId, account)
+        val request = requestFor(merged)
+        val systemKey = deepSeekWebSystemKey(request, epoch)
+        // Rebuilding the UI history cannot silently replace a compacted transcript.
+        if (latest?.systemKey != null && latest.systemKey != systemKey) return@withContext null
         currentCoroutineContext().ensureActive()
         for (message in additions.filter { it.role == "user" }) {
             val saved = bridge.messageLinks.save(convId, message.id, DeepSeekWebMessageLink(
@@ -135,9 +143,8 @@ private suspend fun FccViewModelChatTurn.readMergedDeepSeekHistory(
             ))
             if (!saved) return@withContext null
         }
-        val request = requestFor(merged)
-        val hashes = DeepSeekWebFingerprint.chain(deepSeekWebSystemKey(request), deepSeekWebTurns(request))
-        if (!bridge.chatSessions.put(hashes.last(), entry)) return@withContext null
+        val hashes = DeepSeekWebFingerprint.chain(systemKey, deepSeekWebTurns(request))
+        if (!bridge.chatSessions.putConfirmed(scope, hashes.last(), entry.copy(systemKey = systemKey))) return@withContext null
         if (config.value.deepseekWebToken != token) return@withContext null
         merged
     } catch (cancelled: CancellationException) {

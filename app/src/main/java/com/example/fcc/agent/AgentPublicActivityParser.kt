@@ -12,6 +12,14 @@ internal class AgentPublicActivityParser {
         private set
     var isUpdate = false
         private set
+    var hasExplicitFinal = false
+        private set
+    private var hasActivity = false
+
+    // A plain paragraph after work is provisionally intermediate until an explicit final
+    // marker or a confirmed end of the response. This is presentation state, not a retry rule.
+    fun isIntermediateText(deepSeek: Boolean): Boolean =
+        isUpdate || (deepSeek && (hasWorkProtocol || hasActivity) && !hasExplicitFinal)
     var needsContinuation = false
         private set
     var hasWorkProtocol = false
@@ -61,7 +69,7 @@ internal class AgentPublicActivityParser {
                 } else if (value.length > MAX_LENGTH) {
                     if (isReserved(candidate)) {
                         flushText()
-                        if (isWorkBegin(candidate)) { inWork = true; isUpdate = false; needsContinuation = true; hasWorkProtocol = true; fence = null }
+                        if (isWorkBegin(candidate)) { inWork = true; isUpdate = false; hasExplicitFinal = false; needsContinuation = true; hasWorkProtocol = true; fence = null }
                         discardLine = true
                     } else output.append(value)
                     pending.clear()
@@ -112,10 +120,13 @@ internal class AgentPublicActivityParser {
                          onDone: () -> Unit, onRemainder: (String) -> Unit) {
         val command = line.trimEnd()
         when {
-            command.startsWith(CREATE, ignoreCase = true) -> title(command, CREATE)?.let(onActivity)
+            command.startsWith(CREATE, ignoreCase = true) -> title(command, CREATE)?.let {
+                hasActivity = true
+                onActivity(it)
+            }
             command.startsWith(UPDATE, ignoreCase = true) -> title(command, UPDATE)?.let(onUpdate)
             command.equals("[[FCC_ACTIVITY_DONE]]", ignoreCase = true) -> onDone()
-            isWorkBegin(command) -> { inWork = true; isUpdate = false; needsContinuation = true; hasWorkProtocol = true; fence = null }
+            isWorkBegin(command) -> { inWork = true; isUpdate = false; hasExplicitFinal = false; needsContinuation = true; hasWorkProtocol = true; fence = null }
             command.startsWith(END, ignoreCase = true) || command.startsWith(FINAL, ignoreCase = true) ||
                 command.startsWith(PUBLIC_UPDATE, ignoreCase = true) -> {
                 val marker = when {
@@ -126,6 +137,8 @@ internal class AgentPublicActivityParser {
                 if (inWork) { inWork = false; onDone() }
                 hasWorkProtocol = true
                 isUpdate = marker == PUBLIC_UPDATE
+                if (marker == FINAL) hasExplicitFinal = true
+                else if (marker == PUBLIC_UPDATE) hasExplicitFinal = false
                 // A final marker alone is not an answer; wait for actual visible text.
                 if (isUpdate || marker == FINAL) needsContinuation = true
                 command.substring(marker.length).trimStart(' ', '\t').takeIf { it.isNotEmpty() }?.let(onRemainder)

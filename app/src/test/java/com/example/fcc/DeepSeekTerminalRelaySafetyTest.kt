@@ -81,6 +81,21 @@ class DeepSeekTerminalRelaySafetyTest {
         assertFalse(events.contains("\"type\":\"tool_use\""))
     }
 
+    @Test fun localChatWithoutToolsStillHidesAnUnauthorizedFrame() = runTest {
+        val events = mutableListOf<String>()
+        val relay = DeepSeekWebSseRelay("deepseek_web") { events += it }
+        relay.hideNativeThinking = true
+        val frame = "<fcc-terminal:old-request>{\"command\":\"pwd\"}</fcc-terminal>"
+        for (chunk in frame.chunked(3)) {
+            val json = buildJsonObject { put("p", "response/content"); put("v", chunk) }
+            relay.onSseLine("data: $json")
+        }
+        relay.finish(allowTerminalCall = true)
+        assertFalse(relay.collectedText.contains("pwd"))
+        assertFalse(relay.collectedText.contains("fcc-terminal"))
+        assertFalse(events.any { it.contains("\"type\":\"tool_use\"") })
+    }
+
     @Test fun quotedExampleStaysPlainTextWithoutExecution() = runTest {
         val raw = """Exemplo de sintaxe: <fcc-terminal:$id>{"command":"pwd"}</fcc-terminal>"""
         val (events, visible) = relayFor(raw, true)

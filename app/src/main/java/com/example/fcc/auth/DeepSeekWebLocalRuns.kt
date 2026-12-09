@@ -12,6 +12,9 @@ internal class DeepSeekWebLocalRun(
     val legacyUnambiguous: Boolean,
     val previousUserMessageId: String? = null,
     val previousUnconfirmedDeepSeek: Boolean = false,
+    val memoryEpoch: Long? = null,
+    val previousUserText: String? = null,
+    val previousAnswerText: String? = null,
 ) {
     @Volatile var firstRequestStarted = false
     @Volatile var remoteEditConfirmed = false
@@ -21,6 +24,10 @@ internal class DeepSeekWebLocalRun(
     @Volatile var confirmedRequestKey: String? = null
     @Volatile var confirmedSystemKey: String? = null
     @Volatile var confirmedChatId: String? = null
+    @Volatile var confirmedModelId: String? = null
+    @Volatile var confirmedAccountKey: String? = null
+    @Volatile var authorizedCompactionGeneration: String? = null
+    @Volatile var completedHistoryWriter: ((List<JsonObject>) -> Unit)? = null
     val isEdit: Boolean get() = originalScope != null
 }
 

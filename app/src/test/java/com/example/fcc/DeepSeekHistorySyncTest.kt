@@ -39,9 +39,26 @@ class DeepSeekHistorySyncTest {
         val original = base[1].copy(text = "[[FCC_ACTIVITY: Analisando]]\nOi!")
         assertEquals(pc, suffix(listOf(base[0], original) + pc))
         assertNull(suffix(base + pc.dropLast(1) + pc.last().copy(text = "<fcc-terminal:example>")))
-        for (marker in listOf("[[fcc_work_begin]]", "[[FCC_WORK_END]]", "[[fcc_activity_update: teste]]", "[[FCC_FINAL]]")) {
+        for (marker in listOf("[[fcc_work_begin]]", "[[FCC_WORK_END]]", "[[fcc_activity_update: teste]]", "[[FCC_FINAL]]", "[[FCC_UPDATE]]", "[tool:read_file {}]", "[FCC_PENDING_TOOL]", "[MEMÓRIA INTERNA DE CONTINUIDADE teste]", "[Instruções]")) {
             assertNull(suffix(base + pc.dropLast(1) + pc.last().copy(text = marker + "\nNotas")))
         }
+    }
+
+    @Test fun publicHistoryProjectionHidesActualToolFramesAndWorkNotes() {
+        val frame = "<fcc-terminal:old-request>{\"command\":\"pwd\"}</fcc-terminal>"
+        val raw = "[[FCC_WORK_BEGIN]]\n[[FCC_ACTIVITY: Preparando]]\nnota interna\n[[FCC_ACTIVITY_DONE]]\n" +
+            "[[FCC_WORK_END]]\n[[FCC_UPDATE]]\nVou conferir.\n$frame\n"
+        val visible = com.example.fcc.auth.deepSeekHistoryPublicText(raw)
+        assertEquals("Vou conferir.\n\n", visible)
+        assertFalse(visible.contains("FCC_"))
+        assertFalse(visible.contains("pwd"))
+        val literal = "Exemplo de sintaxe: $frame"
+        assertEquals(literal, com.example.fcc.auth.deepSeekHistoryPublicText(literal))
+        val records = "Antes\n[tool:read_file {}]\n[Resultado da ferramenta]\nJSON interno\n[[FCC_FINAL]]\nDepois"
+        assertEquals("Antes\nDepois", com.example.fcc.auth.deepSeekHistoryPublicText(records))
+        val dsml = "Antes\n<｜｜DSML｜｜calls>\n<｜｜DSML｜｜invoke name=\"web_search\">\n</｜｜DSML｜｜invoke>\n</｜｜DSML｜｜calls>\n[[FCC_FINAL]]\nDepois"
+        assertEquals("Antes\n\nDepois", com.example.fcc.auth.deepSeekHistoryPublicText(dsml))
+        assertNull(suffix(base + pc.dropLast(1) + pc.last().copy(text = "[[FCC_UPDATE]]\nVou continuar.")))
     }
 
     @Test fun appCitationMarkersDoNotInvalidateTheCleanLocalAnchor() {
