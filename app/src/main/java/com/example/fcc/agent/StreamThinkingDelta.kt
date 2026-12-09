@@ -16,7 +16,7 @@ internal fun StreamAccumulator.applyThinkingDelta(index: Int, delta: JsonObject)
             block.isPublicSummary = true
         if (block.isPublicSummary && errorMessage == null &&
             chunk.any { it == '\n' || it == '.' || it == '!' || it == '?' })
-            reportNativePublicActivity(block.buffer.toString(), complete = false)
+            reportNativePublicActivity(block, complete = false)
     }
     publishDelta(AgentPhase.PLANNING_STEP, turnThinking.length)
 }

@@ -1,6 +1,26 @@
 package com.example.fcc.agent
 
-internal class AgentPublicActivityParser {
+internal class AgentPublicActivityParser(
+    pendingFoci: Collection<String> = emptyList(),
+) {
+    private val unresolved = pendingFoci.toMutableSet()
+    val pendingPublicFoci: List<String> get() = unresolved.toList()
+    private var currentFocus: String? = null
+    private var currentFocusHasNote = false
+
+    private fun emitText(text: String, onText: (String) -> Unit, onWork: (String) -> Unit) {
+        if (inWork) {
+            if (currentFocus != null && text.isNotBlank()) currentFocusHasNote = true
+            onWork(text)
+        } else if (isUpdate || unresolved.isEmpty()) {
+            if (!isUpdate && text.isNotBlank()) needsContinuation = false
+            onText(text)
+        } else {
+            // A declared pending focus must be resolved before final text is published.
+            needsContinuation = true
+        }
+    }
+
     private val pending = StringBuilder()
     private val lineHead = StringBuilder()
     private var lineStart = true
@@ -33,8 +53,7 @@ internal class AgentPublicActivityParser {
         fun flushText() {
             if (output.isEmpty()) return
             val text = output.toString()
-            if (!inWork && !isUpdate && text.isNotBlank()) needsContinuation = false
-            (if (inWork) onWork else onText)(text)
+            emitText(text, onText, onWork)
             output.clear()
         }
         for (char in chunk) {
@@ -98,10 +117,9 @@ internal class AgentPublicActivityParser {
         if (pending.isNotEmpty()) {
             val value = pending.toString()
             val line = value.trimStart(' ', '\t').removeSuffix("\r")
-            if (isReserved(line)) dispatch(line, onActivity, onUpdate, onDone) { (if (inWork) onWork else onText)(it) }
+            if (isReserved(line)) dispatch(line, onActivity, onUpdate, onDone) { emitText(it, onText, onWork) }
             else if (!line.startsWith("[[FCC_", ignoreCase = true)) {
-                if (!inWork && !isUpdate && value.isNotBlank()) needsContinuation = false
-                (if (inWork) onWork else onText)(value)
+                emitText(value, onText, onWork)
             }
         }
         pending.clear()
@@ -120,12 +138,22 @@ internal class AgentPublicActivityParser {
                          onDone: () -> Unit, onRemainder: (String) -> Unit) {
         val command = line.trimEnd()
         when {
+            command.startsWith(NEXT, ignoreCase = true) -> {
+                if (inWork) title(command, NEXT)?.let { unresolved.add(it) }
+            }
             command.startsWith(CREATE, ignoreCase = true) -> title(command, CREATE)?.let {
                 hasActivity = true
+                currentFocus = it.takeIf { inWork }
+                currentFocusHasNote = false
                 onActivity(it)
             }
             command.startsWith(UPDATE, ignoreCase = true) -> title(command, UPDATE)?.let(onUpdate)
-            command.equals("[[FCC_ACTIVITY_DONE]]", ignoreCase = true) -> onDone()
+            command.equals("[[FCC_ACTIVITY_DONE]]", ignoreCase = true) -> {
+                if (inWork && currentFocusHasNote) currentFocus?.let { unresolved.remove(it) }
+                currentFocus = null
+                currentFocusHasNote = false
+                onDone()
+            }
             isWorkBegin(command) -> { inWork = true; isUpdate = false; hasExplicitFinal = false; needsContinuation = true; hasWorkProtocol = true; fence = null }
             command.startsWith(END, ignoreCase = true) || command.startsWith(FINAL, ignoreCase = true) ||
                 command.startsWith(PUBLIC_UPDATE, ignoreCase = true) -> {
@@ -134,7 +162,7 @@ internal class AgentPublicActivityParser {
                     command.startsWith(FINAL, ignoreCase = true) -> FINAL
                     else -> PUBLIC_UPDATE
                 }
-                if (inWork) { inWork = false; onDone() }
+                if (inWork) { inWork = false; currentFocus = null; currentFocusHasNote = false; onDone() }
                 hasWorkProtocol = true
                 isUpdate = marker == PUBLIC_UPDATE
                 if (marker == FINAL) hasExplicitFinal = true
@@ -175,6 +203,7 @@ internal class AgentPublicActivityParser {
 
     private companion object {
         const val CREATE = "[[FCC_ACTIVITY:"
+        const val NEXT = "[[FCC_ACTIVITY_NEXT:"
         const val UPDATE = "[[FCC_ACTIVITY_UPDATE:"
         const val END = "[[FCC_WORK_END]]"
         const val FINAL = "[[FCC_FINAL]]"

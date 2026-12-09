@@ -8,4 +8,5 @@ internal data class StreamActiveBlock(
     val buffer: StringBuilder = StringBuilder(),
     val signature: StringBuilder = StringBuilder(),
     var isPublicSummary: Boolean = false,
+    var nativeHeadingCount: Int = 0,
 )

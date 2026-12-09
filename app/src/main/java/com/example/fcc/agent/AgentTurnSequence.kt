@@ -111,13 +111,13 @@ internal suspend fun AgentOrchestratorEngine.runTurnSequence(
                         error = "O modelo não concluiu o trabalho após as tentativas de retomada.")
                 }
                 intermediateContinuations++
-                appendContinuationPrompt(conversation, forceFinal = true)
+                appendContinuationPrompt(conversation, forceFinal = true, pendingPublicFoci = state.pendingPublicFoci)
                 state.checkpoint(conversation)
             }
             is TurnStep.ContinueTokens -> {
                 if (repairing) return state.emit(AgentPhase.FAILED, finished = true, error = DEEPSEEK_TOOL_FORMAT_FAILURE)
                 maxTokensContinuations++
-                appendContinuationPrompt(conversation, forceFinal = step.internalWork)
+                appendContinuationPrompt(conversation, forceFinal = step.internalWork, pendingPublicFoci = state.pendingPublicFoci)
                 state.checkpoint(conversation)
             }
             TurnStep.Completed -> {

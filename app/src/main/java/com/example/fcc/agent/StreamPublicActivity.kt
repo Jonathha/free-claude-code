@@ -20,14 +20,24 @@ internal fun StreamAccumulator.reportPublicActivity(raw: String) {
     emitProgress(AgentPhase.PLANNING_STEP, title)
 }
 
-internal fun StreamAccumulator.reportNativePublicActivity(raw: String, complete: Boolean = true) {
-    val title = nativePublicActivityTitle(raw, complete)
-    if (title.isBlank()) return
-    if (activePublicActivityId == null) {
+internal fun StreamAccumulator.reportNativePublicActivity(block: StreamActiveBlock, complete: Boolean = true) {
+    // Do not reinterpret an explicitly model-authored stage using provider summary text.
+    if (activePublicActivityId != null && activePublicActivityId != nativePublicActivityId) return
+    val raw = block.buffer.toString()
+    val headings = nativePublicActivityHeadings(raw, complete)
+    if (headings.isNotEmpty()) {
+        for (index in block.nativeHeadingCount until headings.size) {
+            val title = headings[index]
+            if (index == 0 && activePublicActivityId != null) updatePublicActivity(title)
+            else reportPublicActivity(title)
+            nativePublicActivityId = activePublicActivityId
+        }
+        block.nativeHeadingCount = headings.size
+    } else if (activePublicActivityId == null) {
+        val title = nativePublicActivityTitle(raw, complete)
+        if (title.isBlank()) return
         reportPublicActivity(title)
         nativePublicActivityId = activePublicActivityId
-    } else if (activePublicActivityId == nativePublicActivityId) {
-        updatePublicActivity(title)
     }
 }
 

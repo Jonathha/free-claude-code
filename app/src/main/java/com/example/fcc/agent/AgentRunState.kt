@@ -23,6 +23,7 @@ internal class AgentRunState(
     fun archive(messages: List<kotlinx.serialization.json.JsonObject>) = saveArchive(withoutProjectMemoryTools(messages))
     val research = ResearchSourceRegistry()
     val publicActivityCarry = DeepSeekPublicActivityCarry()
+    var pendingPublicFoci: List<String> = emptyList()
     val visibleText = StringBuilder()
     val thinkingText = StringBuilder()
     val steps = mutableListOf<AgentStepRecord>()

@@ -13,4 +13,5 @@ internal data class StreamTurnOutcome(
     val targetRef: String? = null,
     val contextLimitTargetRef: String? = null,
     val nativeResearch: kotlinx.serialization.json.JsonArray = kotlinx.serialization.json.JsonArray(emptyList()),
+    val pendingPublicFoci: List<String> = emptyList(),
 )

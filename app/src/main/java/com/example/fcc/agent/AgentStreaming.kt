@@ -13,6 +13,7 @@ internal suspend fun AgentOrchestratorEngine.streamSingleModelCall(
     thinkingText: StringBuilder,
     steps: MutableList<AgentStepRecord>,
     publicActivityCarry: DeepSeekPublicActivityCarry? = null,
+    pendingPublicFoci: List<String> = emptyList(),
     emitProgress: (AgentPhase, String) -> Unit,
 ): StreamTurnOutcome {
     val url = endpointUrlProvider()
@@ -24,7 +25,7 @@ internal suspend fun AgentOrchestratorEngine.streamSingleModelCall(
         if (!currentCoroutineContext().isActive || cancelledFlag.get()) {
             throw CancellationException("Execução cancelada")
         }
-        val accumulator = StreamAccumulator(toolExecutor, visibleText, thinkingText, steps, emitProgress, publicActivityCarry)
+        val accumulator = StreamAccumulator(toolExecutor, visibleText, thinkingText, steps, emitProgress, publicActivityCarry, pendingPublicFoci)
         when (val result = executeStreamAttempt(request, accumulator, attempt, maxRetries)) {
             is StreamAttemptResult.Completed -> return result.outcome
             is StreamAttemptResult.Retry -> lastError = result.error

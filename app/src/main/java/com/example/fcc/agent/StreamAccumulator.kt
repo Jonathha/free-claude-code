@@ -13,13 +13,14 @@ internal class StreamAccumulator(
     val steps: MutableList<AgentStepRecord>,
     val emitProgress: (AgentPhase, String) -> Unit,
     private val publicActivityCarry: DeepSeekPublicActivityCarry? = null,
+    pendingPublicFoci: List<String> = emptyList(),
 ) {
     private var receivedMessageStart = false
     private var nativeResearch = JsonArray(emptyList())
     private var deepSeekPublicProgress = false
     internal val canCarryDeepSeekActivity: Boolean get() = deepSeekPublicProgress && publicActivityCarry != null
     val initialStepCount = steps.size
-    val publicActivityParser = AgentPublicActivityParser()
+    val publicActivityParser = AgentPublicActivityParser(pendingPublicFoci)
     var activePublicActivityId: String? = null
     var nativePublicActivityId: String? = null
     val nativeThinkingBlocks = mutableListOf<JsonObject>()
@@ -98,7 +99,8 @@ internal class StreamAccumulator(
         nativeThinkingBlocks = nativeThinkingBlocks.toList(),
         protocolText = if (publicActivityParser.hasWorkProtocol)
             toolExecutor.secretRedactor.redact(turnProtocolText.toString()) else null,
-        needsContinuation = publicActivityParser.needsContinuation,
+        needsContinuation = publicActivityParser.needsContinuation || publicActivityParser.pendingPublicFoci.isNotEmpty(),
+        pendingPublicFoci = publicActivityParser.pendingPublicFoci.map(toolExecutor.secretRedactor.snapshot()),
         toolCalls = if (errorMessage != null) emptyList() else toolCalls,
         stopReason = stopReason,
         errorMessage = errorMessage,

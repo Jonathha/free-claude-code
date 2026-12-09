@@ -58,6 +58,7 @@ internal suspend fun AgentOrchestratorEngine.runSingleAgentTurn(
             thinkingText = state.thinkingText,
             steps = state.steps,
             publicActivityCarry = state.publicActivityCarry,
+            pendingPublicFoci = state.pendingPublicFoci,
             emitProgress = { phase, label -> state.emit(phase, label) },
         )
     }
@@ -90,6 +91,7 @@ internal suspend fun AgentOrchestratorEngine.runSingleAgentTurn(
     state.research.collectNative(turnOutcome.nativeResearch)
     appendAssistantTurn(conversation, turnOutcome)
     if (turnOutcome.stopReason == DEEPSEEK_TOOL_FORMAT_REJECTED) return TurnStep.RepairDeepSeekToolFormat
+    state.pendingPublicFoci = turnOutcome.pendingPublicFoci
     if (turnOutcome.toolCalls.isNotEmpty()) {
         return TurnStep.ToolCalls(turnOutcome.toolCalls)
     }
