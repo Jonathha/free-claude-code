@@ -12,7 +12,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 @Composable
 internal fun PreviewWebView(
     html: String, artifactId: String, reloadNonce: Int, currentLoadState: () -> PreviewLoadState,
-    onLoadState: (PreviewLoadState) -> Unit, onError: (String) -> Unit, onWebView: (WebView) -> Unit,
+    onLoadState: (PreviewLoadState) -> Unit, onError: (String) -> Unit,
     modifier: Modifier,
 ) {
     AndroidView(
@@ -28,7 +28,7 @@ internal fun PreviewWebView(
                 settings.cacheMode = WebSettings.LOAD_NO_CACHE
                 webChromeClient = createPreviewWebChromeClient(currentLoadState, onLoadState)
                 webViewClient = createPreviewWebViewClient(currentLoadState, onLoadState, onError)
-                onWebView(this)
+                tag = "$artifactId:$reloadNonce"
                 onLoadState(PreviewLoadState.LOADING)
                 loadDataWithBaseURL("https://preview.local/", html, "text/html", "UTF-8", null)
             }
@@ -41,6 +41,8 @@ internal fun PreviewWebView(
                 view.loadDataWithBaseURL("https://preview.local/", html, "text/html", "UTF-8", null)
             }
         },
+        onReset = null,
+        onRelease = ::releasePreviewWebView,
         modifier = modifier.fillMaxSize(),
     )
 }

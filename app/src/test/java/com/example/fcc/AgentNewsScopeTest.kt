@@ -29,6 +29,14 @@ class AgentNewsScopeTest {
         assertTrue(matchesNewsSiteScope(aggregator, domains))
     }
 
+    @Test fun directFallbackPreservesExplicitPublisherScope() {
+        assertEquals(3, directNewsFeeds(emptySet()).size)
+        assertEquals("Agência Brasil", directNewsFeeds(setOf("agenciabrasil.ebc.com.br")).single().second)
+        assertEquals("BBC News", directNewsFeeds(setOf("bbc.com")).single().second)
+        assertTrue(directNewsFeeds(setOf("tecmundo.com.br")).isEmpty())
+        assertTrue(directNewsFeeds(setOf("bbc.com.example.org")).isEmpty())
+    }
+
     @Test fun bothPromptPhasesPreserveExplicitScopeAndDefaultToGlobalResearch() {
         for (prompt in listOf(buildAgentInitialResearchCue(), buildAgentResearchPrompt())) {
             assertTrue(prompt.contains("pesquise o mundo por padrão"))

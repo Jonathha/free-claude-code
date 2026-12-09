@@ -45,7 +45,7 @@ internal fun LocalToolExecutor.executePublishPreview(args: JsonObject): ToolExec
             )
             ToolExecutionResult(
                 ok = true,
-                output = "Prévia '$title' publicada com sucesso em ${outFile.absolutePath} (${outFile.length()} bytes). O cartão clicável já está disponível para o usuário.",
+                output = "Prévia '$title' publicada com sucesso em ${outFile.absolutePath} (${outFile.length()} bytes). O cartão será exibido quando a resposta for concluída.",
                 stepTitle = "Publicou $title",
                 stepDetail = safeName,
                 previewArtifact = artifact,

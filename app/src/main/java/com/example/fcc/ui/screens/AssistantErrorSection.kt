@@ -17,9 +17,12 @@ import androidx.compose.ui.unit.dp
 import com.example.fcc.ui.ChatUiMessage
 import com.example.ui.theme.LocalFccColors
 
+private fun isProviderChallenge(error: String): Boolean =
+    error.contains("CHALLENGE_REQUIRED", ignoreCase = true)
+
 internal fun isWebAccountConnectionError(error: String): Boolean {
     val message = error.trim().lowercase()
-    return message == "missing credential for openai. configure an api key in providers." ||
+    return isProviderChallenge(error) || message == "missing credential for openai. configure an api key in providers." ||
         message == "missing credential for deepseek_web. configure an api key in providers." ||
         message.startsWith("sessão chatgpt exige autenticação") ||
         message.startsWith("sessão deepseek web exige autenticação") ||
@@ -48,7 +51,7 @@ internal fun AssistantErrorSection(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
-                text = error,
+                text = if (isProviderChallenge(error)) "O provedor exige uma verificação. Abra a conta correspondente e conclua a verificação oficial antes de continuar." else error,
                 style = MaterialTheme.typography.bodyMedium,
                 color = colors.error,
             )
@@ -57,7 +60,7 @@ internal fun AssistantErrorSection(
                     onClick = onConnectAccount,
                     modifier = Modifier.heightIn(min = 44.dp),
                 ) {
-                    Text("Conectar ChatGPT ou DeepSeek")
+                    Text(if (isProviderChallenge(error)) "Abrir conta" else "Conectar ChatGPT ou DeepSeek")
                 }
             }
         }

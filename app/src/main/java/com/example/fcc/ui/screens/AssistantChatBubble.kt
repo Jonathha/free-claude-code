@@ -185,14 +185,12 @@ internal fun AssistantChatBubble(
                 CompositionLocalProvider(LocalResearchCitations provides presentation) {
                     AssistantTimelineSection(message = message, onOpenSummary = onOpenSummary)
                 }
-                AssistantPreviewSection(message = message, onOpenPreview = onOpenPreview)
             }
             AssistantErrorSection(message = message, onConnectAccount = onConnectAccount)
         } else {
             val waitingFirstToken = message.isStreaming &&
                 message.text.isEmpty() &&
-                message.agentSteps.isEmpty() &&
-                message.previewArtifacts.isEmpty()
+                message.agentSteps.isEmpty()
             if (waitingFirstToken) {
                 AgentBackgroundStatusBar(
                     steps = emptyList(), activePhase = message.activePhase,
@@ -200,10 +198,10 @@ internal fun AssistantChatBubble(
                     isStreaming = true, onClick = onOpenSummary,
                 )
             }
+            AssistantPreviewSection(message = message, onOpenPreview = onOpenPreview)
             CompositionLocalProvider(LocalResearchCitations provides presentation) {
                 AssistantTimelineSection(message = message, onOpenSummary = onOpenSummary)
             }
-            AssistantPreviewSection(message = message, onOpenPreview = onOpenPreview)
             if (!message.isStreaming && message.text.isNotBlank()) {
                 AssistantResponseActions(
                     message = message,

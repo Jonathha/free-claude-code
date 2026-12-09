@@ -14,9 +14,9 @@ import com.example.ui.theme.LocalFccColors
 
 @Composable
 internal fun PreviewDialogLayout(
-    artifact: PreviewArtifactRecord, html: String, loadState: PreviewLoadState, errorDetail: String, reloadNonce: Int,
+    artifact: PreviewArtifactRecord, html: String?, loadState: PreviewLoadState, errorDetail: String, reloadNonce: Int,
     onLoadState: (PreviewLoadState) -> Unit, onError: (String) -> Unit, onReload: () -> Unit,
-    onWebView: (android.webkit.WebView) -> Unit, currentLoadState: () -> PreviewLoadState,
+    currentLoadState: () -> PreviewLoadState,
     onDismiss: () -> Unit, onOpenBrowser: () -> Unit,
 ) {
     val colors = LocalFccColors.current
@@ -27,7 +27,7 @@ internal fun PreviewDialogLayout(
                 HorizontalDivider(color = colors.line)
                 PreviewContentPane(
                     html, artifact.id, loadState, errorDetail, reloadNonce, onLoadState, onError, onReload,
-                    onWebView, currentLoadState, Modifier.weight(1f),
+                    currentLoadState, Modifier.weight(1f),
                 )
             }
         }

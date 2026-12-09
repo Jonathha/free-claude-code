@@ -40,6 +40,7 @@ internal fun diagnosticCategory(raw: String, tag: String = ""): String? {
         .find(text)?.groupValues?.get(1)
     val deepSeek = tag.equals("DeepSeek-Web", ignoreCase = true) || "deepseek_web/" in text
     val cause = if (deepSeek) deepSeekDiagnosticCause(text) else null
+    if ("challenge_required" in text) return if (status == null) "Verificação exigida pelo provedor" else "HTTP $status | Verificação exigida pelo provedor"
     if (status != null) return if (cause == null) "HTTP " + status else "HTTP " + status + " | " + cause
     if (cause != null) return cause
     return when {

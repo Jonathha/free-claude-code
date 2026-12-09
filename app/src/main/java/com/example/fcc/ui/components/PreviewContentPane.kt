@@ -12,14 +12,13 @@ import com.example.ui.theme.LocalFccColors
 
 @Composable
 internal fun PreviewContentPane(
-    html: String, artifactId: String, loadState: PreviewLoadState, errorDetail: String, reloadNonce: Int,
+    html: String?, artifactId: String, loadState: PreviewLoadState, errorDetail: String, reloadNonce: Int,
     onLoadState: (PreviewLoadState) -> Unit, onError: (String) -> Unit, onReload: () -> Unit,
-    onWebView: (android.webkit.WebView) -> Unit, currentLoadState: () -> PreviewLoadState,
+    currentLoadState: () -> PreviewLoadState,
     modifier: Modifier,
 ) {
     Box(modifier.fillMaxWidth().background(LocalFccColors.current.panel)) {
-        if (html.isBlank()) PreviewFailedView("Conteúdo da prévia indisponível.", onReload)
-        else PreviewWebView(html, artifactId, reloadNonce, currentLoadState, onLoadState, onError, onWebView, Modifier.fillMaxSize())
+        if (!html.isNullOrBlank()) PreviewWebView(html, artifactId, reloadNonce, currentLoadState, onLoadState, onError, Modifier.fillMaxSize())
         AnimatedVisibility(
             visible = loadState in setOf(PreviewLoadState.INITIALIZING, PreviewLoadState.LOADING, PreviewLoadState.PROCESSING),
             enter = fadeIn(tween(120)), exit = fadeOut(tween(220)),

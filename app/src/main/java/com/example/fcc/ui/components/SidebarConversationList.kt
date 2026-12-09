@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -48,6 +49,8 @@ internal fun ColumnScope.SidebarConversationList(
             )
         }
     } else {
+        val placementAnimation = remember { spring<androidx.compose.ui.unit.IntOffset>(stiffness = 500f) }
+        val removalAnimation = remember { tween<Float>(140) }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val rowWidth = (maxWidth - 20.dp).coerceAtLeast(0.dp)
             LazyColumn(
@@ -70,8 +73,8 @@ internal fun ColumnScope.SidebarConversationList(
                         onDelete = { onDelete(conv.id) },
                         modifier = Modifier.animateItem(
                             fadeInSpec = null,
-                            placementSpec = spring(stiffness = 500f),
-                            fadeOutSpec = tween(140),
+                            placementSpec = placementAnimation,
+                            fadeOutSpec = removalAnimation,
                         ),
                     )
                 }

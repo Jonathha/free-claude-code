@@ -17,6 +17,23 @@ class AssistantTimelineTest {
         AgentStepRecord(title = title, textOffset = offset)
 
     @Test
+    fun previewAppearsOnlyAfterSuccessfulResponse() {
+        val complete = ChatUiMessage(role = "assistant", text = "Pronto.",
+            previewArtifacts = listOf(com.example.fcc.agent.PreviewArtifactRecord(title = "Site", filePath = "site.html")),
+            activePhase = com.example.fcc.agent.AgentPhase.COMPLETED)
+        fun visible(message: ChatUiMessage) = com.example.fcc.ui.screens.shouldShowAssistantPreview(message)
+        assertTrue(visible(complete))
+        assertTrue(visible(complete.copy(activePhase = com.example.fcc.agent.AgentPhase.IDLE)))
+        assertTrue(!visible(complete.copy(isStreaming = true)))
+        assertTrue(!visible(complete.copy(isError = true)))
+        assertTrue(!visible(complete.copy(activePhase = com.example.fcc.agent.AgentPhase.CANCELLED)))
+        assertTrue(!visible(complete.copy(activePhase = com.example.fcc.agent.AgentPhase.FAILED)))
+        assertTrue(!visible(complete.copy(activePhase = com.example.fcc.agent.AgentPhase.STREAMING_FINAL)))
+        assertTrue(!visible(complete.copy(text = "")))
+        assertTrue(!visible(complete.copy(previewArtifacts = emptyList())))
+    }
+
+    @Test
     fun publicActivityIsNotRestoredAsAToolResult() {
         val text = "Resposta completa."
         val message = ChatUiMessage(role = "assistant", text = text, agentSteps = listOf(

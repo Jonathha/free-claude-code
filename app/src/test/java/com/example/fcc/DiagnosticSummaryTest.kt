@@ -11,6 +11,12 @@ class DiagnosticSummaryTest {
         assertEquals("HTTP 429", diagnosticCategory("HTTP 429 authorization=private-value"))
     }
 
+    @Test fun challengeIsCategorizedWithoutRawProviderPayload() {
+        assertEquals("Verificação exigida pelo provedor", diagnosticCategory("CHALLENGE_REQUIRED private-value", "DeepSeek-Web"))
+        assertEquals("HTTP 403 | Verificação exigida pelo provedor",
+            diagnosticCategory("HTTP 403 CHALLENGE_REQUIRED private-value", "DeepSeek-Web"))
+    }
+
     @Test fun deepSeekKeepsSpecificCauseWithoutProviderPayload() {
         assertEquals("Campo de mensagem ausente ou ambíguo",
             diagnosticCategory("DeepSeek Web: campo de mensagem ausente ou ambíguo.", "DeepSeek-Web"))
