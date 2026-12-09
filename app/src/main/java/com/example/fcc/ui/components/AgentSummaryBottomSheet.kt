@@ -140,12 +140,10 @@ fun AgentSummaryBottomSheet(
                 else animateTo(if (expanded) full else half)
             }
             LaunchedEffect(closeRequested) { if (closeRequested) dismiss() }
-            LaunchedEffect(window, density, progress) {
+            LaunchedEffect(window, screen, half, density) {
                 val dialogWindow = window ?: return@LaunchedEffect
-                snapshotFlow {
-                    ((screen - progress.floatValue) / (screen - half).coerceAtLeast(1f)).coerceIn(0f, 1f)
-                }.collect { fraction ->
-                    dialogWindow.updateSummaryBackdrop(fraction, with(density) { 12.dp.roundToPx() })
+                snapshotFlow { progress.floatValue <= half }.collect { visible ->
+                    dialogWindow.updateSummaryBackdrop(if (visible) 1f else 0f, with(density) { 12.dp.roundToPx() })
                 }
             }
 
@@ -181,9 +179,8 @@ fun AgentSummaryBottomSheet(
                     // Resize the content between the expanded and half anchors. Below half,
                     // retain the half viewport so the scroll owner survives until the finger lifts.
                     // The window clips the portion of the sheet that moves offscreen.
-                    val visiblePx = (screen - progress.floatValue).coerceAtLeast(screen - half)
                     Column(Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top)
-                        .height(with(density) { visiblePx.toDp() })
+                        .height(with(density) { (screen - full).toDp() })
                         .testTag("agent_summary_sheet").semantics { paneTitle = "Resumo" }
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
                         .padding(bottom = 16.dp)) {

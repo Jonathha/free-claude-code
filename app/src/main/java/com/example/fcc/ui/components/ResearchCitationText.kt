@@ -94,7 +94,7 @@ internal fun ResearchCitationText(
                 val fixed = (35 + if (count != null) 4 else 0).dp
                 val width = (fixed + site.width.toDp() + (count?.width ?: 0).toDp())
                     .coerceIn(54.dp, 164.dp)
-                val height = maxOf(13.dp, site.height.toDp(), (count?.height ?: 0).toDp()) + 4.dp
+                val height = maxOf(13.dp, site.height.toDp(), (count?.height ?: 0).toDp()) + 10.dp
                 Placeholder(width.toSp(), height.toSp(), PlaceholderVerticalAlign.TextCenter)
             }
         }
@@ -108,11 +108,11 @@ internal fun ResearchCitationText(
                     shape = CircleShape,
                     color = colors.panel,
                     border = BorderStroke(1.dp, colors.lineStrong),
-                    modifier = Modifier.padding(horizontal = 3.dp, vertical = 2.dp)
+                    modifier = Modifier.padding(horizontal = 3.dp, vertical = 1.dp)
                         .testTag("response_inline_citation"),
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 6.dp),
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {

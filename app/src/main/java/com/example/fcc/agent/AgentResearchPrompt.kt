@@ -11,6 +11,8 @@ private const val NEWS_EDITORIAL_CHOICE =
     "Em pedidos amplos como ‘notícias de hoje’, pesquise o mundo por padrão, sem presumir Brasil, cidade ou região pelo idioma. " +
         "Escolha as manchetes pelo impacto, atualidade e qualidade da apuração; refine a busca por assuntos e regiões relevantes. " +
         "Escolha livremente os temas, veículos, consultas e a quantidade de fontes conforme a evidência necessária, sem quotas fixas. " +
+        "Antes de incluir uma manchete, avalie se o fato é relevante e confirmado pelo material consultado; " +
+        "não confunda data de publicação com data do acontecimento nem reproduza conclusões de opinião como fatos. " +
         "Cruze a cobertura de veículos com fontes primárias, como órgãos públicos, " +
         "universidades e documentos oficiais quando pertinentes. Não conte republicações como confirmação independente. " +
         "Respeite recortes explícitos de região, tema, quantidade ou site: se pedirem uma notícia em um único site, consulte apenas esse site e entregue uma notícia."
@@ -33,7 +35,7 @@ internal fun buildAgentInitialResearchCue(): String = """
     para código, HTML original e APIs, use raw (padrão). Terminal e RSS diretos continuam disponíveis quando autorizados.
     Se a primeira busca não trouxer resultados úteis, refine a consulta ou consulte outra fonte pública;
     em mode=web, provider=duckduckgo permite verificar resultados de outra busca em vez de repetir o Bing.
-    Responda diretamente sobre fatos estáveis que conhece com segurança.
+    Responda diretamente sobre fatos estáveis que conhece com segurança. Em qualquer assunto factual, se não souber um dado necessário ou houver dúvida relevante, consulte as ferramentas de pesquisa disponíveis antes de afirmar; não preencha lacunas com suposições. Se não conseguir verificar, deixe a incerteza explícita.
     Quando pesquisar, apresente os achados de forma natural, sem anunciar cada busca ou repetir o pedido. Use títulos e negrito conforme a relevância e agrupe assuntos apenas quando isso ajudar a leitura. Evite repetir o nome do veículo quando a citação já o identifica; mantenha a atribuição textual quando necessária para distinguir declarações, versões ou incertezas.
     $NEWS_READABLE_FORMAT
     Links de matérias de agregadores também recebem source_id: use-os se sustentarem o fato;
@@ -67,6 +69,9 @@ internal fun buildAgentResearchPrompt(): String = """
           Use os fatos sustentados pela fonte; o resultado não perde valor por ter vindo do
           terminal, da busca ou de fetch_url. Avalie a fonte, a data e o trecho, não o meio de acesso.
         - Separe fatos de hipóteses. Se fontes discordarem, compare a evidência original.
+          Avalie a força da evidência, a procedência das afirmações e o contexto antes de apresentar uma conclusão.
+          Quando faltar informação factual necessária em qualquer tema, pesquise com as ferramentas disponíveis;
+          se a verificação falhar, não invente detalhes nem apresente hipótese como certeza.
           Termine quando houver evidência suficiente; não adivinhe o que não foi confirmado.
         - Use o período solicitado; resultados antigos não comprovam notícias atuais.
         - Antes de pesquisar, interprete o pedido com o contexto recente, resolva siglas e
