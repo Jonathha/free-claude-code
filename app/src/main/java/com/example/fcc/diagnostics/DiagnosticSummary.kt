@@ -5,16 +5,31 @@ internal fun exceptionSummary(error: Throwable): String {
     var current: Throwable? = error
     repeat(3) {
         val cause = current ?: return@repeat
-        parts += cause.javaClass.name + ": " + frameSummary(cause.stackTrace)
+        val category = cause.message?.let { diagnosticCategory(it) }
+        parts += cause.javaClass.name + category?.let { " | $it" }.orEmpty() +
+            ": " + frameSummary(cause.stackTrace)
         current = cause.cause.takeUnless { it === cause }
     }
     return parts.joinToString(" | Causa: ")
 }
 
-internal fun frameSummary(frames: Array<StackTraceElement>): String =
-    frames.take(14).joinToString(" ← ") {
-        it.className + "." + it.methodName + ":" + it.lineNumber
-    }
+private fun StackTraceElement.diagnosticLocation(): String =
+    className + "." + methodName + " (" + (fileName ?: "arquivo indisponível") +
+        if (lineNumber >= 0) ":$lineNumber)" else ")"
+
+internal fun frameSummary(frames: Array<StackTraceElement>): String {
+    val first = frames.take(14)
+    val appFrame = frames.firstOrNull { it.className.startsWith("com.example.fcc.") }
+    val selected = if (appFrame != null && appFrame !in first) listOf(appFrame) + first else first
+    return selected.joinToString(" ← ") { it.diagnosticLocation() }
+}
+
+internal fun diagnosticOrigin(frames: Array<StackTraceElement>): String? =
+    frames.firstOrNull {
+        it.className.startsWith("com.example.fcc.") &&
+            !it.className.startsWith("com.example.fcc.diagnostics.") &&
+            !it.className.startsWith("com.example.fcc.proxy.ProxyLogBuffer")
+    }?.diagnosticLocation()
 
 private val statusPattern = Regex("\\b(?:http(?:/\\d(?:\\.\\d)?)?\\s+|status[=: ]+)([45]\\d\\d)\\b")
 
@@ -41,6 +56,20 @@ internal fun diagnosticCategory(raw: String, tag: String = ""): String? {
 }
 
 private fun deepSeekDiagnosticCause(text: String): String? = when {
+    "a última solicitação ainda não foi confirmada" in text -> "Solicitação anterior sem confirmação"
+    "não foi possível associar a próxima etapa" in text -> "Prefixo confirmado divergiu da continuação"
+    "continuidade do deepseek web não confirmada" in text -> "Vínculo de continuidade não confirmado"
+    "sessão original da ferramenta não está disponível" in text -> "Sessão original da ferramenta indisponível"
+    "edição deepseek sem confirmação" in text -> "Edição remota não confirmada"
+    "não foi possível associar com segurança a mensagem" in text -> "Alvo da edição não confirmado"
+    "contexto da memória foi removido" in text -> "Contexto de memória alterado"
+    "contexto original da mensagem não está disponível" in text -> "Contexto original indisponível"
+    "não foi possível reformular a chamada" in text -> "Reformulação não associada à sessão"
+    "não foi possível continuar o chat editado" in text -> "Continuidade da edição não confirmada"
+    "continuando chat existente" in text -> "Continuação da conversa existente"
+    "iniciando sessão:" in text -> "Preparação de sessão"
+    "continuidade legada confirmada" in text || "conclusão confirmada no histórico" in text -> "Histórico remoto confirmado"
+    "falha ao persistir a associação" in text || "falha ao persistir o prefixo" in text -> "Falha na persistência da continuidade"
     "campo de mensagem ausente ou ambíguo" in text ||
         "não exibiu o campo de mensagem" in text -> "Campo de mensagem ausente ou ambíguo"
     "conteúdo ou botão de envio não confirmado" in text ||

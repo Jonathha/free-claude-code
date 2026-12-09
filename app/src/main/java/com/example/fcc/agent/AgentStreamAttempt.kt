@@ -50,6 +50,7 @@ internal suspend fun AgentOrchestratorEngine.executeStreamAttempt(
         if (cancelledFlag.get() || !currentCoroutineContext().isActive) {
             throw CancellationException("Execução cancelada", ioe)
         }
+        com.example.fcc.diagnostics.DiagnosticLog.exception("Agent-Stream", ioe)
         if (attempt < maxRetries && accumulator.turnText.isEmpty() &&
             accumulator.turnThinking.isEmpty() && accumulator.turnWorkNotes.isEmpty() &&
             accumulator.activeBlocks.isEmpty() && accumulator.toolCalls.isEmpty() &&

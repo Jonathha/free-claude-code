@@ -82,6 +82,11 @@ internal suspend fun AgentOrchestratorEngine.runSingleAgentTurn(
     }
     val error = turnOutcome.errorMessage
     if (error != null) {
+        val category = com.example.fcc.diagnostics.diagnosticCategory(error,
+            if (turnOutcome.targetRef?.startsWith("deepseek_web/") == true) "DeepSeek-Web" else "Agent")
+        com.example.fcc.diagnostics.DiagnosticLog.record("WARN", "Agent",
+            "Etapa do modelo interrompida | " + (category ?: "Falha na resposta do provedor") +
+                " | AgentSingleTurn.kt:runSingleAgentTurn")
         state.steps.indices.forEach { index ->
             if (state.steps[index].status == AgentStepStatus.RUNNING)
                 state.steps[index] = state.steps[index].copy(status = AgentStepStatus.ERROR)

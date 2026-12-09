@@ -59,6 +59,6 @@ internal object DiagnosticFiles {
         return files.flatMap { file ->
             runCatching { if (file.length() <= MAX_BYTES + MAX_LINE * 4) file.readLines() else emptyList() }
                 .getOrDefault(emptyList())
-        }.sorted().takeLast(200).asReversed()
+        }.sorted().takeLast(500).asReversed()
     }
 }

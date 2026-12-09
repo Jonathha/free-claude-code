@@ -53,7 +53,8 @@ internal object DiagnosticLog {
     fun record(level: String, source: String, detail: String) {
         val root = directory ?: return
         val at = System.currentTimeMillis()
-        val boundedDetail = detail.take(4096)
+        val thread = if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) "main" else "worker"
+        val boundedDetail = ("thread=$thread | " + detail.take(4000)).take(4096)
         writer.execute(LogWrite(level != "INFO") {
             runCatching {
                 val lost = dropped.getAndSet(0)
@@ -96,7 +97,10 @@ internal object DiagnosticLog {
             val category = diagnosticCategory(message, tag)
             if (level == "INFO" && category == null) return
             val source = tag.take(64).filter { it.isLetterOrDigit() || it in "_-." }
-            record(level, source.ifBlank { "Proxy" }, category ?: "Aviso/falha registrada pelo componente")
+            val origin = if (level == "INFO") null else diagnosticOrigin(Thread.currentThread().stackTrace)
+            record(level, source.ifBlank { "Proxy" },
+                (category ?: "Aviso/falha registrada pelo componente") +
+                    origin?.let { " | origem=$it" }.orEmpty())
         }
     }
 }

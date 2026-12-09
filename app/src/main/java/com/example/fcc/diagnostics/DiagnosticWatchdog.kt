@@ -41,12 +41,15 @@ internal object DiagnosticWatchdog {
         }
         val now = SystemClock.uptimeMillis()
         if (pending.compareAndSet(false, true)) {
+            val recovered = reported || shortStallReported
+            val elapsed = now - sentAt
             shortStallReported = false
             sentAt = now
             if (!main.post { pending.set(false) }) pending.set(false)
-            if (reported) {
+            if (recovered) {
                 reported = false
-                DiagnosticLog.record("INFO", "UI", "Thread principal voltou a responder")
+                DiagnosticLog.record("INFO", "UI",
+                    "Thread principal voltou a responder | intervalo observado ms=$elapsed | DiagnosticWatchdog.kt:checkHeartbeat")
             }
             return
         }
