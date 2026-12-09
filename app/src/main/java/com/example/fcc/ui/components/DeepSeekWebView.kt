@@ -47,6 +47,7 @@ internal fun DeepSeekWebView(
     modifier: Modifier,
     onProgress: (Int) -> Unit,
     onSessionReady: (token: String, label: String) -> Unit,
+    manualVerification: Boolean = false,
 ) {
     val colors = LocalFccColors.current
     val latestOnSessionReady by rememberUpdatedState(onSessionReady)
@@ -85,7 +86,7 @@ internal fun DeepSeekWebView(
                     settings.javaScriptCanOpenWindowsAutomatically = true
                     settings.mediaPlaybackRequiresUserGesture = false
                     settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
-                    addJavascriptInterface(
+                    if (!manualVerification) addJavascriptInterface(
                         object {
                             @JavascriptInterface
                             fun onSessionCaptured(token: String, label: String) {
@@ -119,7 +120,7 @@ internal fun DeepSeekWebView(
 
                         override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                             loadError = null
-                            if (isDeepSeekWebOrigin(url) && isDeepSeekWebOrigin(view?.url)) {
+                            if (!manualVerification && isDeepSeekWebOrigin(url) && isDeepSeekWebOrigin(view?.url)) {
                                 view?.evaluateJavascript(buildLoginWatchJs(), null)
                             }
                         }
@@ -131,7 +132,7 @@ internal fun DeepSeekWebView(
                         override fun onPageFinished(view: WebView?, url: String?) {
                             pageVisible = true
                             runCatching { CookieManager.getInstance().flush() }
-                            if (isDeepSeekWebOrigin(url) && isDeepSeekWebOrigin(view?.url)) {
+                            if (!manualVerification && isDeepSeekWebOrigin(url) && isDeepSeekWebOrigin(view?.url)) {
                                 view?.evaluateJavascript(buildLoginWatchJs(), null)
                             }
                         }

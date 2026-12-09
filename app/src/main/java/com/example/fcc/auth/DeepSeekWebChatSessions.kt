@@ -77,13 +77,13 @@ internal class DeepSeekWebChatSessions(
         val matchedKey: String? = null,
     )
 
-    private val entries = object : LinkedHashMap<String, Entry>(16, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, DeepSeekWebChatSessions.Entry>?): Boolean =
-            size > maxEntries
-    }
-
-    init {
-        disk?.load(maxEntries)?.forEach { (key, entry) -> entries[key] = entry }
+    private val entries: LinkedHashMap<String, Entry> by lazy {
+        object : LinkedHashMap<String, Entry>(16, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, DeepSeekWebChatSessions.Entry>?): Boolean =
+                size > maxEntries
+        }.apply {
+            disk?.load(maxEntries)?.forEach { (key, entry) -> put(key, entry) }
+        }
     }
 
     /**

@@ -1,13 +1,11 @@
 package com.example.fcc.ui.components
 
 import androidx.compose.animation.core.*
-import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
 import com.example.ui.theme.LocalFccColors
 import kotlin.math.abs
@@ -16,7 +14,7 @@ import kotlin.math.abs
 fun PulsingCoralDots(modifier: Modifier = Modifier) {
     val colors = LocalFccColors.current
     val transition = rememberInfiniteTransition(label = "agent_coral_dots")
-    val phase by transition.animateFloat(
+    val phase = transition.animateFloat(
         initialValue = 0f, targetValue = 3f,
         animationSpec = infiniteRepeatable(
             animation = tween(durationMillis = 1050, easing = FastOutSlowInEasing),
@@ -24,11 +22,13 @@ fun PulsingCoralDots(modifier: Modifier = Modifier) {
         ),
         label = "dots_wave",
     )
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
+    Canvas(modifier.size(width = 19.5.dp, height = 4.5.dp)) {
+        val radius = 2.25.dp.toPx()
+        val step = 7.5.dp.toPx()
         for (idx in 0 until 3) {
-            val distance = abs(phase - idx).coerceAtMost(1.5f)
+            val distance = abs(phase.value - idx).coerceAtMost(1.5f)
             val alpha = (1f - (distance / 1.5f) * 0.72f).coerceIn(0.26f, 1f)
-            Box(Modifier.size(4.5.dp).clip(CircleShape).background(colors.orange.copy(alpha = alpha)))
+            drawCircle(colors.orange.copy(alpha = alpha), radius, Offset(radius + step * idx, size.height / 2))
         }
     }
 }

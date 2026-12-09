@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -12,9 +13,15 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.fcc.ui.ChatUiMessage
+import com.example.fcc.ui.components.DeepSeekWebView
+import com.example.fcc.ui.components.WebConnectDialogFrame
 import com.example.ui.theme.LocalFccColors
 
 private fun isProviderChallenge(error: String): Boolean =
@@ -39,6 +46,32 @@ internal fun AssistantErrorSection(
 ) {
     val colors = LocalFccColors.current
     val error = message.streamErrorDetail ?: message.text
+    val deepSeekVerification = (isProviderChallenge(error) && message.modelLabel.contains("deepseek", ignoreCase = true)) ||
+        error.contains("Continuidade do DeepSeek Web não confirmada", ignoreCase = true)
+    var showVerification by remember(message.id) { mutableStateOf(false) }
+
+    if (showVerification) {
+        WebConnectDialogFrame(isFullWeb = true, onDismiss = { showVerification = false }) {
+            Column(Modifier.fillMaxSize()) {
+                Text(
+                    "Conclua a verificação na página oficial do DeepSeek, se solicitada. Fechar esta tela não confirma a verificação nem reenvia mensagens.",
+                    modifier = Modifier.padding(12.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.textStrong,
+                )
+                OutlinedButton(
+                    onClick = { showVerification = false },
+                    modifier = Modifier.padding(horizontal = 12.dp).heightIn(min = 44.dp),
+                ) { Text("Voltar à conversa") }
+                DeepSeekWebView(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    onProgress = {},
+                    onSessionReady = { _, _ -> },
+                    manualVerification = true,
+                )
+            }
+        }
+    }
 
     Surface(
         shape = RoundedCornerShape(14.dp),
@@ -55,12 +88,12 @@ internal fun AssistantErrorSection(
                 style = MaterialTheme.typography.bodyMedium,
                 color = colors.error,
             )
-            if (isWebAccountConnectionError(error)) {
+            if (deepSeekVerification || isWebAccountConnectionError(error)) {
                 OutlinedButton(
-                    onClick = onConnectAccount,
+                    onClick = if (deepSeekVerification) ({ showVerification = true }) else onConnectAccount,
                     modifier = Modifier.heightIn(min = 44.dp),
                 ) {
-                    Text(if (isProviderChallenge(error)) "Abrir conta" else "Conectar ChatGPT ou DeepSeek")
+                    Text(if (deepSeekVerification) "Abrir DeepSeek" else if (isProviderChallenge(error)) "Abrir conta" else "Conectar ChatGPT ou DeepSeek")
                 }
             }
         }

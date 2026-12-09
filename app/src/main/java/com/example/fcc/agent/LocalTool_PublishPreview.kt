@@ -5,9 +5,16 @@ import com.example.fcc.proxy.WireTranslators.jsonPrimitiveOrNull
 import com.example.fcc.agent.PreviewArtifactRecord
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import java.io.File
 import java.util.UUID
+
+internal fun previewFailure(reason: String, output: String, title: String = "Prévia inválida"): ToolExecutionResult {
+    com.example.fcc.diagnostics.DiagnosticLog.record("WARN", "Prévia",
+        "Publicação rejeitada | motivo=$reason | LocalTool_PublishPreview.kt:previewFailure")
+    return ToolExecutionResult(false, output, stepTitle = title)
+}
 
 internal fun LocalToolExecutor.executePublishPreview(args: JsonObject): ToolExecutionResult {
         val title = args["title"]?.jsonPrimitiveOrNull()?.contentOrNull?.trim().orEmpty()
@@ -15,12 +22,15 @@ internal fun LocalToolExecutor.executePublishPreview(args: JsonObject): ToolExec
         val html = args["html"]?.jsonPrimitiveOrNull()?.contentOrNull.orEmpty()
         val path = args["path"]?.jsonPrimitiveOrNull()?.contentOrNull?.trim().orEmpty()
         if (path.isNotEmpty()) {
-            if (args["html"]?.let { it != JsonNull } == true || args["filename"]?.let { it != JsonNull } == true)
-                return ToolExecutionResult(false, "Use somente title e path para publicar um arquivo existente, ou title e html com filename opcional para criar uma prévia.", stepTitle = "Prévia inválida")
+            fun hasValue(name: String): Boolean = args[name]?.let {
+                it != JsonNull && !(it is JsonPrimitive && it.isString && it.content.isBlank())
+            } == true
+            if (hasValue("html") || hasValue("filename"))
+                return previewFailure("ARGUMENTOS_CONFLITANTES", "Use somente title e path para publicar um arquivo existente, ou title e html com filename opcional para criar uma prévia.")
             return publishExistingPreview(title, path)
         }
         if (html.isBlank()) {
-            return ToolExecutionResult(false, "Erro de validação: 'html' não pode estar vazio.", stepTitle = "Prévia inválida")
+            return previewFailure("HTML_AUSENTE", "Erro de validação: 'html' não pode estar vazio.")
         }
         val rawName = args["filename"]?.jsonPrimitiveOrNull()?.contentOrNull?.trim().orEmpty()
             .ifBlank { "preview_${UUID.randomUUID().toString().take(8)}.html" }
@@ -30,7 +40,7 @@ internal fun LocalToolExecutor.executePublishPreview(args: JsonObject): ToolExec
         val previewDir = File(terminalBridge.workspaceDir, "previews").apply { mkdirs() }
         val outFile = File(previewDir, safeName)
         if (!terminalBridge.allowsWorkspacePath(outFile) || terminalBridge.isSensitivePath(outFile)) {
-            return ToolExecutionResult(false, "Caminho da prévia inválido.", stepTitle = "Prévia inválida")
+            return previewFailure("CAMINHO_INVALIDO", "Caminho da prévia inválido.")
         }
         return runCatching {
             synchronized(fileReadVersions) {
@@ -51,10 +61,6 @@ internal fun LocalToolExecutor.executePublishPreview(args: JsonObject): ToolExec
                 previewArtifact = artifact,
             )
         }.getOrElse { err ->
-            ToolExecutionResult(
-                ok = false,
-                output = "Falha ao salvar prévia: ${err.message}",
-                stepTitle = "Erro ao publicar prévia",
-            )
+            previewFailure("GRAVACAO_${err.javaClass.simpleName}", "Falha ao salvar prévia: ${err.message}", "Erro ao publicar prévia")
         }
     }

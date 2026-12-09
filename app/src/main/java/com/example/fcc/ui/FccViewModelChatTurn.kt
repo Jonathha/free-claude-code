@@ -114,7 +114,9 @@ open class FccViewModelChatTurn(application: Application) : FccViewModelChatApiM
                     val detail = answer.streamErrorDetail ?: answer.text
                     detail.startsWith(DEEPSEEK_PARTIAL_OUTPUT_ERROR_PREFIX) ||
                         detail.contains("Não foi possível confirmar a conclusão da resposta.") ||
-                        detail.contains(DEEPSEEK_UNCONFIRMED_SESSION_PREFIX)
+                        detail.contains(DEEPSEEK_UNCONFIRMED_SESSION_PREFIX) ||
+                        (answer.modelLabel.contains("deepseek", ignoreCase = true) &&
+                            detail.contains("CHALLENGE_REQUIRED", ignoreCase = true))
                 } == true
                 val localRun = DeepSeekWebLocalRun(
                     convId, userMsg.id, deepSeekWebUserText(currentMessage), originalText, originalScope,

@@ -286,7 +286,7 @@ object LocalToolRegistry {
             put("name", "publish_preview")
             put(
                 "description",
-                "Publica uma página HTML/CSS/JS autocontida como prévia interativa. Informe html para gerar uma nova prévia, ou path para publicar o arquivo HTML já salvo sem duplicá-lo."
+                "Publica uma página HTML/CSS/JS autocontida como prévia interativa. Para um arquivo HTML já salvo, informe apenas title e path, omitindo html e filename. Para criar uma nova prévia, informe title e html, com filename opcional, sem path."
             )
             put("input_schema", buildJsonObject {
                 put("type", "object")
