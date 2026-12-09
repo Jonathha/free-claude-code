@@ -15,6 +15,13 @@ private const val NEWS_EDITORIAL_CHOICE =
         "universidades e documentos oficiais quando pertinentes. Não conte republicações como confirmação independente. " +
         "Respeite recortes explícitos de região, tema, quantidade ou site: se pedirem uma notícia em um único site, consulte apenas esse site e entregue uma notícia."
 
+private const val NEWS_READABLE_FORMAT =
+    "Ao apresentar notícias, separe acontecimentos diferentes em parágrafos próprios, com uma linha em branco entre eles. " +
+        "Use títulos Markdown para grupos de assuntos quando ajudarem a leitura. " +
+        "Destaque fatos principais, acontecimentos, nomes e dados importantes com negrito Markdown (**texto**), com moderação. " +
+        "Não use itálico como substituto do negrito nem concentre notícias distintas no mesmo parágrafo. " +
+        "Mantenha as citações junto aos fatos correspondentes, após a pontuação, sem prejudicar a leitura."
+
 internal fun buildAgentInitialResearchCue(): String = """
     $AGENT_RESEARCH_HEADER
     Data local: ${agentResearchDate()}. Esta é a referência de hoje no fuso do dispositivo, não a data UTC do servidor ou da busca. Use-a para interpretar hoje, ontem e amanhã e converter horários das fontes antes de decidir a data do fato.
@@ -28,6 +35,7 @@ internal fun buildAgentInitialResearchCue(): String = """
     em mode=web, provider=duckduckgo permite verificar resultados de outra busca em vez de repetir o Bing.
     Responda diretamente sobre fatos estáveis que conhece com segurança.
     Quando pesquisar, apresente os achados de forma natural, sem anunciar cada busca ou repetir o pedido. Use títulos e negrito conforme a relevância e agrupe assuntos apenas quando isso ajudar a leitura. Evite repetir o nome do veículo quando a citação já o identifica; mantenha a atribuição textual quando necessária para distinguir declarações, versões ou incertezas.
+    $NEWS_READABLE_FORMAT
     Links de matérias de agregadores também recebem source_id: use-os se sustentarem o fato;
     prefira o endereço direto quando já disponível ou quando precisar ler a matéria, sem trocar a manchete por causa do link.
     $RESEARCH_CITATION_INSTRUCTION
@@ -98,5 +106,6 @@ internal fun buildAgentResearchPrompt(): String = """
           Se confirmar só parte, entregue as matérias verificadas e indique apenas o que faltou.
           Se nenhuma puder ser confirmada após a nova busca, explique a limitação concreta.
           Não invente datas, manchetes ou links.
+        - $NEWS_READABLE_FORMAT
         - Cite os source_id correspondentes no formato definido no bloco de pesquisa web; não invente referências. Aponte somente incertezas concretas.
     """.trimIndent()

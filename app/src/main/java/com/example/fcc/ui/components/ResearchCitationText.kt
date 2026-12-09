@@ -18,17 +18,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.fcc.agent.ResearchSource
 import com.example.fcc.agent.parseResearchCitations
 import com.example.ui.theme.FccSemanticColors
+import com.example.ui.theme.InterFontFamily
 
 internal data class ResearchCitationPresentation(
     val sources: Map<String, ResearchSource>,
@@ -74,18 +78,37 @@ internal fun ResearchCitationText(
         }
         annotated to entries
     }
-    val content = model.second.mapValues { (_, group) ->
+    val density = LocalDensity.current
+    val measurer = rememberTextMeasurer()
+    val siteStyle = TextStyle(fontFamily = InterFontFamily, fontWeight = FontWeight.Normal,
+        fontSize = 11.sp, lineHeight = 14.sp)
+    val countStyle = siteStyle.copy(fontSize = 10.sp)
+    val sizes = remember(model.second, density, measurer, siteStyle, countStyle) {
+        model.second.mapValues { (_, group) ->
+            val site = measurer.measure(AnnotatedString(group.first().siteName), siteStyle,
+                maxLines = 1, softWrap = false).size
+            val count = if (group.size > 1) measurer.measure(AnnotatedString("+${group.size - 1}"),
+                countStyle, maxLines = 1, softWrap = false).size else null
+            with(density) {
+                // Outer margin (6), inner padding (12), icon (13), gaps (4 each).
+                val fixed = (35 + if (count != null) 4 else 0).dp
+                val width = (fixed + site.width.toDp() + (count?.width ?: 0).toDp())
+                    .coerceIn(54.dp, 164.dp)
+                val height = maxOf(13.dp, site.height.toDp(), (count?.height ?: 0).toDp()) + 4.dp
+                Placeholder(width.toSp(), height.toSp(), PlaceholderVerticalAlign.TextCenter)
+            }
+        }
+    }
+    val content = model.second.mapValues { (key, group) ->
         val first = group.first()
-        val plus = if (group.size > 1) 22 else 0
-        val width = (34 + first.siteName.length.coerceAtMost(20) * 6 + plus).coerceIn(54, 164)
-        InlineTextContent(Placeholder(width.sp, 23.sp, PlaceholderVerticalAlign.TextCenter)) {
+        InlineTextContent(sizes.getValue(key)) {
             DisableSelection {
                 Surface(
                     onClick = { presentation?.onOpen?.invoke(group) },
                     shape = CircleShape,
                     color = colors.panel,
                     border = BorderStroke(1.dp, colors.lineStrong),
-                    modifier = Modifier.padding(start = 4.dp, top = 2.dp, bottom = 2.dp)
+                    modifier = Modifier.padding(horizontal = 3.dp, vertical = 2.dp)
                         .testTag("response_inline_citation"),
                 ) {
                     Row(
@@ -95,8 +118,8 @@ internal fun ResearchCitationText(
                     ) {
                         ChatSourceIcon(first.iconHost(), modifier = Modifier.size(13.dp))
                         Text(first.siteName, modifier = Modifier.weight(1f), color = colors.textStrong,
-                            fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (group.size > 1) Text("+${group.size - 1}", color = colors.muted, fontSize = 10.sp)
+                            style = siteStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (group.size > 1) Text("+${group.size - 1}", color = colors.muted, style = countStyle, maxLines = 1, softWrap = false)
                     }
                 }
             }

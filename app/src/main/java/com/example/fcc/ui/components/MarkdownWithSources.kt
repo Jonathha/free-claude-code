@@ -13,7 +13,7 @@ internal fun MarkdownWithSources(raw: String, content: @Composable (String) -> U
         content(split.text)
         return
     }
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (split.text.isNotBlank()) content(split.text)
         DisableSelection {
             ChatSourceChips(split.sources)

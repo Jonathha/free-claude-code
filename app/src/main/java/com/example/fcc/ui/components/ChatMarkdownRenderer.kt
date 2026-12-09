@@ -67,6 +67,6 @@ internal fun markdownBlockSpacing(previous: MarkdownBlock?, current: MarkdownBlo
     previous == null -> 0
     current is MarkdownBlock.Heading -> if (previous is MarkdownBlock.Heading) 8 else 22
     previous is MarkdownBlock.Heading -> 8
-    previous is MarkdownBlock.Paragraph && current is MarkdownBlock.Paragraph -> 12
+    previous is MarkdownBlock.Paragraph && current is MarkdownBlock.Paragraph -> 14
     else -> 14
 }

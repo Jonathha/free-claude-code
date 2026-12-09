@@ -36,7 +36,13 @@ val EditorialBodyStyle = TextStyle(
     letterSpacing = 0.1.sp,
 )
 
-internal val AssistantBodyStyle = EditorialBodyStyle.copy(fontSize = 16.5.sp, lineHeight = 23.sp)
+// The bundled Inter resource is shared by the declared weights in InterFontFamily.
+// Let Compose synthesize emphasis from the regular face for assistant text only.
+internal val AssistantBodyStyle = EditorialBodyStyle.copy(
+    fontFamily = FontFamily(Font(R.font.inter, FontWeight.Normal)),
+    fontSize = 16.5.sp,
+    lineHeight = 25.sp,
+)
 
 val Typography = Typography(
     headlineMedium = TextStyle(
