@@ -129,13 +129,16 @@ class AgentPublicActivityParserTest {
                 assertEquals(false, parser.finish(onText, onActivity, onDone = onDone, onWork = onWork))
                 assertEquals("Resposta final", visible.toString())
                 assertEquals(listOf(
-                    "open:Definindo a aparência da água", "close:Definindo a aparência da água",
-                    "open:Desenvolvendo o movimento das ondas", "close:Desenvolvendo o movimento das ondas",
+                    "open:Definindo a avaliação das expressões", "close:Definindo a avaliação das expressões",
+                    "open:Conferindo o efeito do sinal na potência", "close:Conferindo o efeito do sinal na potência",
+                    "open:Comparando o resultado com o previsto", "close:Comparando o resultado com o previsto",
                 ), events)
-                assertEquals("A superfície utilizará transparência, reflexos e variações de profundidade para representar a água de maneira natural.\n",
-                    notes.getValue("Definindo a aparência da água").toString())
-                assertEquals("Combinar ondas com amplitudes e velocidades diferentes para evitar movimentos repetitivos. Atualizar as normais da superfície durante a animação.\n",
-                    notes.getValue("Desenvolvendo o movimento das ondas").toString())
+                assertEquals("Para uma calculadora científica, a entrada deve respeitar a precedência matemática. O caso 2+3*4 deve resultar em 14.\n",
+                    notes.getValue("Definindo a avaliação das expressões").toString())
+                assertEquals("A convenção adotada exige que -2^2 resulte em -4 e (-2)^2 em 4. A ordem de avaliação precisa distinguir esses casos.\n",
+                    notes.getValue("Conferindo o efeito do sinal na potência").toString())
+                assertEquals("Neste exemplo, se a conferência devolver 4 para -2^2, há uma divergência com o resultado esperado de -4. É necessário revisar a precedência do sinal e repetir os casos antes de entregar.\n",
+                    notes.getValue("Comparando o resultado com o previsto").toString())
             }
         }
     }

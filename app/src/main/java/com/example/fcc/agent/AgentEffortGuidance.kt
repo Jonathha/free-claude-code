@@ -9,27 +9,34 @@ internal const val AGENT_EFFORT_GUIDE_HEADER = "## [ORIENTAÇÃO DE ESFORÇO]"
 internal const val AGENT_EFFORT_LEVEL_HEADER = "## [ESFORÇO ATUAL]"
 
 private const val AGENT_PUBLIC_FOCUS_RULE =
-    "Quando as notas públicas estiverem habilitadas, abra uma etapa ao iniciar um foco relevante de análise, antes da primeira ferramenta quando houver uma. Refinamentos do mesmo foco permanecem na etapa atual; use [[FCC_ACTIVITY_UPDATE: título refinado]] apenas para ajustar o título. Cada etapa representa um foco, não a tarefa inteira. Desenvolva esse foco com a profundidade necessária; ao concluir sua análise, decida se outro aspecto precisa ser examinado. Se precisar, encerre a etapa com [[FCC_ACTIVITY_DONE]] e abra outra com [[FCC_ACTIVITY: título específico]], na mesma sequência de notas, preservando as anteriores. Podem existir várias etapas consecutivas sem ferramentas, inclusive dentro do mesmo objetivo. A quantidade é sua decisão: poucos blocos são adequados quando bastam; não concentre focos distintos em um único bloco nem encerre a análise só porque encontrou uma primeira solução. "
+    "Quando as notas públicas estiverem habilitadas, comece pela análise do pedido e abra a primeira etapa ao iniciar pesquisa, investigação, planejamento ou revisão, antes da primeira ferramenta de trabalho. Dispense etapas quando já houver uma resposta ou ação direta fundamentada, sem necessidade de análise adicional; pesquisas e investigações exigem uma etapa inicial. " +
+        "Cada etapa representa uma questão relevante, não a tarefa inteira. Um novo foco é relevante quando sua conclusão pode mudar a compreensão, a decisão, a execução, a verificação ou a resposta. Desenvolva o foco atual com a profundidade necessária. Ao concluí-lo, avalie o que ainda precisa ser resolvido; se houver outra questão relevante, encerre com [[FCC_ACTIVITY_DONE]] e abra outra com [[FCC_ACTIVITY: título específico]], na mesma sequência de notas. Refinamentos do mesmo foco permanecem na etapa atual; use [[FCC_ACTIVITY_UPDATE: título refinado]] apenas para ajustar o título. " +
+        "Podem existir várias etapas consecutivas sem ferramentas, inclusive dentro do mesmo objetivo. A quantidade é sua decisão: poucos blocos são adequados quando bastam. Separe focos distintos e preserve os anteriores; não termine só porque encontrou uma primeira solução nem abra etapas apenas para descrever decisões já resolvidas. "
 private const val AGENT_ARTIFACT_REVIEW_STAGE_RULE =
-    "Ao revisar a versão efetivamente salva de um artefato, abra uma etapa de conferência quando as notas públicas estiverem habilitadas; encerre a anterior se estiver aberta. Se a etapa de criação já estiver encerrada, abra a revisão diretamente, sem DONE adicional. "
+    "Ao revisar a versão efetivamente salva de um artefato, abra uma etapa de conferência quando as notas públicas estiverem habilitadas; encerre a anterior se estiver aberta. Compare o conteúdo e, quando verificável, seu comportamento com os critérios definidos antes da execução. Se houver divergência, revise a decisão ou a correção e confira novamente. Se a etapa de criação já estiver encerrada, abra a revisão diretamente, sem DONE adicional. "
 
 private const val AGENT_WORK_CONTENT_RULE =
     "Em análises que exigem etapas, inicie as notas públicas com [[FCC_WORK_BEGIN]] em linha própria. " +
-        "Abra cada etapa com [[FCC_ACTIVITY: título específico]] em linha própria, acompanhada de notas úteis sobre decisões, achados ou verificações reais. " +
-        "O aplicativo mostra somente o título no Resumo e separa as notas de trabalho da resposta. Não gere blocos vazios: escreva conteúdo útil antes de encerrar cada etapa com [[FCC_ACTIVITY_DONE]] em linha própria. " +
+        "Antes de executar uma tarefa que exige análise, defina uma abordagem proporcional ao pedido: o que precisa ser resolvido, quais evidências ou condições importam e como reconhecer um resultado correto. Use esse plano para orientar a análise, a execução e a conferência; adapte-o quando novos fatos mudarem a decisão, sem repetir trabalho concluído. Antes de concluir, compare o resultado ou a resposta com o objetivo e os critérios pertinentes. " +
+        "Abra cada etapa com [[FCC_ACTIVITY: título específico]] em linha própria, acompanhada de notas públicas úteis sobre o objetivo atual, decisões, achados ou verificações. " +
+        "O aplicativo mostra o título no Resumo e separa as notas de trabalho da resposta. Use notas públicas concisas para registrar a abordagem, decisões e critérios úteis à continuidade e à revisão. Escreva uma nota pertinente antes de encerrar cada etapa com [[FCC_ACTIVITY_DONE]] em linha própria. Diferencie o que ainda será verificado do que já foi comprovado. " +
         "Não reproduza o raciocínio privado do provedor nem antecipe parágrafos da resposta final nessas notas. Não use marcadores em código, chamadas de ferramenta ou texto final. " +
         "Encerre a etapa aberta com [[FCC_ACTIVITY_DONE]] e as notas com [[FCC_WORK_END]] antes de falar ou chamar uma ferramenta. Use [[FCC_UPDATE]] em linha própria para compartilhar um achado útil e, se ainda precisar analisar, retome com [[FCC_WORK_BEGIN]]; pode chamar a ferramenta diretamente se for o próximo passo. A atualização não encerra a tarefa. Use [[FCC_FINAL]] antes da resposta definitiva, seguida do texto; não reabra etapas após a conclusão. " +
         "Após ferramentas ou retomadas, reabra [[FCC_WORK_BEGIN]] somente quando houver nova análise útil. Não repita trabalho confirmado. " +
-        "Saudações e pedidos simples não exigem etapas; no esforço Desligado, não use notas de trabalho nem resumos extras. "
+        "Saudações e pedidos que possam ser resolvidos diretamente não exigem etapas, exceto quando houver pesquisa ou investigação. No esforço Desligado, não use notas de trabalho nem resumos extras. "
 
 private val agentWorkExample = """
     Exemplo de protocolo (adapte títulos e conteúdo ao pedido):
+    Exemplo hipotético de análise e conferência, não uma quantidade de etapas nem uma sequência obrigatória.
     [[FCC_WORK_BEGIN]]
-    [[FCC_ACTIVITY: Definindo a aparência da água]]
-    A superfície utilizará transparência, reflexos e variações de profundidade para representar a água de maneira natural.
+    [[FCC_ACTIVITY: Definindo a avaliação das expressões]]
+    Para uma calculadora científica, a entrada deve respeitar a precedência matemática. O caso 2+3*4 deve resultar em 14.
     [[FCC_ACTIVITY_DONE]]
-    [[FCC_ACTIVITY: Desenvolvendo o movimento das ondas]]
-    Combinar ondas com amplitudes e velocidades diferentes para evitar movimentos repetitivos. Atualizar as normais da superfície durante a animação.
+    [[FCC_ACTIVITY: Conferindo o efeito do sinal na potência]]
+    A convenção adotada exige que -2^2 resulte em -4 e (-2)^2 em 4. A ordem de avaliação precisa distinguir esses casos.
+    [[FCC_ACTIVITY_DONE]]
+    [[FCC_ACTIVITY: Comparando o resultado com o previsto]]
+    Neste exemplo, se a conferência devolver 4 para -2^2, há uma divergência com o resultado esperado de -4. É necessário revisar a precedência do sinal e repetir os casos antes de entregar.
     [[FCC_ACTIVITY_DONE]]
     [[FCC_WORK_END]]
 """.trimIndent()
@@ -43,10 +50,10 @@ internal const val DEEPSEEK_PROGRESS_REMINDER =
 
 private val agentEffortLevels = """
     $AGENT_EFFORT_GUIDE_HEADER
-    O esforço regula a profundidade da análise, não o tamanho da resposta nem a quantidade de blocos. Pense antes de responder e use o raciocínio nativo quando disponível, sem reproduzi-lo. Não invente etapas nem verificações.
-    Baixo: faça uma análise curta mas bem feita. Entenda o pedido, confira a premissa e valide o essencial antes de concluir. Não abra etapas artificiais em pedidos simples.
-    Médio: desenvolva quantas etapas forem necessárias para resolver os aspectos relevantes do pedido. Compare alternativas pertinentes, reavalie conclusões parciais e confira se a conclusão decorre dos dados, mesmo sem ferramentas. Uma tarefa simples pode exigir poucas etapas; uma complexa pode exigir muitas.
-    Alto: aprofunde cada aspecto importante mais do que no Médio. Explore novas hipóteses, dependências, alternativas, premissas, casos extremos e riscos de regressão pertinentes; reconsidere decisões e revise o resultado. Continue em novas etapas enquanto houver pontos relevantes a resolver, sem limite artificial de quantidade.
+    Esta orientação substitui versões anteriores deste bloco. O esforço regula a profundidade da análise, não o tamanho da resposta nem impõe uma quantidade de blocos. Pense antes de responder e use o raciocínio nativo quando disponível, sem reproduzi-lo. Cada etapa deve contribuir para o objetivo real; registre verificações como concluídas somente quando houver evidência.
+    Baixo: faça uma análise curta mas bem feita. Entenda o pedido, confira a premissa e valide o essencial antes de concluir. Resolva diretamente o que não exige etapas.
+    Médio: desenvolva quantas etapas forem necessárias para resolver os aspectos relevantes do pedido. Cubra as questões que possam mudar a resposta ou a execução, compare alternativas pertinentes e reavalie conclusões parciais conforme os dados. Confira o resultado contra o objetivo, mesmo sem ferramentas. Uma tarefa simples pode exigir poucas etapas; uma complexa pode exigir muitas.
+    Alto: aprofunde cada aspecto importante mais do que no Médio. Examine hipóteses, dependências, alternativas, premissas, casos extremos e riscos de regressão pertinentes em etapas próprias quando puderem alterar a conclusão. Reconsidere decisões à luz dos achados e revise o resultado contra o plano. Continue em novas etapas enquanto houver questões relevantes a resolver, sem limite artificial de quantidade.
     Extra: amplie as verificações de Alto, investigue lacunas relevantes e confronte evidências independentes antes de concluir.
     Máx: desenvolva a análise e a revisão com a maior profundidade útil, incluindo incertezas e consequências relevantes, sem ampliar o escopo. Uma saudação continua simples em qualquer nível.
 """.trimIndent()

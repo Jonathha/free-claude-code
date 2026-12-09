@@ -71,7 +71,7 @@ class DeepSeekProviderPromptTest {
         assertTrue(follow.contains(DEEPSEEK_PROGRESS_REMINDER))
         assertTrue(follow.contains("[[FCC_WORK_BEGIN]]"))
         assertTrue(follow.contains("[[FCC_WORK_END]]"))
-        assertTrue(follow.contains("Não gere blocos vazios"))
+        assertTrue(follow.contains("Escreva uma nota pertinente antes de encerrar cada etapa"))
         assertFalse(follow.contains("Exemplo de protocolo (adapte títulos e conteúdo ao pedido):"))
         assertTrue(follow.contains("antes da primeira ferramenta"))
         assertTrue(follow.contains("Refinamentos do mesmo foco"))
@@ -170,6 +170,17 @@ class DeepSeekProviderPromptTest {
         assertTrue(unknown.text.contains("poucos blocos são adequados quando bastam"))
         assertTrue(unknown.text.contains("Médio: desenvolva quantas etapas forem necessárias"))
         assertTrue(unknown.text.contains("Alto: aprofunde cada aspecto importante mais do que no Médio"))
+
+        // An installed prompt update must reach an existing confirmed chat once, without replaying other guidance.
+        val guideHeader = com.example.fcc.agent.AGENT_EFFORT_GUIDE_HEADER
+        val oldReceipt = receipt + (guideHeader to com.example.fcc.auth.DeepSeekWebFingerprint.sha256Hex("guia anterior"))
+        val refreshed = com.example.fcc.auth.planDeepSeekWebFollowUp(initial, turns, nextTerminal, oldReceipt, true)
+        assertTrue(refreshed.text.contains(com.example.fcc.agent.DEEPSEEK_AGENT_EFFORT_GUIDE))
+        assertFalse(refreshed.text.contains(com.example.fcc.agent.AGENT_ENGINEERING_HEADER))
+        assertFalse(refreshed.text.contains(com.example.fcc.agent.AGENT_RESEARCH_HEADER))
+        assertEquals(receipt, refreshed.instructionHashes)
+        val afterRefresh = com.example.fcc.auth.planDeepSeekWebFollowUp(initial, turns, nextTerminal, refreshed.instructionHashes, true)
+        assertFalse(afterRefresh.text.contains(guideHeader))
     }
 
     @Test fun ordinaryChatKeepsItsCustomInstructionsWithoutTerminal() {
