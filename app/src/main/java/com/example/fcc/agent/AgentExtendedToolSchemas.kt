@@ -8,9 +8,9 @@ internal fun extendedAgentToolSchemas(): List<JsonObject> = listOf(
         mapOf("query" to stringSchema(),
             "mode" to buildJsonObject { put("type", "string"); put("enum", JsonArray(listOf("web", "news").map(::JsonPrimitive))) },
             "provider" to buildJsonObject { put("type", "string"); put("enum", JsonArray(listOf("auto", "bing", "duckduckgo").map(::JsonPrimitive)))
-                put("description", "Em web: auto (padrão) tenta Bing e alternativa em caso de falha; bing usa somente Bing; duckduckgo usa somente DuckDuckGo. Em news, provider deve ser omitido ou auto.") },
+                put("description", "Em web: auto (padrão) tenta Bing e alternativa em caso de falha; bing usa somente Bing; duckduckgo usa somente DuckDuckGo. Em news, a fonte é escolhida pela ferramenta e provider é ignorado.") },
             "days" to buildJsonObject { put("type", "integer"); put("minimum", 1); put("maximum", 30)
-                put("description", "Somente news: últimas N janelas de 24h (padrão 1). Para hoje, confira o dia local nos resultados.") }),
+                put("description", "Em news: últimas N janelas de 24h (padrão 1). Em web, este parâmetro é ignorado. Para hoje, confira o dia local nos resultados.") }),
         listOf("query")),
     agentToolSchema("git_clone",
         "Clona um repositório HTTPS público para um caminho novo no workspace. Requer git instalado e terminal autorizado; não recebe credenciais. Não substitua por fetch_url de um ZIP: essa ferramenta só lê uma amostra da resposta.",

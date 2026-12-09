@@ -19,14 +19,14 @@ internal suspend fun LocalToolExecutor.executeWebSearch(args: JsonObject): ToolE
     val modeArg = optional("mode")
     val providerArg = optional("provider")
     val daysInput = optional("days")
-    val mode = (modeArg as? JsonPrimitive)?.takeIf { it.isString }?.content ?: "web"
+    val mode = (modeArg as? JsonPrimitive)?.takeIf { it.isString }?.content?.trim()?.lowercase()?.ifEmpty { "web" } ?: "web"
     val daysArg = daysInput as? JsonPrimitive
     val days = daysArg?.intOrNull ?: 1
-    val provider = (providerArg as? JsonPrimitive)?.takeIf { it.isString }?.content ?: "auto"
+    val provider = (providerArg as? JsonPrimitive)?.takeIf { it.isString }?.content?.trim()?.lowercase()?.ifEmpty { "auto" } ?: "auto"
     if (mode !in setOf("web", "news") || (modeArg != null && (modeArg as? JsonPrimitive)?.isString != true) ||
-        (daysInput != null && (daysArg == null || daysArg.isString || daysArg.intOrNull == null || days !in 1..30 || mode != "news")) ||
-        (providerArg != null && ((mode == "news" && provider != "auto") || (providerArg as? JsonPrimitive)?.isString != true || provider !in setOf("auto", "bing", "duckduckgo"))))
-        return ToolExecutionResult(false, "Use mode web ou news; days (1..30) somente para news; provider auto em web ou news e bing/duckduckgo somente para web.", stepTitle = "Pesquisa inválida")
+        (mode == "news" && daysInput != null && (daysArg == null || daysArg.intOrNull == null || days !in 1..30)) ||
+        (providerArg != null && ((providerArg as? JsonPrimitive)?.isString != true || provider !in setOf("auto", "bing", "duckduckgo"))))
+        return ToolExecutionResult(false, "Use mode web ou news; em news, days deve ser um inteiro de 1 a 30. Provider: auto, bing ou duckduckgo. Em web, days é ignorado; em news, provider não altera a fonte.", stepTitle = "Pesquisa inválida")
     if ((query.isBlank() && mode != "news") || query.length > 600 || query.split(Regex("\\s+")).size > 75)
         return ToolExecutionResult(false, "Consulta vazia ou acima do limite de pesquisa.", stepTitle = "Pesquisa inválida")
     if (secretRedactor.redact(query) != query || LOCAL_TOOL_SECRET_PLACEHOLDER_PATTERN.containsMatchIn(query))

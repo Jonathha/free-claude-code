@@ -31,8 +31,20 @@ internal fun parseDeepSeekAdditionalCall(frame: JsonObject, schemas: List<JsonOb
         "web_search" -> setOf("mode", "days", "provider")
         else -> emptySet()
     }
-    val normalized = if (nullableOptional.any { args[it] == JsonNull })
+    val optionalNormalized = if (nullableOptional.any { args[it] == JsonNull })
         JsonObject(args.filterNot { (key, value) -> key in nullableOptional && value == JsonNull }) else args
+    val normalized = if (name == "web_search") {
+        val mode = (optionalNormalized["mode"] as? JsonPrimitive)?.takeIf { it.isString }
+            ?.content?.trim()?.lowercase().orEmpty().ifEmpty { "web" }
+        JsonObject(optionalNormalized.mapNotNull { (key, value) ->
+            when {
+                key == "days" && mode == "web" -> null
+                key == "days" && value is JsonPrimitive && value.isString ->
+                    key to (value.content.trim().toIntOrNull()?.let { JsonPrimitive(it) } ?: value)
+                else -> key to value
+            }
+        }.toMap())
+    } else optionalNormalized
     if (!matchesToolSchema(normalized, schema)) return null
     return DeepSeekLocalToolCall(name, normalized)
 }
