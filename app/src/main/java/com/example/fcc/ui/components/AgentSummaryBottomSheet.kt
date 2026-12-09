@@ -153,7 +153,7 @@ fun AgentSummaryBottomSheet(
                 object : NestedScrollConnection {
                     // Expand before scrolling; downward movement reaches the sheet only after the child reaches its top.
                     override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset =
-                        if (showResize && source == NestedScrollSource.UserInput && available.y < 0f)
+                        if (source == NestedScrollSource.UserInput && available.y < 0f)
                             Offset(0f, move(available.y)) else Offset.Zero
                     override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset =
                         if (source == NestedScrollSource.UserInput && available.y > 0f)
@@ -250,8 +250,8 @@ internal fun settleSummaryAnchor(
     full: Float, half: Float, screen: Float, flingThreshold: Float,
     cancelled: Boolean = false,
 ): SourcesAnchor {
+    if (!cancelled && position > half && velocity <= -flingThreshold) return SourcesAnchor.Half
     if (startedExpanded && !cancelled && position > half) {
-        if (velocity <= -flingThreshold) return SourcesAnchor.Half
         return settleSourcesAnchor(false, position - half, velocity, half - full,
             screen - half, flingThreshold)
     }
