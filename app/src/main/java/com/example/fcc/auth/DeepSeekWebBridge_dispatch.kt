@@ -141,6 +141,11 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
             var taken = if (allowFresh) null else chatSessions.find(hashes, turns, target.modelId, accountKey)
             val anchorKey = confirmedKey ?: latest?.confirmedKey
             val anchorChat = localRun?.confirmedChatId?.takeIf { sameTarget } ?: latest?.chatId
+            // A persisted chat identifier is a URL locator, not permission to replay
+            // a request whose remote completion is still unconfirmed.
+            if (anchorChat != null && !anchorChat.matches(Regex("[A-Za-z0-9_-]{1,128}"))) {
+                return conflict("CHAT_SALVO_INVALIDO", "$DEEPSEEK_UNCONFIRMED_SESSION_PREFIX Identificador da conversa inválido.")
+            }
             if (!allowFresh && anchorKey != null && latest != null && latest.confirmedKey == anchorKey && taken?.matchedKey != anchorKey) {
                 taken = chatSessions.fromConfirmed(latest, hashes, turns)
             }

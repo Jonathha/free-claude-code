@@ -130,9 +130,11 @@ private suspend fun DeepSeekWebBridge.confirmDeepSeekCompletion(
         ?: return reject("HISTORICO_INDISPONIVEL")
     if (!isNativeContinuationActive(request) || pendingTurn !== pending ||
         withContext(Dispatchers.Main) { deepSeekChatIdFromUrl(bgWebView?.url) } != chatId) return reject("SESSAO_MUDOU_DURANTE_LEITURA")
-    val answer = branch.lastOrNull()?.takeIf {
-        it.role == "assistant" && it.id == messageId && it.finished && it.textOnly
-    } ?: return reject("RESPOSTA_NAO_CONCLUIDA_OU_DIVERGENTE")
+    val answer = branch.lastOrNull() ?: return reject("HISTORICO_SEM_RESPOSTA")
+    if (answer.role != "assistant" || answer.id != messageId)
+        return reject("RESPOSTA_DIVERGENTE")
+    if (!answer.finished) return reject("RESPOSTA_AINDA_EM_ANDAMENTO")
+    if (!answer.textOnly) return reject("RESPOSTA_COM_CONTEUDO_NAO_TEXTUAL")
     branch.getOrNull(branch.size - 2)?.takeIf {
         it.role == "user" && it.id == answer.parentId && it.finished && deepSeekWebPromptHash(it.text) == promptHash
     } ?: return reject("MENSAGEM_ORIGINAL_DIVERGENTE")
