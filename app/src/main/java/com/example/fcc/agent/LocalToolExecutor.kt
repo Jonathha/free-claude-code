@@ -8,6 +8,11 @@ import com.example.fcc.secrets.SecretInjector
 import com.example.fcc.secrets.SecretRedactor
 import kotlinx.serialization.json.JsonObject
 import okhttp3.OkHttpClient
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.Response
+import java.io.IOException
+import kotlinx.coroutines.suspendCancellableCoroutine
 import java.util.concurrent.TimeUnit
 
 class LocalToolExecutor internal constructor(
@@ -49,3 +54,23 @@ private object SharedToolHttp {
             .build()
     }
 }
+
+/** Cancellation stays attached until the response body has been consumed and closed. */
+internal suspend fun <T> Call.executeForTool(read: (Response) -> T): T =
+    suspendCancellableCoroutine { continuation ->
+        continuation.invokeOnCancellation { cancel() }
+        enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                continuation.resumeWith(Result.failure(e))
+            }
+
+            override fun onResponse(call: Call, response: Response) {
+                if (!continuation.isActive) {
+                    response.close()
+                    return
+                }
+                val result = runCatching { response.use { read(it) } }
+                continuation.resumeWith(result)
+            }
+        })
+    }

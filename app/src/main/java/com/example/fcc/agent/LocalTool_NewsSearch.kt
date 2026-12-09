@@ -1,6 +1,7 @@
 package com.example.fcc.agent
 
 import kotlinx.serialization.json.*
+import kotlinx.coroutines.CancellationException
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -31,7 +32,7 @@ internal fun matchesNewsSiteScope(item: JsonObject, domains: Set<String>): Boole
     return domains.any { host == it || host.endsWith(".$it") }
 }
 
-internal fun LocalToolExecutor.executeNewsSearch(query: String, days: Int): ToolExecutionResult {
+internal suspend fun LocalToolExecutor.executeNewsSearch(query: String, days: Int): ToolExecutionResult {
     val now = System.currentTimeMillis()
     val candidates = mutableListOf<JsonObject>()
     val failures = mutableListOf<String>()
@@ -39,10 +40,10 @@ internal fun LocalToolExecutor.executeNewsSearch(query: String, days: Int): Tool
     for (url in newsFeedUrls(query, days)) {
         try {
             val request = publicRssRequest(url)
-            http.newCall(request).apply { timeout().timeout(12, TimeUnit.SECONDS) }.execute().use { response ->
+            http.newCall(request).apply { timeout().timeout(12, TimeUnit.SECONDS) }.executeForTool { response ->
                 if (!response.isSuccessful) {
                     failures += "${url.host}: HTTP ${response.code}"
-                    return@use
+                    return@executeForTool
                 }
                 val items = response.peekBody(512 * 1024L).byteStream().use {
                     parseWebSearchRss(it, 60)
@@ -53,6 +54,7 @@ internal fun LocalToolExecutor.executeNewsSearch(query: String, days: Int): Tool
                 )
             }
         } catch (error: Exception) {
+            if (error is CancellationException) throw error
             failures += "${url.host}: ${error.javaClass.simpleName}"
         }
     }

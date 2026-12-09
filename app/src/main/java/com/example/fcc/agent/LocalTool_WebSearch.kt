@@ -1,6 +1,7 @@
 package com.example.fcc.agent
 
 import android.text.Html
+import kotlinx.coroutines.CancellationException
 import android.util.Xml
 import kotlinx.serialization.json.*
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -9,7 +10,7 @@ import java.util.concurrent.TimeUnit
 import org.xmlpull.v1.XmlPullParser
 import java.io.InputStream
 
-internal fun LocalToolExecutor.executeWebSearch(args: JsonObject): ToolExecutionResult {
+internal suspend fun LocalToolExecutor.executeWebSearch(args: JsonObject): ToolExecutionResult {
     fun optional(name: String) = args[name]?.takeUnless { it == JsonNull }
     val query = if ("query" !in args) "" else (args["query"] as? JsonPrimitive)
         ?.takeIf { it.isString }?.content?.trim()
@@ -38,21 +39,23 @@ internal fun LocalToolExecutor.executeWebSearch(args: JsonObject): ToolExecution
     return if (alternate.ok) alternate else alternate.copy(output = primary.output + "\n" + alternate.output)
 }
 
-private fun LocalToolExecutor.executeBingWebSearch(query: String): ToolExecutionResult {
+private suspend fun LocalToolExecutor.executeBingWebSearch(query: String): ToolExecutionResult {
     val url = "https://www.bing.com/search".toHttpUrl().newBuilder()
         .addQueryParameter("q", query).addQueryParameter("format", "rss").build()
     return runCatching {
         val request = publicRssRequest(url)
-        http.newCall(request).apply { timeout().timeout(15, TimeUnit.SECONDS) }.execute().use { response ->
-            if (!response.isSuccessful) return@use ToolExecutionResult(false,
+        http.newCall(request).apply { timeout().timeout(15, TimeUnit.SECONDS) }.executeForTool { response ->
+            if (!response.isSuccessful) return@executeForTool ToolExecutionResult(false,
                 "Pesquisa retornou HTTP ${response.code}. Use outra fonte pública.", stepTitle = "Falha na pesquisa")
             val results = response.peekBody(512 * 1024L).byteStream().use { parseWebSearchRss(it, maxResults = 12) }
-            if (results.isEmpty()) return@use ToolExecutionResult(false,
+            if (results.isEmpty()) return@executeForTool ToolExecutionResult(false,
                 "A busca web não retornou resultados. Refine os termos ou consulte outra fonte pública com fetch_url; para notícias use mode=news.", stepTitle = "Pesquisa sem resultados")
             ToolExecutionResult(true, results.toString(), stepTitle = "Pesquisa concluída",
                 stepDetail = "${results.size} resultado(s)")
         }
-    }.getOrElse { ToolExecutionResult(false, "Falha ao consultar ou interpretar a pesquisa pública. Use outra fonte disponível.",
+    }.getOrElse {
+        if (it is CancellationException) throw it
+        ToolExecutionResult(false, "Falha ao consultar ou interpretar a pesquisa pública. Use outra fonte disponível.",
         stepTitle = "Erro de pesquisa") }
 }
 

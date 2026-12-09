@@ -5,19 +5,23 @@ import android.net.Uri
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 open class FccViewModelChatImages(application: Application) : FccViewModelChatPersist(application) {
 
     private var imageRequest = 0L
+    private val imagePreparationMutex = Mutex()
 
     fun attachImageFromUri(uri: Uri?) {
         if (uri == null || !requireChatHistoryReady() || _isPreparingImage.value) return
         val request = ++imageRequest
         _isPreparingImage.value = true
         viewModelScope.launch {
-            val res = withContext(Dispatchers.IO) {
-                runtime.chatHistoryStore.prepareImageFromUri(uri)
+            val res = imagePreparationMutex.withLock {
+                if (request != imageRequest) return@launch
+                withContext(Dispatchers.IO) { runtime.chatHistoryStore.prepareImageFromUri(uri) }
             }
             if (request != imageRequest) {
                 res.getOrNull()?.let { stale ->

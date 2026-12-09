@@ -1,12 +1,13 @@
 package com.example.fcc.agent
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 
-internal fun LocalToolExecutor.performFetchUrlRequest(
+internal suspend fun LocalToolExecutor.performFetchUrlRequest(
     url: String,
     method: String,
     hasSecretPlaceholders: Boolean,
@@ -30,7 +31,7 @@ internal fun LocalToolExecutor.performFetchUrlRequest(
                 else -> null
             }
             builder.method(method, body)
-            httpClient.newCall(builder.build()).execute().use { resp ->
+            httpClient.newCall(builder.build()).executeForTool { resp ->
                 val html = if (readPageText && isHtmlResponse(resp.header("Content-Type"))) readPublicHtml(resp) else null
                 val text = html?.text ?: resp.peekBody(64 * 1024L).string().take(16_000)
                 val payload = buildJsonObject {
@@ -57,6 +58,7 @@ internal fun LocalToolExecutor.performFetchUrlRequest(
                 )
             }
         }.getOrElse { err ->
+            if (err is CancellationException) throw err
             ToolExecutionResult(
                 ok = false,
                 output = secretRedactor.redact("Falha na requisição: ${err.message ?: err.javaClass.simpleName}"),

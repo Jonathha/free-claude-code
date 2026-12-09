@@ -28,7 +28,9 @@ internal suspend fun LocalToolExecutor.executeGitClone(args: JsonObject): ToolEx
         put("description", "Clonar repositório")
         put("timeout_ms", 600_000)
     })
-    if (!result.ok) return result
+    if (!result.ok) return if (target.exists()) result.copy(
+        output = result.output + "\nO destino permaneceu após a falha. Preserve seu conteúdo; para tentar novamente, escolha um caminho novo e inexistente.",
+    ) else result
     val verified = target.isDirectory && java.io.File(target, ".git").isDirectory
     return result.copy(ok = verified, isError = !verified,
         stepTitle = if (verified) "Repositório clonado" else "Clone não confirmado")

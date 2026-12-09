@@ -76,6 +76,7 @@ internal fun cachedFinishedCodeChunks(code: String): List<String> =
 private class CodeBlockChunks {
     private var previous = ""
     private var tailStart = 0
+    private var tailLineCount = 0
     private var chunks = listOf("")
 
     fun update(code: String): List<String> {
@@ -83,8 +84,8 @@ private class CodeBlockChunks {
         val grows = code.startsWith(previous)
         val next = if (grows) chunks.dropLast(1).toMutableList() else mutableListOf()
         var start = if (grows) tailStart else 0
-        var lineCount = 0
-        var newline = code.indexOf('\n', start)
+        var lineCount = if (grows) tailLineCount else 0
+        var newline = code.indexOf('\n', if (grows) previous.length else 0)
         while (newline >= 0) {
             if (++lineCount == 32) {
                 next.add(code.substring(start, newline))
@@ -96,6 +97,7 @@ private class CodeBlockChunks {
         next.add(code.substring(start))
         previous = code
         tailStart = start
+        tailLineCount = lineCount
         chunks = next
         return next
     }

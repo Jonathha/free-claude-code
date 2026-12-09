@@ -27,6 +27,11 @@ internal class AgentRunState(
     val thinkingText = StringBuilder()
     val steps = mutableListOf<AgentStepRecord>()
     val previews = mutableListOf<PreviewArtifactRecord>()
+    private var previousRaw = ""
+    private var previousIds = emptySet<String>()
+    private var parsedText = parseResearchCitations("")
+    private var previousThinking = ""
+    private var parsedThinking = ""
 
     fun emit(
         phase: AgentPhase,
@@ -35,11 +40,21 @@ internal class AgentRunState(
         error: String? = null,
     ): AgentProgressSnapshot {
         val sources = research.snapshot()
-        val raw = visibleText.toString()
-        val parsed = parseResearchCitations(raw, if ('〔' in raw) buildSet { sources.forEach { add(it.id); addAll(it.alternateIds) } } else emptySet())
+        val raw = if (previousRaw.contentEquals(visibleText)) previousRaw else visibleText.toString()
+        val ids = if ('〔' in raw) buildSet { sources.forEach { add(it.id); addAll(it.alternateIds) } } else emptySet()
+        if (raw !== previousRaw || ids != previousIds) {
+            parsedText = parseResearchCitations(raw, ids)
+            previousRaw = raw
+            previousIds = ids
+        }
+        val parsed = parsedText
+        if (!previousThinking.contentEquals(thinkingText)) {
+            previousThinking = thinkingText.toString()
+            parsedThinking = parseResearchCitations(previousThinking).text
+        }
         val snap = AgentProgressSnapshot(
             text = parsed.text,
-            thinking = parseResearchCitations(thinkingText.toString()).text,
+            thinking = parsedThinking,
             phase = phase,
             phaseLabel = label,
             steps = steps.map { step ->

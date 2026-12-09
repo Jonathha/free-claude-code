@@ -6,11 +6,24 @@ import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.FutureTask
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 internal object DiagnosticLog {
     @Volatile private var directory: File? = null
+    private val dropped = AtomicInteger()
+    private class LogWrite(val important: Boolean, val action: () -> Unit) : Runnable {
+        override fun run() = action()
+    }
     private val writer = ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS,
-        ArrayBlockingQueue<Runnable>(128), ThreadPoolExecutor.DiscardPolicy())
+        ArrayBlockingQueue<Runnable>(128), { task, executor ->
+            // Never evict a clear operation, or a pending important event for an INFO event.
+            val replaceable = if ((task as? LogWrite)?.important == true)
+                executor.queue.firstOrNull { it is LogWrite && !it.important } else null
+            if (replaceable != null && executor.queue.remove(replaceable)) {
+                dropped.incrementAndGet()
+                if (!executor.queue.offer(task)) dropped.incrementAndGet()
+            } else if (!executor.queue.offer(task)) dropped.incrementAndGet()
+        })
 
     fun install(context: Context) {
         if (directory != null) return
@@ -40,9 +53,14 @@ internal object DiagnosticLog {
     fun record(level: String, source: String, detail: String) {
         val root = directory ?: return
         val at = System.currentTimeMillis()
-        writer.execute { runCatching {
-            DiagnosticFiles.append(root, DiagnosticFiles.line(level, source, detail, at), level != "INFO")
-        } }
+        val boundedDetail = detail.take(4096)
+        writer.execute(LogWrite(level != "INFO") {
+            runCatching {
+                val lost = dropped.getAndSet(0)
+                if (lost > 0) DiagnosticFiles.append(root, DiagnosticFiles.line("WARN", "Logs", "$lost evento(s) descartado(s) por saturação da fila."), true)
+                DiagnosticFiles.append(root, DiagnosticFiles.line(level, source, boundedDetail, at), level != "INFO")
+            }
+        })
     }
 
     fun exception(source: String, error: Throwable) =
