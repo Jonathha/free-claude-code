@@ -19,6 +19,7 @@ internal fun ChatUiMessage.toRecord(): ChatMessageRecord = ChatMessageRecord(
     streamErrorDetail = streamErrorDetail,
     researchSources = researchSources,
     researchCitations = researchCitations,
+    isCancelled = role == "assistant" && !isError && (isStreaming || activePhase == AgentPhase.CANCELLED),
 )
 
 internal fun ChatMessageRecord.toUi(): ChatUiMessage = ChatUiMessage(
@@ -39,7 +40,9 @@ internal fun ChatMessageRecord.toUi(): ChatUiMessage = ChatUiMessage(
     researchCitations = researchCitations,
     activePhase = when {
         isError -> AgentPhase.FAILED
+        isCancelled || isStreaming -> AgentPhase.CANCELLED
         agentSteps.isNotEmpty() || previewArtifacts.isNotEmpty() -> AgentPhase.COMPLETED
         else -> AgentPhase.IDLE
     },
+    activePhaseLabel = if (!isError && (isCancelled || isStreaming)) AgentPhase.CANCELLED.defaultLabel else "",
 )

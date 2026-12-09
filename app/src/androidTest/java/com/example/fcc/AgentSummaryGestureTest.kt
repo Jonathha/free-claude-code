@@ -37,7 +37,7 @@ class AgentSummaryGestureTest {
         val sheet = compose.onNodeWithTag("agent_summary_sheet")
         val before = sheet.getUnclippedBoundsInRoot().height
         compose.onNodeWithTag("agent_summary_handle").performTouchInput {
-            swipe(center, center - Offset(0f, height * 0.85f), durationMillis = 280)
+            swipe(center, center - Offset(0f, height * 2.5f), durationMillis = 180)
         }
         compose.waitForIdle()
         assertTrue(sheet.getUnclippedBoundsInRoot().height > before)
@@ -73,7 +73,7 @@ class AgentSummaryGestureTest {
         val before = sheet.getUnclippedBoundsInRoot().height.value
         assertTrue(before >= screenHeightDp * 0.40f && before <= screenHeightDp * 0.55f)
         compose.onNodeWithTag("agent_summary_handle").performTouchInput {
-            swipe(center, center - Offset(0f, height * 0.85f), durationMillis = 280)
+            swipe(center, center - Offset(0f, height * 2.5f), durationMillis = 180)
         }
         compose.waitForIdle()
         assertTrue(sheet.getUnclippedBoundsInRoot().height.value > before)

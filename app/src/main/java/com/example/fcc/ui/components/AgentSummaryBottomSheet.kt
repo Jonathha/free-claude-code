@@ -6,9 +6,6 @@ import android.view.Window
 import android.view.WindowManager
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -25,12 +22,12 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -39,7 +36,7 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -49,6 +46,8 @@ import com.example.fcc.agent.AgentPhase
 import com.example.fcc.agent.AgentStepRecord
 import com.example.fcc.agent.AgentStepStatus
 import com.example.ui.theme.LocalFccColors
+import kotlin.math.roundToInt
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
@@ -65,21 +64,12 @@ fun AgentSummaryBottomSheet(
     var timelineHeightPx by remember { mutableIntStateOf(0) }
     val detailStates = rememberSaveableStateHolder()
     val selected = steps.firstOrNull { it.id == selectedId && hasActivityDetails(it) }
-    val transition = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val latestDismiss by rememberUpdatedState(onDismiss)
     var closing by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { transition.animateTo(1f, tween(220)) }
-    fun dismiss() {
-        if (closing) return
-        closing = true
-        scope.launch {
-            transition.animateTo(0f, tween(180))
-            latestDismiss()
-        }
-    }
+    var closeRequested by remember { mutableStateOf(false) }
     Dialog(
-        onDismissRequest = { if (selectedId != null) selectedId = null else dismiss() },
+        onDismissRequest = { if (selectedId != null) selectedId = null else closeRequested = true },
         properties = DialogProperties(usePlatformDefaultWidth = false,
             dismissOnClickOutside = false, decorFitsSystemWindows = false),
     ) {
@@ -94,104 +84,137 @@ fun AgentSummaryBottomSheet(
                 if (Build.VERSION.SDK_INT >= 29) isNavigationBarContrastEnforced = false
             }
         }
-        LaunchedEffect(window, density) {
-            val dialogWindow = window ?: return@LaunchedEffect
-            snapshotFlow { transition.value }.collect { fraction ->
-                dialogWindow.updateSummaryBackdrop(fraction, with(density) { 12.dp.roundToPx() })
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val screen = with(density) { maxHeight.toPx() }.coerceAtLeast(1f)
+            val topInset = WindowInsets.safeDrawing.getTop(density).toFloat()
+            val full = (topInset + with(density) { 12.dp.toPx() }).coerceIn(0f, screen - 1f)
+            val half = (screen * .51f).coerceAtLeast(full)
+            val flingThreshold = with(density) { 420.dp.toPx() }
+            val showResize = half - full > 1f
+            val progress = remember(full, half, screen) { mutableFloatStateOf(screen) }
+            var motion by remember { mutableStateOf<Job?>(null) }
+            var anchor by remember(full, half, screen) { mutableStateOf<Boolean?>(null) }
+
+            fun animateTo(target: Float, after: () -> Unit = {}) {
+                motion?.cancel()
+                motion = scope.launch {
+                    Animatable(progress.floatValue).animateTo(target, tween(210)) {
+                        progress.floatValue = value
+                    }
+                    after()
+                }
             }
-        }
-        Box(Modifier.fillMaxSize()) {
+            fun dismiss() {
+                if (closing) return
+                closing = true
+                anchor = null
+                animateTo(screen) { latestDismiss() }
+            }
+            fun begin() {
+                if (anchor != null || closing) return
+                motion?.cancel()
+                anchor = expanded
+                progress.floatValue = progress.floatValue.coerceIn(full, half)
+            }
+            fun move(delta: Float, allowHide: Boolean): Float {
+                if (closing || delta == 0f) return 0f
+                val maxDrag = if (allowHide && !(anchor ?: expanded)) screen else half
+                val current = progress.floatValue
+                if ((delta < 0f && current <= full) || (delta > 0f && current >= maxDrag)) return 0f
+                begin()
+                val old = progress.floatValue
+                progress.floatValue = (old + delta).coerceIn(full, maxDrag)
+                return progress.floatValue - old
+            }
+            fun settle(velocity: Float, allowHide: Boolean, cancelled: Boolean = false) {
+                val startExpanded = anchor ?: return
+                anchor = null
+                val start = if (startExpanded) full else half
+                when (settleSourcesAnchor(startExpanded, progress.floatValue - start, velocity,
+                    half - full, if (allowHide) screen - half else 0f, flingThreshold, cancelled)) {
+                    SourcesAnchor.Hidden -> dismiss()
+                    SourcesAnchor.Half -> { expanded = false; animateTo(half) }
+                    SourcesAnchor.Expanded -> { expanded = true; animateTo(full) }
+                }
+            }
+            LaunchedEffect(full, half, screen) {
+                if (closing) animateTo(screen) { latestDismiss() }
+                else animateTo(if (expanded) full else half)
+            }
+            LaunchedEffect(closeRequested) { if (closeRequested) dismiss() }
+            LaunchedEffect(window, density, progress) {
+                val dialogWindow = window ?: return@LaunchedEffect
+                snapshotFlow {
+                    ((screen - progress.floatValue) / (screen - half).coerceAtLeast(1f)).coerceIn(0f, 1f)
+                }.collect { fraction ->
+                    dialogWindow.updateSummaryBackdrop(fraction, with(density) { 12.dp.roundToPx() })
+                }
+            }
+
+            val scrollConnection = remember(full, half, screen) {
+                object : NestedScrollConnection {
+                    // Expand before scrolling the list; a downward list gesture never dismisses the sheet.
+                    override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset =
+                        if (showResize && source == NestedScrollSource.UserInput && available.y < 0f)
+                            Offset(0f, move(available.y, allowHide = false)) else Offset.Zero
+                    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset =
+                        if (showResize && source == NestedScrollSource.UserInput && available.y > 0f)
+                            Offset(0f, move(available.y, allowHide = false)) else Offset.Zero
+                    override suspend fun onPreFling(available: Velocity): Velocity {
+                        if (anchor == null) return Velocity.Zero
+                        val passListFling = available.y < 0f && progress.floatValue <= full
+                        settle(available.y, allowHide = false)
+                        return if (passListFling) Velocity.Zero else Velocity(0f, available.y)
+                    }
+                }
+            }
             Box(Modifier.matchParentSize()
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null,
                     onClickLabel = "Fechar resumo", onClick = ::dismiss))
-            BoxWithConstraints(
-                Modifier.fillMaxSize().windowInsetsPadding(
-                    WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
-                ),
-                contentAlignment = Alignment.BottomCenter,
-            ) {
-                val topInset = with(density) { WindowInsets.safeDrawing.getTop(this).toDp() }
-                val full = (maxHeight - topInset - 12.dp).coerceAtLeast(1.dp)
-                val partial = (maxHeight * 0.49f).coerceIn(1.dp, full)
-                var dragHeight by remember(partial, full) { mutableStateOf<Dp?>(null) }
-                val showResize = full > partial + 1.dp
-                val settledHeight = if (expanded) full else partial
-                val sheetHeight by animateDpAsState(
-                    targetValue = dragHeight ?: settledHeight,
-                    animationSpec = if (dragHeight == null) spring(stiffness = 550f) else snap(),
-                    label = "agent_summary_height",
-                )
-                val currentHeight by rememberUpdatedState(sheetHeight)
-                val scrollConnection = remember(partial, full, showResize, density) {
-                    object : NestedScrollConnection {
-                        // Dedo sobe (lista iria descer): expande o sheet primeiro, depois a lista rola.
-                        override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                            if (!showResize || available.y >= 0f || source != NestedScrollSource.UserInput) return Offset.Zero
-                            val cur = dragHeight ?: currentHeight.coerceIn(partial, full)
-                            if (cur >= full) return Offset.Zero
-                            val applied = minOf(with(density) { (-available.y).toDp() }, full - cur)
-                            val next = cur + applied
-                            dragHeight = next
-                            return Offset(0f, -with(density) { applied.toPx() })
-                        }
-                        // Dedo desce: a lista volta ao topo primeiro; só o que sobrar recolhe o sheet (nunca fecha).
-                        override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                            if (!showResize || available.y <= 0f || source != NestedScrollSource.UserInput) return Offset.Zero
-                            val cur = dragHeight ?: currentHeight.coerceIn(partial, full)
-                            if (cur <= partial) return Offset.Zero
-                            val applied = minOf(with(density) { available.y.toDp() }, cur - partial)
-                            val next = cur - applied
-                            dragHeight = next
-                            return Offset(0f, with(density) { applied.toPx() })
-                        }
-                        override suspend fun onPreFling(available: Velocity): Velocity {
-                            val cur = dragHeight ?: return Velocity.Zero
-                            val start = if (expanded) full else partial
-                            val travel = with(density) { (full - partial).toPx() }
-                            expanded = settleSourcesAnchor(expanded, with(density) { (start - cur).toPx() },
-                                available.y, travel, 0f, with(density) { 420.dp.toPx() }) == SourcesAnchor.Expanded
-                            dragHeight = null
-                            return if (available.y < 0f && cur >= full) Velocity.Zero else Velocity(0f, available.y)
-                        }
-                    }
-                }
+            Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+                contentAlignment = Alignment.TopCenter) {
                 Surface(
-                    Modifier.widthIn(max = 640.dp).fillMaxWidth().height(sheetHeight.coerceIn(partial, full))
-                        .graphicsLayer { translationY = (1f - transition.value) * size.height }
-                        .testTag("agent_summary_sheet").semantics { paneTitle = "Resumo" },
+                    Modifier.offset { IntOffset(0, progress.floatValue.roundToInt()) }
+                        .widthIn(max = 640.dp).fillMaxWidth()
+                        .height(with(density) { (screen - full).toDp() }),
                     shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
                     color = colors.panel, contentColor = colors.textStrong,
                 ) {
-                    Column(Modifier.fillMaxWidth()
+                    // Keep the outer surface stable and measure only the visible content viewport.
+                    val visiblePx = (screen - progress.floatValue).coerceAtLeast(0f)
+                    Column(Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top)
+                        .height(with(density) { visiblePx.toDp() })
+                        .testTag("agent_summary_sheet").semantics { paneTitle = "Resumo" }
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
                         .padding(bottom = 16.dp)) {
                         Column(Modifier.fillMaxWidth().testTag("agent_summary_handle")
                             .semantics {
-                                if (showResize) customActions = listOf(CustomAccessibilityAction(
-                                    if (expanded) "Recolher resumo" else "Expandir resumo",
-                                ) { expanded = !expanded; true })
+                                customActions = buildList {
+                                    if (showResize) add(CustomAccessibilityAction(
+                                        if (expanded) "Recolher resumo" else "Expandir resumo",
+                                    ) {
+                                        if (!closing) {
+                                            anchor = null
+                                            expanded = !expanded
+                                            animateTo(if (expanded) full else half)
+                                        }
+                                        true
+                                    })
+                                    add(CustomAccessibilityAction("Fechar resumo") { dismiss(); true })
+                                }
                             }
-                            // The header owns the resize gesture; the lists have no drag-to-dismiss parent.
-                            .pointerInput(partial, full, showResize) {
-                                if (!showResize) return@pointerInput
-                                var start = partial
-                                var movement = 0.dp
+                            .pointerInput(full, half, screen) {
+                                var tracker = VelocityTracker()
+                                var fingerTravel = 0f
                                 detectVerticalDragGestures(
-                                    onDragStart = {
-                                        start = currentHeight.coerceIn(partial, full)
-                                        movement = 0.dp
-                                        dragHeight = start
-                                    },
-                                    onDragCancel = { dragHeight = null },
-                                    onDragEnd = {
-                                        if (movement >= 32.dp) expanded = true
-                                        else if (movement <= (-32).dp) expanded = false
-                                        dragHeight = null
-                                    },
-                                ) { change, amount ->
+                                    onDragStart = { tracker = VelocityTracker(); fingerTravel = 0f; begin() },
+                                    onDragCancel = { settle(0f, allowHide = true, cancelled = true) },
+                                    onDragEnd = { settle(tracker.calculateVelocity().y, allowHide = true) },
+                                ) { change, delta ->
+                                    fingerTravel += delta
+                                    tracker.addPosition(change.uptimeMillis, Offset(0f, fingerTravel))
                                     change.consume()
-                                    movement -= amount.toDp()
-                                    dragHeight = (start + movement).coerceIn(partial, full)
+                                    move(delta, allowHide = true)
                                 }
                             }, horizontalAlignment = Alignment.CenterHorizontally) {
                             Box(Modifier.padding(top = 10.dp, bottom = 4.dp).size(width = 36.dp, height = 4.dp)

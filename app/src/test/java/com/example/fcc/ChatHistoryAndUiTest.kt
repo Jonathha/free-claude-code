@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import com.example.FccAppRoot
+import com.example.fcc.agent.AgentPhase
 import com.example.fcc.agent.AgentStepIconKind
 import com.example.fcc.agent.AgentStepRecord
 import com.example.fcc.agent.AgentStepStatus
@@ -19,6 +20,9 @@ import com.example.fcc.config.ChatConversationRecord
 import com.example.fcc.config.ChatHistorySnapshot
 import com.example.fcc.config.ChatHistoryStore
 import com.example.fcc.config.ChatMessageRecord
+import com.example.fcc.ui.ChatUiMessage
+import com.example.fcc.ui.toRecord
+import com.example.fcc.ui.toUi
 import com.example.fcc.ui.components.ChatMarkdownContent
 import com.example.fcc.ui.components.PreviewSheetDialog
 import com.example.fcc.ui.components.parseChatMarkdown
@@ -85,9 +89,26 @@ class ChatHistoryAndUiTest {
         assertEquals(1, loaded.conversations.size)
         assertEquals("Teste Kotlin", loaded.conversations[0].title)
         assertFalse(loaded.conversations[0].messages[1].isStreaming)
+        assertEquals(AgentPhase.CANCELLED, loaded.conversations[0].messages[1].toUi().activePhase)
         assertEquals("Oi!", loaded.conversations[0].messages[1].text)
         assertEquals(1, loaded.conversations[0].messages[1].agentSteps.size)
         assertEquals(1, loaded.conversations[0].messages[1].previewArtifacts.size)
+    }
+
+    @Test
+    fun cancelledAssistantRemainsCancelledAfterHistoryRoundTrip() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val store = ChatHistoryStore(context)
+        val cancelled = ChatUiMessage(role = "assistant", text = "Resposta parcial", activePhase = AgentPhase.CANCELLED)
+        val completed = ChatUiMessage(role = "assistant", text = "Resposta completa", activePhase = AgentPhase.COMPLETED)
+        store.save(ChatHistorySnapshot(conversations = listOf(
+            ChatConversationRecord(messages = listOf(cancelled.toRecord(), completed.toRecord())),
+        )))
+        val restored = store.load().conversations.single().messages
+        assertEquals(AgentPhase.CANCELLED, restored[0].toUi().activePhase)
+        assertEquals(cancelled.text, restored[0].text)
+        assertFalse(restored[1].isCancelled)
+        assertFalse(restored[1].toUi().activePhase == AgentPhase.CANCELLED)
     }
 
     @Test

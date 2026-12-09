@@ -41,6 +41,7 @@ data class ChatMessageRecord(
     val streamErrorDetail: String? = null,
     val researchSources: List<ResearchSource> = emptyList(),
     val researchCitations: List<ResearchCitation> = emptyList(),
+    val isCancelled: Boolean = false,
 )
 
 // Old installations may have persisted protocol text instead of the public projection.
@@ -123,6 +124,7 @@ class ChatHistoryStore(private val context: Context) {
                             if (msg.isStreaming) {
                                 msg.copy(
                                     isStreaming = false,
+                                    isCancelled = msg.role == "assistant" && !msg.isError,
                                     text = msg.text.ifBlank { "(Geração interrompida)" },
                                     agentSteps = cleanSteps,
                                 )
@@ -151,6 +153,7 @@ class ChatHistoryStore(private val context: Context) {
                             val msg = sanitizeStoredAssistant(stored)
                             msg.copy(
                                 isStreaming = false,
+                                isCancelled = msg.isCancelled || (msg.role == "assistant" && msg.isStreaming && !msg.isError),
                                 agentSteps = msg.agentSteps.filterNot { it.toolName == CONVERSATION_TITLE_TOOL }.map { step ->
                                     if (step.status == AgentStepStatus.RUNNING) {
                                         step.copy(status = AgentStepStatus.DONE)
