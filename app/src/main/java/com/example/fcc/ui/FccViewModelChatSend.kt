@@ -7,7 +7,7 @@ import java.util.UUID
 open class FccViewModelChatSend(application: Application) : FccViewModelChatTurn(application) {
 
     fun editChatMessage(messageId: String, rawPrompt: String): Boolean {
-        if (_isChatStreaming.value || _isPreparingImage.value || pendingChatEdit != null) return false
+        if (!requireChatHistoryReady() || _isChatStreaming.value || _isPreparingImage.value || pendingChatEdit != null) return false
         val convId = _activeConversationId.value ?: return false
         val original = _chatMessages.value
         val plan = buildChatEditPlan(original, messageId, rawPrompt, UUID.randomUUID().toString()) ?: return false
@@ -27,6 +27,7 @@ open class FccViewModelChatSend(application: Application) : FccViewModelChatTurn
     }
 
     fun sendChatMessage(rawPrompt: String) {
+        if (!requireChatHistoryReady() || _isPreparingImage.value) return
         val prompt = rawPrompt.trim()
         val attachment = _pendingAttachment.value
         if ((prompt.isEmpty() && attachment == null) || _isChatStreaming.value) return

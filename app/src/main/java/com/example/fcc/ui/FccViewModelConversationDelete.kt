@@ -9,6 +9,7 @@ import kotlinx.coroutines.launch
 open class FccViewModelConversationDelete(application: Application) : FccViewModelConversations(application) {
 
     fun deleteConversation(conversationId: String) {
+        if (!requireChatHistoryReady()) return
         val pending = if (_activeConversationId.value == conversationId) chatJob else null
         if (_activeConversationId.value == conversationId && _isChatStreaming.value) {
             stopChatGeneration()
@@ -19,6 +20,8 @@ open class FccViewModelConversationDelete(application: Application) : FccViewMod
         refreshSummaries()
 
         if (_activeConversationId.value == conversationId) {
+            deepSeekHistoryJob?.cancel()
+            removePendingImage()
             val next = remaining.maxByOrNull { it.updatedAtMs }
             _activeConversationId.value = next?.id
             _chatMessages.value = next?.messages?.map { it.toUi() }.orEmpty()

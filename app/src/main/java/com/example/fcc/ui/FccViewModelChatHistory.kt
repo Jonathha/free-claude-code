@@ -1,15 +1,29 @@
 package com.example.fcc.ui
 
 import android.app.Application
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 open class FccViewModelChatHistory(application: Application) : FccViewModelChatState(application) {
 
     init {
-        loadChatHistory()
+        viewModelScope.launch { loadChatHistory() }
     }
 
-    private fun loadChatHistory() {
-        val snapshot = runtime.chatHistoryStore.load()
+    private suspend fun loadChatHistory() {
+        val snapshot = try {
+            withContext(Dispatchers.IO) { runtime.chatHistoryStore.load() }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            historyLoadFailed = true
+            runtime.logBuffer.warn("ChatHistory", "Falha ao carregar histórico: ${error.javaClass.simpleName}")
+            requireChatHistoryReady()
+            return
+        }
         _conversations.value = snapshot.conversations
         refreshSummaries()
         val activeId = snapshot.activeConversationId
@@ -19,6 +33,7 @@ open class FccViewModelChatHistory(application: Application) : FccViewModelChatS
             val conv = snapshot.conversations.firstOrNull { it.id == activeId }
             _chatMessages.value = conv?.messages?.map { it.toUi() }.orEmpty()
         }
+        historyReady.value = true
     }
 
     internal fun refreshSummaries() {

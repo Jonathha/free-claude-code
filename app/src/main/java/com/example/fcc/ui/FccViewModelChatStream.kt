@@ -1,6 +1,7 @@
 package com.example.fcc.ui
 
 import android.app.Application
+import com.example.fcc.agent.AgentStepStatus
 import com.example.fcc.agent.AgentPhase
 import com.example.fcc.agent.AgentProgressSnapshot
 import com.example.fcc.agent.DEEPSEEK_TOOL_FORMAT_FAILURE
@@ -14,12 +15,12 @@ open class FccViewModelChatStream(application: Application) : FccViewModelChatIm
             _chatMessages.value.lastOrNull { it.role == "user" }?.editScope?.let {
                 DeepSeekWebLocalRuns.isEditConfirmed(it)
             } == true
+        activeAssistantId = null
         _activeConversationId.value?.let { runtime.cancelConversationAgent(it) }
         chatJob?.cancel()
         val edit = pendingChatEdit
         if (edit != null && _activeConversationId.value == edit.conversationId) {
             pendingChatEdit = null
-            chatJob = null
             if (!remoteEditConfirmed) {
                 _chatMessages.value = edit.originalMessages
                 _isChatStreaming.value = false
@@ -32,6 +33,9 @@ open class FccViewModelChatStream(application: Application) : FccViewModelChatIm
                 it.copy(
                     isStreaming = false,
                     text = it.text.ifBlank { "Geração interrompida." },
+                    agentSteps = it.agentSteps.map { step ->
+                        if (step.status == AgentStepStatus.RUNNING) step.copy(status = AgentStepStatus.ERROR, detail = "Interrompido") else step
+                    },
                     activePhase = AgentPhase.CANCELLED,
                     activePhaseLabel = AgentPhase.CANCELLED.defaultLabel,
                 )
@@ -50,7 +54,7 @@ open class FccViewModelChatStream(application: Application) : FccViewModelChatIm
         id: String,
         transform: (ChatUiMessage) -> ChatUiMessage,
     ) {
-        if (_activeConversationId.value != convId) return
+        if (_activeConversationId.value != convId || activeAssistantId != id) return
         _chatMessages.value = _chatMessages.value.map { msg ->
             if (msg.id == id) transform(msg) else msg
         }

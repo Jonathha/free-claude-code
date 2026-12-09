@@ -8,6 +8,7 @@ import com.example.fcc.agent.normalizeConversationTitle
 open class FccViewModelConversations(application: Application) : FccViewModelChatSend(application) {
 
     fun startNewChat() {
+        if (!requireChatHistoryReady()) return
         deepSeekHistoryJob?.cancel()
         if (_isChatStreaming.value) stopChatGeneration()
         removePendingImage()
@@ -21,6 +22,7 @@ open class FccViewModelConversations(application: Application) : FccViewModelCha
     }
 
     fun selectConversation(conversationId: String) {
+        if (!requireChatHistoryReady()) return
         if (_activeConversationId.value == conversationId) {
             refreshActiveDeepSeekHistory()
             return
@@ -40,10 +42,12 @@ open class FccViewModelConversations(application: Application) : FccViewModelCha
     }
 
     fun toggleConversationPin(conversationId: String) {
+        if (!requireChatHistoryReady()) return
         updateConversationMetadata(conversationId) { it.copy(isPinned = !it.isPinned) }
     }
 
     fun renameConversation(conversationId: String, title: String) {
+        if (!requireChatHistoryReady()) return
         val name = normalizeConversationTitle(title) ?: return
         updateConversationMetadata(conversationId) { it.copy(title = name, hasCustomTitle = true) }
     }

@@ -5,8 +5,8 @@ import com.example.fcc.agent.AgentPhase
 
 open class FccViewModelChatFailure(application: Application) : FccViewModelChatStream(application) {
 
-    internal fun applyChatFailure(convId: String, assistantId: String, e: Exception) {
-        val canceled = chatJob?.isCancelled == true
+    internal fun applyChatFailure(convId: String, assistantId: String, e: Exception, canceled: Boolean) {
+        if (activeAssistantId != assistantId || _activeConversationId.value != convId) return
         if (!canceled) com.example.fcc.diagnostics.DiagnosticLog.exception("Chat", e)
         updateAssistantMessage(convId, assistantId) { prev ->
             if (canceled) {

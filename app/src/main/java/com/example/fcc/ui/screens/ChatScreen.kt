@@ -129,6 +129,7 @@ fun ChatScreen(
     onManualDraftEditDuringVoice: (String) -> Unit = {},
     conversationId: String? = null,
     onEditMessage: ((String, String) -> Boolean)? = null,
+    onBeforeSend: () -> Boolean = { true },
 ) {
     val colors = LocalFccColors.current
     val context = LocalContext.current
@@ -246,6 +247,7 @@ fun ChatScreen(
             },
             onRemoveImage = onRemovePendingImage,
             onSend = { prompt -> onSendMessage(prompt) },
+            onBeforeSend = onBeforeSend,
             onStop = onStopStreaming,
             modelLabel = if (config.model.startsWith("deepseek_web/")) "DeepSeek" else pickerModelName(config.model),
             modelEffortLabel = pickerEffortLabel(config.reasoningPolicy),

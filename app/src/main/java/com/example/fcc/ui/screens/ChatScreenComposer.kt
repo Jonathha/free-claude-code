@@ -31,6 +31,7 @@ internal fun ChatScreenComposer(
     onCancelEdit: () -> Unit = {},
     onConfirmEdit: (String, String) -> Unit = { _, _ -> },
     modelEffortLabel: String = "",
+    onBeforeSend: () -> Boolean = { true },
 ) {
     var draft by rememberSaveable { mutableStateOf("") }
     var editDraft by rememberSaveable(editingMessage?.id) { mutableStateOf(editingMessage?.text.orEmpty()) }
@@ -74,9 +75,11 @@ internal fun ChatScreenComposer(
             ignoreLateVoiceText = true
             if (isVoiceListening) onManualDraftEditDuringVoice(draft)
             if ((draft.isNotBlank() || pendingAttachment != null) && !isStreaming && !isPreparingImage) {
-                val prompt = draft
-                draft = ""
-                onSend(prompt)
+                if (onBeforeSend()) {
+                    val prompt = draft
+                    draft = ""
+                    onSend(prompt)
+                }
             }
         },
         onPickImage = onPickImage,
@@ -87,9 +90,11 @@ internal fun ChatScreenComposer(
                     onConfirmEdit(editingMessage.id, editDraft)
                 }
             } else if ((draft.isNotBlank() || pendingAttachment != null) && !isStreaming && !isPreparingImage) {
-                val prompt = draft
-                draft = ""
-                onSend(prompt)
+                if (onBeforeSend()) {
+                    val prompt = draft
+                    draft = ""
+                    onSend(prompt)
+                }
             }
         },
         onStop = onStop,

@@ -107,7 +107,9 @@ class ChatHistoryStore(private val context: Context) {
 
     fun load(): ChatHistorySnapshot {
         synchronized(lock) {
-            val raw = runCatching {
+            if (!historyFile.exists() && !File(historyFile.path + ".bak").exists() &&
+                !File(historyFile.path + ".new").exists()) return ChatHistorySnapshot()
+            val raw = run {
                 val parsed = AtomicFile(historyFile).openRead().use { json.decodeFromStream(ChatHistorySnapshot.serializer(), it) }
                 // Normalize any interrupted streaming state from prior app exit
                 val sanitized = parsed.conversations.map { conv ->
@@ -137,8 +139,6 @@ class ChatHistoryStore(private val context: Context) {
                     )
                 }
                 parsed.copy(conversations = sanitized)
-            }.getOrElse {
-                ChatHistorySnapshot()
             }
             return raw
         }
@@ -188,9 +188,8 @@ class ChatHistoryStore(private val context: Context) {
 
             // First pass: decode bounds safely to prevent OOM on ultra-high-res camera photos
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            resolver.openInputStream(uri)?.use { stream ->
-                BitmapFactory.decodeStream(stream, null, bounds)
-            } ?: error("Não foi possível abrir a imagem selecionada.")
+            val boundsStream = resolver.openInputStream(uri) ?: error("Não foi possível abrir a imagem selecionada.")
+            boundsStream.use { stream -> BitmapFactory.decodeStream(stream, null, bounds) }
 
             if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
                 error("Formato de imagem não suportado ou arquivo corrompido.")

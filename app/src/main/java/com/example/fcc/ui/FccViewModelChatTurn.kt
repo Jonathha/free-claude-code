@@ -17,8 +17,15 @@ import com.example.fcc.secrets.CredentialConversationContext
 import com.example.fcc.ui.components.cachedChatMarkdown
 import com.example.fcc.ui.screens.AssistantTimelineItem
 import com.example.fcc.ui.screens.buildAssistantTimeline
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -28,10 +35,17 @@ open class FccViewModelChatTurn(application: Application) : FccViewModelChatApiM
 
     internal var deepSeekHistoryJob: Job? = null
 
+    init {
+        viewModelScope.launch {
+            historyReady.first { it }
+            refreshActiveDeepSeekHistory()
+        }
+    }
+
     private fun applyAgentConversationTitle(
         conversationId: String, assistantId: String, title: String, reason: String,
     ): Boolean {
-        if (_activeConversationId.value != conversationId || !_isChatStreaming.value ||
+        if (activeAssistantId != assistantId || _activeConversationId.value != conversationId || !_isChatStreaming.value ||
             _chatMessages.value.lastOrNull()?.id != assistantId) return false
         val current = _conversations.value
         val record = current.firstOrNull { it.id == conversationId } ?: return false
@@ -52,12 +66,17 @@ open class FccViewModelChatTurn(application: Application) : FccViewModelChatApiM
         userMsg: ChatUiMessage,
         attachment: PreparedImageAttachment?,
     ) {
-        chatJob = viewModelScope.launch(CredentialConversationContext(convId, assistantId)) {
+        val previousJob = chatJob
+        activeAssistantId = assistantId
+        chatJob = viewModelScope.launch(CredentialConversationContext(convId, assistantId), start = CoroutineStart.LAZY) {
             var editSucceeded = false
             var editError: String? = null
             val scope = editBranchScope(historyBefore, userMsg) ?: convId
             var webRun: DeepSeekWebLocalRun? = null
             try {
+                // Do not replace the remote run registration while a cancelled predecessor is unwinding.
+                withContext(NonCancellable) { previousJob?.join() }
+                coroutineContext.ensureActive()
                 val effectiveHistory = if (pendingChatEdit?.assistantId == assistantId) historyBefore
                     else syncDeepSeekBeforeSend(convId, historyBefore, userMsg.id, assistantId)
                 // Editing an existing message keeps its remote session and must not switch to a memory-only session.
@@ -115,23 +134,32 @@ open class FccViewModelChatTurn(application: Application) : FccViewModelChatApiM
                     }
                 }
                 val finalSnap = withContext((memoryContext ?: EmptyCoroutineContext) + titleContext) {
-                    agent.runConversationTurn(
-                        currentMessage, effectiveHistory.lastOrNull()?.id, assistantId,
-                        fallbackInitialMessages = {
-                            buildList {
-                                for (msg in effectiveHistory) {
-                                    if (msg.role == "assistant") addAll(restoreAgentAssistantHistory(msg, activityRoot))
-                                    else if (!msg.isError) add(buildApiMessageJson(msg, preloadedBase64 = null))
-                                }
-                                add(currentMessage)
+                    coroutineScope {
+                        val snapshots = Channel<com.example.fcc.agent.AgentProgressSnapshot>(Channel.CONFLATED)
+                        launch(Dispatchers.Main.immediate) {
+                            for (snap in snapshots) {
+                                updateAssistantMessage(convId, assistantId) { prev -> prev.withSnapshot(snap, streaming = true) }
                             }
-                        },
-                        previousPrefix = prefixes.first,
-                        currentPrefix = prefixes.second,
-                        conversationScopeOverride = editBranchScope(effectiveHistory, userMsg),
-                    ) { snap ->
-                        // The terminal snapshot can arrive before final Markdown preparation finishes.
-                        updateAssistantMessage(convId, assistantId) { prev -> prev.withSnapshot(snap, streaming = true) }
+                        }
+                        try {
+                            agent.runConversationTurn(
+                                currentMessage, effectiveHistory.lastOrNull()?.id, assistantId,
+                                fallbackInitialMessages = {
+                                    buildList {
+                                        for (msg in effectiveHistory) {
+                                            if (msg.role == "assistant") addAll(restoreAgentAssistantHistory(msg, activityRoot))
+                                            else if (!msg.isError) add(buildApiMessageJson(msg, preloadedBase64 = null))
+                                        }
+                                        add(currentMessage)
+                                    }
+                                },
+                                previousPrefix = prefixes.first,
+                                currentPrefix = prefixes.second,
+                                conversationScopeOverride = editBranchScope(effectiveHistory, userMsg),
+                            ) { snap -> snapshots.trySend(snap) }
+                        } finally {
+                            snapshots.close()
+                        }
                     }
                 }
 
@@ -151,10 +179,11 @@ open class FccViewModelChatTurn(application: Application) : FccViewModelChatApiM
                 editError = finalSnap.errorMessage
             } catch (e: Exception) {
                 editError = e.message
-                applyChatFailure(convId, assistantId, e)
+                applyChatFailure(convId, assistantId, e, e is CancellationException || coroutineContext[Job]?.isCancelled == true)
             } finally {
                 webRun?.let { DeepSeekWebLocalRuns.unregister(scope, it) }
-                if (chatJob === coroutineContext[Job]) {
+                if (activeAssistantId == assistantId && chatJob === coroutineContext[Job]) {
+                    activeAssistantId = null
                     val edit = pendingChatEdit?.takeIf { it.assistantId == assistantId && it.conversationId == convId }
                     if (edit != null) pendingChatEdit = null
                     if (_activeConversationId.value == convId) {
@@ -170,5 +199,6 @@ open class FccViewModelChatTurn(application: Application) : FccViewModelChatApiM
                 }
             }
         }
+        chatJob?.start()
     }
 }

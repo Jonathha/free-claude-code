@@ -35,6 +35,15 @@ open class FccViewModelChatState(application: Application) : FccViewModelTermina
     val isChatStreaming: StateFlow<Boolean> = _isChatStreaming.asStateFlow()
 
     internal var chatJob: Job? = null
+    internal var activeAssistantId: String? = null
+    internal val historyReady = MutableStateFlow(false)
+    internal var historyLoadFailed = false
+
+    internal fun requireChatHistoryReady(): Boolean {
+        if (historyReady.value) return true
+        _statusBanner.value = if (historyLoadFailed) "Não foi possível carregar o histórico. Os dados anteriores foram preservados. Reabra o aplicativo para tentar novamente." else "Carregando histórico de conversas…"
+        return false
+    }
     internal var pendingChatEdit: PendingChatEdit? = null
 
     // Escrita única e ordenada no armazenamento permanente, para todos os provedores.
@@ -51,6 +60,6 @@ open class FccViewModelChatState(application: Application) : FccViewModelTermina
     }
 
     internal fun saveChatSnapshot(snapshot: ChatHistorySnapshot) {
-        historyWriteQueue.trySend(snapshot)
+        if (historyReady.value) historyWriteQueue.trySend(snapshot)
     }
 }
