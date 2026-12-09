@@ -114,24 +114,22 @@ fun AgentSummaryBottomSheet(
                 if (anchor != null || closing) return
                 motion?.cancel()
                 anchor = expanded
-                progress.floatValue = progress.floatValue.coerceIn(full, half)
+                progress.floatValue = progress.floatValue.coerceIn(full, screen)
             }
-            fun move(delta: Float, allowHide: Boolean): Float {
+            fun move(delta: Float): Float {
                 if (closing || delta == 0f) return 0f
-                val maxDrag = if (allowHide && !(anchor ?: expanded)) screen else half
                 val current = progress.floatValue
-                if ((delta < 0f && current <= full) || (delta > 0f && current >= maxDrag)) return 0f
+                if ((delta < 0f && current <= full) || (delta > 0f && current >= screen)) return 0f
                 begin()
                 val old = progress.floatValue
-                progress.floatValue = (old + delta).coerceIn(full, maxDrag)
+                progress.floatValue = (old + delta).coerceIn(full, screen)
                 return progress.floatValue - old
             }
-            fun settle(velocity: Float, allowHide: Boolean, cancelled: Boolean = false) {
+            fun settle(velocity: Float, cancelled: Boolean = false) {
                 val startExpanded = anchor ?: return
                 anchor = null
-                val start = if (startExpanded) full else half
-                when (settleSourcesAnchor(startExpanded, progress.floatValue - start, velocity,
-                    half - full, if (allowHide) screen - half else 0f, flingThreshold, cancelled)) {
+                when (settleSummaryAnchor(startExpanded, progress.floatValue, velocity,
+                    full, half, screen, flingThreshold, cancelled)) {
                     SourcesAnchor.Hidden -> dismiss()
                     SourcesAnchor.Half -> { expanded = false; animateTo(half) }
                     SourcesAnchor.Expanded -> { expanded = true; animateTo(full) }
@@ -153,17 +151,17 @@ fun AgentSummaryBottomSheet(
 
             val scrollConnection = remember(full, half, screen) {
                 object : NestedScrollConnection {
-                    // Expand before scrolling the list; a downward list gesture never dismisses the sheet.
+                    // Expand before scrolling; downward movement reaches the sheet only after the child reaches its top.
                     override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset =
                         if (showResize && source == NestedScrollSource.UserInput && available.y < 0f)
-                            Offset(0f, move(available.y, allowHide = false)) else Offset.Zero
+                            Offset(0f, move(available.y)) else Offset.Zero
                     override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset =
-                        if (showResize && source == NestedScrollSource.UserInput && available.y > 0f)
-                            Offset(0f, move(available.y, allowHide = false)) else Offset.Zero
+                        if (source == NestedScrollSource.UserInput && available.y > 0f)
+                            Offset(0f, move(available.y)) else Offset.Zero
                     override suspend fun onPreFling(available: Velocity): Velocity {
                         if (anchor == null) return Velocity.Zero
                         val passListFling = available.y < 0f && progress.floatValue <= full
-                        settle(available.y, allowHide = false)
+                        settle(available.y)
                         return if (passListFling) Velocity.Zero else Velocity(0f, available.y)
                     }
                 }
@@ -181,7 +179,10 @@ fun AgentSummaryBottomSheet(
                     color = colors.panel, contentColor = colors.textStrong,
                 ) {
                     // Keep the outer surface stable and measure only the visible content viewport.
-                    val visiblePx = (screen - progress.floatValue).coerceAtLeast(0f)
+                    // Keep the drag owner composed when the sheet is pulled almost offscreen.
+                    // The window clips this minimum viewport; no additional content becomes visible.
+                    val minViewport = with(density) { 112.dp.toPx() }.coerceAtMost(screen - full)
+                    val visiblePx = (screen - progress.floatValue).coerceAtLeast(minViewport)
                     Column(Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top)
                         .height(with(density) { visiblePx.toDp() })
                         .testTag("agent_summary_sheet").semantics { paneTitle = "Resumo" }
@@ -208,13 +209,13 @@ fun AgentSummaryBottomSheet(
                                 var fingerTravel = 0f
                                 detectVerticalDragGestures(
                                     onDragStart = { tracker = VelocityTracker(); fingerTravel = 0f; begin() },
-                                    onDragCancel = { settle(0f, allowHide = true, cancelled = true) },
-                                    onDragEnd = { settle(tracker.calculateVelocity().y, allowHide = true) },
+                                    onDragCancel = { settle(0f, cancelled = true) },
+                                    onDragEnd = { settle(tracker.calculateVelocity().y) },
                                 ) { change, delta ->
                                     fingerTravel += delta
                                     tracker.addPosition(change.uptimeMillis, Offset(0f, fingerTravel))
                                     change.consume()
-                                    move(delta, allowHide = true)
+                                    move(delta)
                                 }
                             }, horizontalAlignment = Alignment.CenterHorizontally) {
                             Box(Modifier.padding(top = 10.dp, bottom = 4.dp).size(width = 36.dp, height = 4.dp)
@@ -242,6 +243,21 @@ fun AgentSummaryBottomSheet(
             }
         }
     }
+}
+
+// Unlike the sources sheet, a continuous summary drag may cross the half anchor.
+internal fun settleSummaryAnchor(
+    startedExpanded: Boolean, position: Float, velocity: Float,
+    full: Float, half: Float, screen: Float, flingThreshold: Float,
+    cancelled: Boolean = false,
+): SourcesAnchor {
+    if (startedExpanded && !cancelled && position > half) {
+        if (velocity <= -flingThreshold) return SourcesAnchor.Half
+        return settleSourcesAnchor(false, position - half, velocity, half - full,
+            screen - half, flingThreshold)
+    }
+    return settleSourcesAnchor(startedExpanded, position - if (startedExpanded) full else half,
+        velocity, half - full, screen - half, flingThreshold, cancelled)
 }
 
 private fun Window.updateSummaryBackdrop(fraction: Float, blurRadiusPx: Int) {

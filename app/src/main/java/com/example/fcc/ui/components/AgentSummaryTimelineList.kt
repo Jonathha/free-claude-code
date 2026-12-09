@@ -23,7 +23,7 @@ internal fun AgentSummaryTimelineList(
     val showTail = isStreaming && steps.none { it.status == AgentStepStatus.RUNNING } &&
         activePhase != AgentPhase.IDLE && activePhase != AgentPhase.STREAMING_FINAL &&
         activePhase != AgentPhase.COMPLETED && activePhase != AgentPhase.FAILED && activePhase != AgentPhase.CANCELLED
-    LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 20.dp).testTag("agent_summary_timeline"), state = listState,
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 20.dp).testTag("agent_summary_timeline"), state = listState,
         contentPadding = PaddingValues(vertical = 8.dp)) {
         itemsIndexed(steps, key = { _, item -> item.id }) { idx, step ->
             val hasNext = idx < steps.lastIndex || showTail

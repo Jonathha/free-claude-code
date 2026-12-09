@@ -76,7 +76,7 @@ internal fun AgentSummaryDetail(
         }
         val (diff, web, sections, rawSection) = content
         LazyColumn(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            Modifier.fillMaxSize().padding(horizontal = 16.dp),
             state = listState,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
