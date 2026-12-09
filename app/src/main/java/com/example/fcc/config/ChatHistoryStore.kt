@@ -123,7 +123,8 @@ class ChatHistoryStore(private val context: Context) {
                                     step
                                 }
                             }
-                            if (msg.isStreaming) {
+                            if (msg.isStreaming || (msg.role == "assistant" && msg.isCancelled &&
+                                    !msg.isError && msg.text.isBlank())) {
                                 msg.copy(
                                     isStreaming = false,
                                     isCancelled = msg.role == "assistant" && !msg.isError,

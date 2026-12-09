@@ -35,6 +35,8 @@ open class FccViewModelChatState(application: Application) : FccViewModelTermina
     val isChatStreaming: StateFlow<Boolean> = _isChatStreaming.asStateFlow()
 
     internal var chatJob: Job? = null
+    // Main-thread registry: keep cancelled jobs until their conversation's cleanup finishes.
+    internal val chatJobsByConversation = mutableMapOf<String, MutableSet<Job>>()
     internal var activeAssistantId: String? = null
     internal val historyReady = MutableStateFlow(false)
     internal var historyLoadFailed = false

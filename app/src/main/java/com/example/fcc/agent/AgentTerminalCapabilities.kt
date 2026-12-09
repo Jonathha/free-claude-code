@@ -9,6 +9,7 @@ import com.example.fcc.proxy.FccProxyServer
 import com.example.fcc.shizuku.ShizukuManager
 import com.example.fcc.shizuku.ShizukuStatus
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -30,7 +31,7 @@ internal class AgentTerminalCapabilities(
         val shizuku = shizukuManager.refreshStatus()
         val shizukuReady = shizuku is ShizukuStatus.Ready
         val shizukuUid = (shizuku as? ShizukuStatus.Ready)?.uid
-        val binaries = cachedBinaries ?: detectAgentTerminalBinaries(workspaceDir, assetExtractor).also {
+        val binaries = cachedBinaries ?: runInterruptible { detectAgentTerminalBinaries(workspaceDir, assetExtractor) }.also {
             if ("git" in it) cachedBinaries = it
         }
 

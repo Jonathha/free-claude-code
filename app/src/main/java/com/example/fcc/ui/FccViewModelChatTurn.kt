@@ -20,11 +20,11 @@ import com.example.fcc.ui.screens.buildAssistantTimeline
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -66,16 +66,18 @@ open class FccViewModelChatTurn(application: Application) : FccViewModelChatApiM
         userMsg: ChatUiMessage,
         attachment: PreparedImageAttachment?,
     ) {
-        val previousJob = chatJob
+        chatJobsByConversation.values.forEach { jobs -> jobs.removeAll { it.isCompleted } }
+        chatJobsByConversation.entries.removeAll { it.value.isEmpty() }
+        val previousJobs = chatJobsByConversation[convId]?.toList().orEmpty()
         activeAssistantId = assistantId
-        chatJob = viewModelScope.launch(CredentialConversationContext(convId, assistantId), start = CoroutineStart.LAZY) {
+        val job = viewModelScope.launch(CredentialConversationContext(convId, assistantId), start = CoroutineStart.LAZY) {
             var editSucceeded = false
             var editError: String? = null
             val scope = editBranchScope(historyBefore, userMsg) ?: convId
             var webRun: DeepSeekWebLocalRun? = null
             try {
-                // Do not replace the remote run registration while a cancelled predecessor is unwinding.
-                withContext(NonCancellable) { previousJob?.join() }
+                // Wait only for this conversation. Cancelled waiters cannot hide older jobs from future turns.
+                previousJobs.joinAll()
                 coroutineContext.ensureActive()
                 val effectiveHistory = if (pendingChatEdit?.assistantId == assistantId) historyBefore
                     else syncDeepSeekBeforeSend(convId, historyBefore, userMsg.id, assistantId)
@@ -182,7 +184,12 @@ open class FccViewModelChatTurn(application: Application) : FccViewModelChatApiM
                 applyChatFailure(convId, assistantId, e, e is CancellationException || coroutineContext[Job]?.isCancelled == true)
             } finally {
                 webRun?.let { DeepSeekWebLocalRuns.unregister(scope, it) }
-                if (activeAssistantId == assistantId && chatJob === coroutineContext[Job]) {
+                val finishedJob = checkNotNull(coroutineContext[Job])
+                chatJobsByConversation[convId]?.let { jobs ->
+                    jobs.remove(finishedJob)
+                    if (jobs.isEmpty()) chatJobsByConversation.remove(convId)
+                }
+                if (activeAssistantId == assistantId && chatJob === finishedJob) {
                     activeAssistantId = null
                     val edit = pendingChatEdit?.takeIf { it.assistantId == assistantId && it.conversationId == convId }
                     if (edit != null) pendingChatEdit = null
@@ -197,8 +204,11 @@ open class FccViewModelChatTurn(application: Application) : FccViewModelChatApiM
                     }
                     _isChatStreaming.value = false
                 }
+                if (chatJob === finishedJob) chatJob = null
             }
         }
-        chatJob?.start()
+        chatJobsByConversation.getOrPut(convId) { mutableSetOf() }.add(job)
+        chatJob = job
+        job.start()
     }
 }

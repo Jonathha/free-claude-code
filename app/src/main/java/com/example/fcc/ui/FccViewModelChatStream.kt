@@ -18,6 +18,7 @@ open class FccViewModelChatStream(application: Application) : FccViewModelChatIm
         activeAssistantId = null
         _activeConversationId.value?.let { runtime.cancelConversationAgent(it) }
         chatJob?.cancel()
+        chatJob = null
         val edit = pendingChatEdit
         if (edit != null && _activeConversationId.value == edit.conversationId) {
             pendingChatEdit = null

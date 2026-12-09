@@ -101,14 +101,17 @@ class ChatHistoryAndUiTest {
         val store = ChatHistoryStore(context)
         val cancelled = ChatUiMessage(role = "assistant", text = "Resposta parcial", activePhase = AgentPhase.CANCELLED)
         val completed = ChatUiMessage(role = "assistant", text = "Resposta completa", activePhase = AgentPhase.COMPLETED)
+        val interrupted = ChatUiMessage(role = "assistant", text = "", isStreaming = true)
         store.save(ChatHistorySnapshot(conversations = listOf(
-            ChatConversationRecord(messages = listOf(cancelled.toRecord(), completed.toRecord())),
+            ChatConversationRecord(messages = listOf(cancelled.toRecord(), completed.toRecord(), interrupted.toRecord())),
         )))
         val restored = store.load().conversations.single().messages
         assertEquals(AgentPhase.CANCELLED, restored[0].toUi().activePhase)
         assertEquals(cancelled.text, restored[0].text)
         assertFalse(restored[1].isCancelled)
         assertFalse(restored[1].toUi().activePhase == AgentPhase.CANCELLED)
+        assertEquals(AgentPhase.CANCELLED, restored[2].toUi().activePhase)
+        assertEquals("(Geração interrompida)", restored[2].text)
     }
 
     @Test

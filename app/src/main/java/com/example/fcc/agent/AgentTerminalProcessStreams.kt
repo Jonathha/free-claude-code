@@ -17,12 +17,14 @@ internal class AgentTerminalProcessStreams(managed: AgentManagedShell) {
                 check(managed.readStartup(reader)) { "Inicialização do terminal não confirmada." }
                 stdoutBuf.drain(reader)
             }
-        }.onSuccess { stdoutComplete = true }
+            stdoutComplete = true
+        }
     }
     private val tErr = Thread {
         runCatching {
             managed.process.errorStream.bufferedReader().use(stderrBuf::drain)
-        }.onSuccess { stderrComplete = true }
+            stderrComplete = true
+        }
     }
 
     val readers = listOf(tOut, tErr)

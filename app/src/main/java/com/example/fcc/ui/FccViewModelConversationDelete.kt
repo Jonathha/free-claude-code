@@ -4,13 +4,14 @@ import android.app.Application
 import androidx.lifecycle.viewModelScope
 import com.example.fcc.config.ChatHistorySnapshot
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 
 open class FccViewModelConversationDelete(application: Application) : FccViewModelConversations(application) {
 
     fun deleteConversation(conversationId: String) {
         if (!requireChatHistoryReady()) return
-        val pending = if (_activeConversationId.value == conversationId) chatJob else null
+        val pending = chatJobsByConversation[conversationId]?.toList().orEmpty()
         if (_activeConversationId.value == conversationId && _isChatStreaming.value) {
             stopChatGeneration()
         }
@@ -33,7 +34,7 @@ open class FccViewModelConversationDelete(application: Application) : FccViewMod
         )
         saveChatSnapshot(snapshot)
         viewModelScope.launch(Dispatchers.IO) {
-            pending?.join()
+            pending.joinAll()
             if (removed != null) runtime.deleteConversationAgent(conversationId)
             removed?.messages?.forEach { msg ->
                 runtime.chatHistoryStore.deleteImageFile(msg.imagePath)
