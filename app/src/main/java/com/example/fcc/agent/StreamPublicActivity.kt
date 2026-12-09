@@ -56,7 +56,9 @@ internal fun StreamAccumulator.appendWorkNotes(chunk: String) {
     publishDelta(AgentPhase.PLANNING_STEP, turnWorkNotes.length)
 }
 
-internal fun StreamAccumulator.finishPublicActivity(interrupted: Boolean = errorMessage != null) {
+internal fun StreamAccumulator.finishPublicActivity(interrupted: Boolean = errorMessage != null ||
+    (nativePublicActivityId == null && publicActivityParser.hasOpenPendingFocus),
+) {
     val id = activePublicActivityId ?: return
     activePublicActivityId = null
     nativePublicActivityId = null

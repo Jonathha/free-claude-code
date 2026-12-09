@@ -1,20 +1,27 @@
 package com.example.fcc.agent
 
+private val NATIVE_HEADING = Regex("^#{1,6}\\s+(.+?)\\s*#*$")
+private val NATIVE_BOLD_HEADING = Regex("^\\*\\*([^*]+)\\*\\*$")
+private val NATIVE_FENCE = Regex("^ {0,3}(`{3,}|~{3,})(.*)$")
+
 // Only explicit headings in a provider-designated public summary identify distinct foci.
 internal fun nativePublicActivityHeadings(raw: String, complete: Boolean): List<String> {
     val end = if (complete) raw.length else raw.lastIndexOf('\n') + 1
     if (end <= 0) return emptyList()
-    var fence: Char? = null
+    var fence: String? = null
     return raw.substring(0, end).lineSequence().mapNotNull { line ->
         val text = line.trim()
-        val marker = text.firstOrNull()?.takeIf { it == '`' || it == '~' }
-        if (marker != null && text.takeWhile { it == marker }.length >= 3) {
-            if (fence == null) fence = marker else if (fence == marker) fence = null
+        val match = NATIVE_FENCE.matchEntire(line)
+        if (match != null) {
+            val marker = match.groupValues[1]
+            val current = fence
+            if (current == null) fence = marker
+            else if (current.first() == marker.first() && marker.length >= current.length && match.groupValues[2].isBlank()) fence = null
             return@mapNotNull null
         }
         if (fence != null) return@mapNotNull null
-        val heading = Regex("^#{1,6}\\s+(.+?)\\s*#*$").matchEntire(text)?.groupValues?.get(1)
-            ?: Regex("^\\*\\*([^*]+)\\*\\*$").matchEntire(text)?.groupValues?.get(1)
+        val heading = NATIVE_HEADING.matchEntire(text)?.groupValues?.get(1)
+            ?: NATIVE_BOLD_HEADING.matchEntire(text)?.groupValues?.get(1)
         heading?.trim()?.takeIf { it.length in 1..140 && it.none { c -> c == '[' || c == ']' || c.isISOControl() } }
     }.toList()
 }

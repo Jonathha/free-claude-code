@@ -2,11 +2,13 @@ package com.example.fcc.agent
 
 internal class AgentPublicActivityParser(
     pendingFoci: Collection<String> = emptyList(),
+    private val allowFocus: (String) -> Boolean = { true },
 ) {
     private val unresolved = pendingFoci.toMutableSet()
     val pendingPublicFoci: List<String> get() = unresolved.toList()
     private var currentFocus: String? = null
     private var currentFocusHasNote = false
+    val hasOpenPendingFocus: Boolean get() = currentFocus?.let { it in unresolved } == true
 
     private fun emitText(text: String, onText: (String) -> Unit, onWork: (String) -> Unit) {
         if (inWork) {
@@ -42,7 +44,7 @@ internal class AgentPublicActivityParser(
         isUpdate || (deepSeek && (hasWorkProtocol || hasActivity) && !hasExplicitFinal)
     var needsContinuation = false
         private set
-    var hasWorkProtocol = false
+    var hasWorkProtocol = pendingFoci.isNotEmpty()
         private set
 
     fun accept(
@@ -139,20 +141,21 @@ internal class AgentPublicActivityParser(
         val command = line.trimEnd()
         when {
             command.startsWith(NEXT, ignoreCase = true) -> {
-                if (inWork) title(command, NEXT)?.let { unresolved.add(it) }
+                if (inWork) title(command, NEXT)?.takeIf(allowFocus)?.let { unresolved.add(it) }
             }
             command.startsWith(CREATE, ignoreCase = true) -> title(command, CREATE)?.let {
                 hasActivity = true
+                if (hasOpenPendingFocus && currentFocus != it) onDone()
+                onActivity(it)
                 currentFocus = it.takeIf { inWork }
                 currentFocusHasNote = false
-                onActivity(it)
             }
             command.startsWith(UPDATE, ignoreCase = true) -> title(command, UPDATE)?.let(onUpdate)
             command.equals("[[FCC_ACTIVITY_DONE]]", ignoreCase = true) -> {
                 if (inWork && currentFocusHasNote) currentFocus?.let { unresolved.remove(it) }
+                onDone()
                 currentFocus = null
                 currentFocusHasNote = false
-                onDone()
             }
             isWorkBegin(command) -> { inWork = true; isUpdate = false; hasExplicitFinal = false; needsContinuation = true; hasWorkProtocol = true; fence = null }
             command.startsWith(END, ignoreCase = true) || command.startsWith(FINAL, ignoreCase = true) ||
@@ -162,7 +165,7 @@ internal class AgentPublicActivityParser(
                     command.startsWith(FINAL, ignoreCase = true) -> FINAL
                     else -> PUBLIC_UPDATE
                 }
-                if (inWork) { inWork = false; currentFocus = null; currentFocusHasNote = false; onDone() }
+                if (inWork) { inWork = false; onDone(); currentFocus = null; currentFocusHasNote = false }
                 hasWorkProtocol = true
                 isUpdate = marker == PUBLIC_UPDATE
                 if (marker == FINAL) hasExplicitFinal = true

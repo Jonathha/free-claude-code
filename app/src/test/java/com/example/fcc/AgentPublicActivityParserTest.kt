@@ -25,6 +25,58 @@ class AgentPublicActivityParserTest {
         check("[[FCC_ACTIVITY: Analisando]]", "", listOf("Analisando"))
     }
 
+    @Test fun declaredFocusBlocksFinalAcrossEveryChunkSizeUntilExplicitCompletion() {
+        val input = "[[FCC_WORK_BEGIN]]\n[[FCC_ACTIVITY_NEXT: Verificando entradas]]\n" +
+            "[[FCC_ACTIVITY: Planejando]]\nNota\n[[FCC_ACTIVITY_DONE]]\n" +
+            "[[FCC_WORK_END]]\n[[FCC_FINAL]]\nRascunho prematuro"
+        for (size in 1..input.length) {
+            val parser = AgentPublicActivityParser()
+            val visible = StringBuilder()
+            input.chunked(size).forEach { parser.accept(it, { visible.append(it) }, {}) }
+            parser.finish({ visible.append(it) }, {})
+            assertEquals("", visible.toString())
+            assertEquals(listOf("Verificando entradas"), parser.pendingPublicFoci)
+            assertEquals(true, parser.needsContinuation)
+
+            val resumed = AgentPublicActivityParser(parser.pendingPublicFoci)
+            val titles = mutableListOf<String>()
+            val closedPending = mutableListOf<Boolean>()
+            val next = "[[FCC_WORK_BEGIN]]\n[[FCC_ACTIVITY: Verificando entradas]]\n" +
+                "Caso conferido\n[[FCC_ACTIVITY_UPDATE: Entradas válidas]]\n[[FCC_ACTIVITY_DONE]]\n" +
+                "[[FCC_WORK_END]]\n[[FCC_FINAL]]\nResultado"
+            next.chunked(size).forEach {
+                resumed.accept(it, { visible.append(it) }, { titles.add(it) },
+                    onDone = { closedPending.add(resumed.hasOpenPendingFocus) })
+            }
+            resumed.finish({ visible.append(it) }, {})
+            assertEquals(listOf("Verificando entradas"), titles)
+            assertEquals(listOf(false, false), closedPending)
+            assertEquals(emptyList<String>(), resumed.pendingPublicFoci)
+            assertEquals("Resultado", visible.toString())
+            assertEquals(false, resumed.needsContinuation)
+        }
+    }
+
+    @Test fun emptyPendingStageCannotCompleteAndPublicUpdateIsNotBlocked() {
+        val parser = AgentPublicActivityParser(listOf("Revisão"))
+        val visible = StringBuilder()
+        val closedPending = mutableListOf<Boolean>()
+        parser.accept("[[FCC_WORK_BEGIN]]\n[[FCC_ACTIVITY: Revisão]]\n[[FCC_ACTIVITY_DONE]]\n" +
+            "[[FCC_WORK_END]]\n[[FCC_UPDATE]]\nProgresso", { visible.append(it) }, {},
+            onDone = { closedPending.add(parser.hasOpenPendingFocus) })
+        parser.finish({ visible.append(it) }, {})
+        assertEquals(listOf(true, false), closedPending)
+        assertEquals(listOf("Revisão"), parser.pendingPublicFoci)
+        assertEquals("Progresso", visible.toString())
+    }
+
+    @Test fun nativePublicHeadingsOnlyRecognizeExplicitCompleteSections() {
+        val raw = "# Entradas\nTexto. Outra frase.\n**Revisão**\nTexto\n````txt\n```\n# Literal\n````\n## Resultado"
+        assertEquals(listOf("Entradas", "Revisão"), com.example.fcc.agent.nativePublicActivityHeadings(raw, false))
+        assertEquals(listOf("Entradas", "Revisão", "Resultado"), com.example.fcc.agent.nativePublicActivityHeadings(raw, true))
+        assertEquals(emptyList<String>(), com.example.fcc.agent.nativePublicActivityHeadings("Uma frase. Outra frase.", true))
+    }
+
     @Test fun ordinaryMarkdownIsPreservedAndMalformedActivityIsHidden() {
         val ordinary = "Texto [com colchetes]\n[link](https://x.com)\n[[FCC_ACTIVITY: inválido\nResposta"
         check(ordinary, "Texto [com colchetes]\n[link](https://x.com)\nResposta", emptyList())

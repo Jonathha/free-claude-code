@@ -20,7 +20,10 @@ internal class StreamAccumulator(
     private var deepSeekPublicProgress = false
     internal val canCarryDeepSeekActivity: Boolean get() = deepSeekPublicProgress && publicActivityCarry != null
     val initialStepCount = steps.size
-    val publicActivityParser = AgentPublicActivityParser(pendingPublicFoci)
+    val publicActivityParser = AgentPublicActivityParser(pendingPublicFoci) { title ->
+        // Never carry a title containing a secret into a continuation instruction.
+        toolExecutor.secretRedactor.redact(title) == title
+    }
     var activePublicActivityId: String? = null
     var nativePublicActivityId: String? = null
     val nativeThinkingBlocks = mutableListOf<JsonObject>()
@@ -100,7 +103,7 @@ internal class StreamAccumulator(
         protocolText = if (publicActivityParser.hasWorkProtocol)
             toolExecutor.secretRedactor.redact(turnProtocolText.toString()) else null,
         needsContinuation = publicActivityParser.needsContinuation || publicActivityParser.pendingPublicFoci.isNotEmpty(),
-        pendingPublicFoci = publicActivityParser.pendingPublicFoci.map(toolExecutor.secretRedactor.snapshot()),
+        pendingPublicFoci = publicActivityParser.pendingPublicFoci,
         toolCalls = if (errorMessage != null) emptyList() else toolCalls,
         stopReason = stopReason,
         errorMessage = errorMessage,
