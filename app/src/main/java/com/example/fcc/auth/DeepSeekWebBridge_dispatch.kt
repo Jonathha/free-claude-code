@@ -30,6 +30,13 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
         val channel = Channel<DeepSeekStreamEvent>(Channel.UNLIMITED)
         activeStreams[reqId] = channel
 
+        fun conflict(reason: String, message: String): AttemptResult {
+            com.example.fcc.diagnostics.DiagnosticLog.record("WARN", "DeepSeek-Web",
+                "HTTP 409 | motivo=$reason | requisição=$reqId | DeepSeekWebBridge_dispatch.kt:dispatchImpl")
+            cleanupRequest(reqId)
+            return AttemptResult.HttpError(409, message)
+        }
+
         try {
             val cfg = configStore.current()
             if (cfg.deepseekWebToken.isBlank()) {
@@ -59,40 +66,34 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
             val scope = deepSeekWebConversationScope(sourceAsAnthropic)?.takeIf { localRun != null }
             val generation = deepSeekCompactionGeneration(sourceAsAnthropic)
             if (localRun?.unconfirmedSubmission == true) {
-                cleanupRequest(reqId)
-                return AttemptResult.HttpError(409, "$DEEPSEEK_UNCONFIRMED_SESSION_PREFIX A última solicitação ainda não foi confirmada. Nenhuma chamada foi repetida nem um novo chat criado.")
+                return conflict("SUBMISSAO_NAO_CONFIRMADA", "$DEEPSEEK_UNCONFIRMED_SESSION_PREFIX A última solicitação ainda não foi confirmada. Nenhuma chamada foi repetida nem um novo chat criado.")
             }
             val repairingToolFormat = isDeepSeekToolFormatRepair(sourceAsAnthropic)
             if (repairingToolFormat && (localRun?.firstRequestStarted != true || terminal == null ||
                 (localRun.isEdit && !localRun.remoteEditConfirmed))) {
-                cleanupRequest(reqId)
-                return AttemptResult.HttpError(409, "A sessão original da ferramenta não está disponível.")
+                return conflict("SESSAO_FERRAMENTA_INDISPONIVEL", "A sessão original da ferramenta não está disponível.")
             }
             val firstLocalRequest = localRun != null && !localRun.firstRequestStarted &&
                 turns.lastOrNull() == ("user" to localRun.userText)
             if (localRun?.isEdit == true && !localRun.remoteEditConfirmed) {
                 if (!firstLocalRequest || localRun.remoteEditAttempted) {
-                    cleanupRequest(reqId)
-                    return AttemptResult.HttpError(409, "Edição DeepSeek sem confirmação. Nenhuma nova conversa foi criada.")
+                    return conflict("EDICAO_NAO_CONFIRMADA", "Edição DeepSeek sem confirmação. Nenhuma nova conversa foi criada.")
                 }
                 val editTarget = resolveEditTarget(localRun, turns, target.modelId, accountKey)
                 if (editTarget == null) {
-                    cleanupRequest(reqId)
-                    return AttemptResult.HttpError(409, "Não foi possível associar com segurança a mensagem ao chat original do DeepSeek.")
+                    return conflict("ALVO_EDICAO_NAO_CONFIRMADO", "Não foi possível associar com segurança a mensagem ao chat original do DeepSeek.")
                 }
                 val original = localRun.originalScope?.let { chatSessions.latest(it, target.modelId, accountKey) }
                 if (original?.systemKey != null && (deepSeekMemoryEpoch(original.systemKey) != (localRun.memoryEpoch ?: 0L) ||
                         ((localRun.memoryEpoch ?: 0L) > 0L && original.chatId != editTarget.chatId))) {
-                    cleanupRequest(reqId)
-                    return AttemptResult.HttpError(409, "O contexto da memória foi removido. Não é possível reabrir a sessão antiga para edição.")
+                    return conflict("EPOCA_MEMORIA_DIVERGENTE", "O contexto da memória foi removido. Não é possível reabrir a sessão antiga para edição.")
                 }
                 if (!openDeepSeekChat(editTarget.chatId) || !ensureLoadedReady()) {
                     cleanupRequest(reqId)
                     return deepSeekPageFailure("Não foi possível abrir a conversa original para edição.")
                 }
                 if (editTarget.freshCount > turns.size) {
-                    cleanupRequest(reqId)
-                    return AttemptResult.HttpError(409, "O contexto original da mensagem não está disponível.")
+                    return conflict("CONTEXTO_EDICAO_INDISPONIVEL", "O contexto original da mensagem não está disponível.")
                 }
                 val prior = chatSessions.find(hashes, turns, target.modelId, accountKey)
                     ?.takeIf { !editTarget.fullPrompt && it.chatId == editTarget.chatId }
@@ -143,11 +144,42 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
             if (!allowFresh && anchorKey != null && latest != null && latest.confirmedKey == anchorKey && taken?.matchedKey != anchorKey) {
                 taken = chatSessions.fromConfirmed(latest, hashes, turns)
             }
+            // A completed local transcript can differ from the wire prefix (e.g. ephemeral
+            // memory records were removed). Recover only a new user turn after an exact
+            // remote history match, with the same confirmed scope, account and context.
+            if (localRun != null && latest != null && anchorKey != null && !allowFresh &&
+                (taken?.matchedKey != anchorKey || taken?.chatId != anchorChat) &&
+                firstLocalRequest && !localRun.isEdit && !localRun.previousUnconfirmedDeepSeek &&
+                confirmedKey == null && latest.confirmedKey == anchorKey &&
+                latest.chatId == anchorChat && latest.systemKey == systemKey &&
+                turns.lastOrNull() == ("user" to localRun.userText)) {
+                val link = localRun.previousUserMessageId?.let { messageLinks.find(localRun.conversationId, it) }
+                    ?.takeIf { it.chatId == latest.chatId && it.modelId == target.modelId && it.accountKey == accountKey }
+                if (link != null) {
+                    com.example.fcc.diagnostics.DiagnosticLog.record("INFO", "DeepSeek-Web",
+                        "Recuperação do prefixo iniciada | requisição=$reqId | DeepSeekWebBridge_dispatch.kt:dispatchImpl")
+                    val recovered = recoverLegacyDeepSeekContinuation(localRun, link, cfg.deepseekWebToken)
+                    if (recovered != null && DeepSeekWebLocalRuns.isActive(localRun) &&
+                        chatSessions.latest(scope ?: "", target.modelId, accountKey) == latest) {
+                        taken = recovered.copy(
+                            investigationSeen = latest.investigationSeen,
+                            customizationApplied = latest.customizationApplied,
+                            effortGuideSeen = latest.effortGuideSeen,
+                            instructionHashes = latest.instructionHashes,
+                            matchedKey = anchorKey,
+                        )
+                        com.example.fcc.diagnostics.DiagnosticLog.record("INFO", "DeepSeek-Web",
+                            "Prefixo recuperado por confirmação do histórico | requisição=$reqId | DeepSeekWebBridge_dispatch.kt:dispatchImpl")
+                    } else {
+                        com.example.fcc.diagnostics.DiagnosticLog.record("WARN", "DeepSeek-Web",
+                            "Recuperação do prefixo sem confirmação | requisição=$reqId | DeepSeekWebBridge_dispatch.kt:dispatchImpl")
+                    }
+                }
+            }
             // Match the last confirmed prefix, not just any older prefix of the same chat.
             if (localRun != null && anchorKey != null && !allowFresh &&
                 (taken?.matchedKey != anchorKey || taken?.chatId != anchorChat)) {
-                cleanupRequest(reqId)
-                return AttemptResult.HttpError(409, "$DEEPSEEK_UNCONFIRMED_SESSION_PREFIX Não foi possível associar a próxima etapa ao chat original. Nenhum novo chat foi criado.")
+                return conflict("PREFIXO_CONFIRMADO_DIVERGENTE", "$DEEPSEEK_UNCONFIRMED_SESSION_PREFIX Não foi possível associar a próxima etapa ao chat original. Nenhum novo chat foi criado.")
             }
             if (localRun != null && !localRun.isEdit && confirmedKey == null) {
                 val priorLink = localRun.previousUserMessageId?.let { messageLinks.find(localRun.conversationId, it) }
@@ -164,18 +196,15 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
                         (anchorChat == null && priorLink != null && taken?.chatId != priorLink.chatId))
                 val missingLink = taken == null && !allowFresh && (priorLink != null || latest != null)
                 if (unsafeReplay || missingLink) {
-                    cleanupRequest(reqId)
-                    return AttemptResult.HttpError(409, "$DEEPSEEK_UNCONFIRMED_SESSION_PREFIX Nenhum novo chat foi criado.")
+                    return conflict("VINCULO_CONTINUIDADE_INDISPONIVEL", "$DEEPSEEK_UNCONFIRMED_SESSION_PREFIX Nenhum novo chat foi criado.")
                 }
             }
             if (repairingToolFormat && taken?.newTurns != listOf("user" to DEEPSEEK_TOOL_FORMAT_REPAIR_PROMPT)) {
-                cleanupRequest(reqId)
-                return AttemptResult.HttpError(409, "Não foi possível reformular a chamada no chat original.")
+                return conflict("REFORMULACAO_DIVERGENTE", "Não foi possível reformular a chamada no chat original.")
             }
             if (localRun?.isEdit == true && taken == null &&
                 (!localRun.remoteEditConfirmed || !allowFresh)) {
-                cleanupRequest(reqId)
-                return AttemptResult.HttpError(409, "Não foi possível continuar o chat editado. Nenhuma conversa nova foi criada.")
+                return conflict("CONTINUIDADE_EDICAO_INDISPONIVEL", "Não foi possível continuar o chat editado. Nenhuma conversa nova foi criada.")
             }
             val follow = if (taken != null) {
                 if (!openDeepSeekChat(taken.chatId)) {
@@ -243,6 +272,7 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
             cleanupRequest(reqId)
             throw ce
         } catch (e: Exception) {
+            com.example.fcc.diagnostics.DiagnosticLog.exception("DeepSeek-Web", e)
             cleanupRequest(reqId)
             return AttemptResult.NetworkError(e.message ?: "Erro no proxy WebView DeepSeek")
         }

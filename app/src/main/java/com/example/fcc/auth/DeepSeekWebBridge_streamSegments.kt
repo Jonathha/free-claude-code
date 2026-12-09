@@ -9,6 +9,13 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.withTimeoutOrNull
 
 internal const val DEEPSEEK_PARTIAL_OUTPUT_ERROR_PREFIX = "Resposta incompleta no DeepSeek Web."
+internal fun isDeepSeekTransportInterruption(message: String): Boolean {
+    val text = message.lowercase(java.util.Locale.ROOT)
+    if (Regex("\\bhttp\\s+[45]\\d\\d\\b").containsMatchIn(text)) return false
+    return listOf("falha lendo sse", "tempo esgotado na requisição sse", "failed to fetch",
+        "networkerror", "network error", "falha de rede").any { it in text }
+}
+
 private const val CONTINUE_FAILURE = "Não foi possível confirmar a conclusão da resposta."
 internal val continuationHistoryClient = OkHttpClient()
 
@@ -33,7 +40,17 @@ internal suspend fun DeepSeekWebBridge.streamLocalDeepSeekSegments(
                     if (relay.onSseLine(current.line)) null
                     else relay.streamErrorMessage ?: CONTINUE_FAILURE
                 }
-                is DeepSeekStreamEvent.Error -> current.message
+                is DeepSeekStreamEvent.Error -> {
+                    // An explicit transport failure can arrive instead of EOF. Only reuse
+                    // the existing exact-message reconciliation, never resubmit a prompt.
+                    if (!current.isAuthError && isDeepSeekTransportInterruption(current.message) &&
+                        confirmDeepSeekCompletion(request, relay, chatId)) {
+                        relay.finish(allowTerminalCall = true)
+                        relay.streamErrorMessage?.let { emitAnthropicErrorEvent(it, emitLine) }
+                        return
+                    }
+                    current.message
+                }
                 null -> {
                     if (confirmDeepSeekCompletion(request, relay, chatId)) {
                         relay.finish(allowTerminalCall = true)
@@ -113,6 +130,8 @@ private suspend fun DeepSeekWebBridge.confirmDeepSeekCompletion(
         it.role == "user" && it.id == answer.parentId && it.finished && deepSeekWebPromptHash(it.text) == promptHash
     } ?: return false
     if (!relay.confirmRemoteCompletion(answer.text)) return false
+    com.example.fcc.diagnostics.DiagnosticLog.record("INFO", "DeepSeek-Web",
+        "Resposta recuperada do histórico confirmado | DeepSeekWebBridge_streamSegments.kt:confirmDeepSeekCompletion")
     logBuffer.info("DeepSeek-Web", "Conclusão confirmada no histórico da mensagem " + answer.id + ".")
     return true
 }
