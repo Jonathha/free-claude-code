@@ -2,6 +2,7 @@ package com.example.fcc.ui.components
 
 import android.os.Build
 import android.view.ViewGroup
+import android.view.Window
 import android.view.WindowManager
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
@@ -24,7 +25,6 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -49,6 +49,7 @@ import com.example.fcc.agent.AgentPhase
 import com.example.fcc.agent.AgentStepRecord
 import com.example.fcc.agent.AgentStepStatus
 import com.example.ui.theme.LocalFccColors
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
 @Composable
@@ -62,13 +63,6 @@ fun AgentSummaryBottomSheet(
     val timelineState = rememberLazyListState()
     val density = LocalDensity.current
     var timelineHeightPx by remember { mutableIntStateOf(0) }
-    val timelineCanScroll by remember(timelineState) {
-        derivedStateOf {
-            timelineState.layoutInfo.totalItemsCount > 0 &&
-                (timelineState.canScrollForward || timelineState.canScrollBackward)
-        }
-    }
-    var detailCanScroll by remember(selectedId) { mutableStateOf(false) }
     val detailStates = rememberSaveableStateHolder()
     val selected = steps.firstOrNull { it.id == selectedId && hasActivityDetails(it) }
     val transition = remember { Animatable(0f) }
@@ -90,79 +84,80 @@ fun AgentSummaryBottomSheet(
             dismissOnClickOutside = false, decorFitsSystemWindows = false),
     ) {
         val dialogView = LocalView.current
+        val window = (dialogView.parent as? DialogWindowProvider)?.window
         SideEffect {
-            (dialogView.parent as? DialogWindowProvider)?.window?.apply {
-                setDimAmount(0f)
+            window?.apply {
                 setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-                addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)
+                addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
                 statusBarColor = android.graphics.Color.TRANSPARENT
                 navigationBarColor = android.graphics.Color.TRANSPARENT
                 if (Build.VERSION.SDK_INT >= 29) isNavigationBarContrastEnforced = false
             }
         }
+        LaunchedEffect(window, density) {
+            val dialogWindow = window ?: return@LaunchedEffect
+            snapshotFlow { transition.value }.collect { fraction ->
+                dialogWindow.updateSummaryBackdrop(fraction, with(density) { 12.dp.roundToPx() })
+            }
+        }
         Box(Modifier.fillMaxSize()) {
-            Box(Modifier.matchParentSize().graphicsLayer { alpha = transition.value }
-                .background(Color.Black.copy(alpha = 0.32f))
+            Box(Modifier.matchParentSize()
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null,
                     onClickLabel = "Fechar resumo", onClick = ::dismiss))
             BoxWithConstraints(
                 Modifier.fillMaxSize().windowInsetsPadding(
-                    WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+                    WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
                 ),
                 contentAlignment = Alignment.BottomCenter,
             ) {
-                val full = maxHeight - 8.dp
-                val canResize = maxHeight >= 380.dp
-                val partial = if (canResize) maxHeight * 0.49f else full
+                val topInset = with(density) { WindowInsets.safeDrawing.getTop(this).toDp() }
+                val full = (maxHeight - topInset - 12.dp).coerceAtLeast(1.dp)
+                val partial = (maxHeight * 0.49f).coerceIn(1.dp, full)
                 var dragHeight by remember(partial, full) { mutableStateOf<Dp?>(null) }
-                var panelHeightPx by remember { mutableIntStateOf(0) }
-                val hasOverflow = if (selectedId == null) timelineCanScroll else detailCanScroll
-                val showResize = canResize && (dragHeight != null || hasOverflow ||
-                    with(density) { panelHeightPx.toDp() } > partial + 1.dp)
+                val showResize = full > partial + 1.dp
                 val settledHeight = if (expanded) full else partial
                 val sheetHeight by animateDpAsState(
                     targetValue = dragHeight ?: settledHeight,
                     animationSpec = if (dragHeight == null) spring(stiffness = 550f) else snap(),
                     label = "agent_summary_height",
                 )
-                val scrollConnection = remember(partial, full, showResize) {
+                val currentHeight by rememberUpdatedState(sheetHeight)
+                val scrollConnection = remember(partial, full, showResize, density) {
                     object : NestedScrollConnection {
                         // Dedo sobe (lista iria descer): expande o sheet primeiro, depois a lista rola.
                         override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                             if (!showResize || available.y >= 0f || source != NestedScrollSource.UserInput) return Offset.Zero
-                            val cur = dragHeight ?: sheetHeight.coerceIn(partial, full)
+                            val cur = dragHeight ?: currentHeight.coerceIn(partial, full)
                             if (cur >= full) return Offset.Zero
                             val applied = minOf(with(density) { (-available.y).toDp() }, full - cur)
                             val next = cur + applied
-                            if (next >= full) { expanded = true; dragHeight = null } else dragHeight = next
+                            dragHeight = next
                             return Offset(0f, -with(density) { applied.toPx() })
                         }
                         // Dedo desce: a lista volta ao topo primeiro; só o que sobrar recolhe o sheet (nunca fecha).
                         override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
                             if (!showResize || available.y <= 0f || source != NestedScrollSource.UserInput) return Offset.Zero
-                            val cur = dragHeight ?: sheetHeight.coerceIn(partial, full)
+                            val cur = dragHeight ?: currentHeight.coerceIn(partial, full)
                             if (cur <= partial) return Offset.Zero
                             val applied = minOf(with(density) { available.y.toDp() }, cur - partial)
                             val next = cur - applied
-                            if (next <= partial) { expanded = false; dragHeight = null } else dragHeight = next
+                            dragHeight = next
                             return Offset(0f, with(density) { applied.toPx() })
                         }
                         override suspend fun onPreFling(available: Velocity): Velocity {
                             val cur = dragHeight ?: return Velocity.Zero
-                            expanded = when {
-                                available.y < -600f -> true
-                                available.y > 600f -> false
-                                else -> cur > (partial + full) / 2
-                            }
+                            val start = if (expanded) full else partial
+                            val travel = with(density) { (full - partial).toPx() }
+                            expanded = settleSourcesAnchor(expanded, with(density) { (start - cur).toPx() },
+                                available.y, travel, 0f, with(density) { 420.dp.toPx() }) == SourcesAnchor.Expanded
                             dragHeight = null
-                            return available
+                            return if (available.y < 0f && cur >= full) Velocity.Zero else Velocity(0f, available.y)
                         }
                     }
                 }
                 Surface(
-                    Modifier.widthIn(max = 640.dp).fillMaxWidth().heightIn(max = sheetHeight.coerceIn(partial, full))
+                    Modifier.widthIn(max = 640.dp).fillMaxWidth().height(sheetHeight.coerceIn(partial, full))
                         .graphicsLayer { translationY = (1f - transition.value) * size.height }
-                        .onSizeChanged { panelHeightPx = it.height }
                         .testTag("agent_summary_sheet").semantics { paneTitle = "Resumo" },
                     shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
                     color = colors.panel, contentColor = colors.textStrong,
@@ -170,7 +165,6 @@ fun AgentSummaryBottomSheet(
                     Column(Modifier.fillMaxWidth()
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
                         .padding(bottom = 16.dp)) {
-                        val currentHeight by rememberUpdatedState(sheetHeight)
                         Column(Modifier.fillMaxWidth().testTag("agent_summary_handle")
                             .semantics {
                                 if (showResize) customActions = listOf(CustomAccessibilityAction(
@@ -201,7 +195,7 @@ fun AgentSummaryBottomSheet(
                                 }
                             }, horizontalAlignment = Alignment.CenterHorizontally) {
                             Box(Modifier.padding(top = 10.dp, bottom = 4.dp).size(width = 36.dp, height = 4.dp)
-                                .clip(CircleShape).background(if (showResize) colors.lineStrong else Color.Transparent))
+                                .clip(CircleShape).background(colors.lineStrong))
                             AgentSummarySheetHeader(
                                 title = selected?.let { if (it.status == AgentStepStatus.ERROR && !activityTitle(it).startsWith("Falhou:")) "Falhou: ${activityTitle(it)}" else activityTitle(it) } ?: "Resumo",
                                 onDismiss = ::dismiss,
@@ -209,7 +203,7 @@ fun AgentSummaryBottomSheet(
                             )
                         }
                         AnimatedContent(targetState = selectedId,
-                            modifier = Modifier.weight(1f, fill = false).fillMaxWidth().nestedScroll(scrollConnection),
+                            modifier = Modifier.weight(1f).fillMaxWidth().nestedScroll(scrollConnection),
                             label = "agent_activity_navigation") { id ->
                             val step = steps.firstOrNull { it.id == id && hasActivityDetails(it) }
                             if (step == null) {
@@ -217,14 +211,26 @@ fun AgentSummaryBottomSheet(
                                     AgentSummaryTimelineList(steps, isStreaming, activePhase, activePhaseLabel, timelineState) { selectedId = it.id }
                                 }
                             } else detailStates.SaveableStateProvider(step.id) {
-                                AgentSummaryDetail(step, with(density) { timelineHeightPx.toDp() }) {
-                                    if (selectedId == step.id) detailCanScroll = it
-                                }
+                                AgentSummaryDetail(step, with(density) { timelineHeightPx.toDp() }) {}
                             }
                         }
                     }
                 }
             }
         }
+    }
+}
+
+private fun Window.updateSummaryBackdrop(fraction: Float, blurRadiusPx: Int) {
+    setDimAmount(0.37f * fraction.coerceIn(0f, 1f))
+    if (Build.VERSION.SDK_INT >= 31) {
+        val radius = (blurRadiusPx * fraction.coerceIn(0f, 1f)).toInt()
+        val params = attributes
+        if (params.blurBehindRadius != radius) {
+            params.blurBehindRadius = radius
+            attributes = params
+        }
+        if (radius > 0) addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+        else clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
     }
 }

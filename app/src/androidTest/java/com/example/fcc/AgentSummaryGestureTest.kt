@@ -3,7 +3,6 @@ package com.example.fcc
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import com.example.fcc.agent.AgentPhase
@@ -57,8 +56,10 @@ class AgentSummaryGestureTest {
         sheet.assertDoesNotExist()
     }
 
-    @Test fun shortSummaryDoesNotAdvertiseExpansionForVisibleContent() {
+    @Test fun shortSummaryOpensNearHalfAndCanExpand() {
+        var screenHeightDp = 0
         compose.setContent {
+            screenHeightDp = LocalConfiguration.current.screenHeightDp
             FccTheme(darkTheme = true) {
                 AgentSummaryBottomSheet(
                     listOf(AgentStepRecord(title = "Etapa simples", status = AgentStepStatus.DONE)),
@@ -67,7 +68,14 @@ class AgentSummaryGestureTest {
             }
         }
         compose.onNodeWithText("Etapa simples").assertIsDisplayed()
-        compose.onNodeWithTag("agent_summary_handle")
-            .assert(SemanticsMatcher.keyNotDefined(SemanticsActions.CustomActions))
+        compose.runOnIdle { assumeTrue(screenHeightDp >= 440) }
+        val sheet = compose.onNodeWithTag("agent_summary_sheet")
+        val before = sheet.getUnclippedBoundsInRoot().height.value
+        assertTrue(before >= screenHeightDp * 0.40f && before <= screenHeightDp * 0.55f)
+        compose.onNodeWithTag("agent_summary_handle").performTouchInput {
+            swipe(center, center - Offset(0f, height * 0.85f), durationMillis = 280)
+        }
+        compose.waitForIdle()
+        assertTrue(sheet.getUnclippedBoundsInRoot().height.value > before)
     }
 }

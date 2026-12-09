@@ -76,6 +76,9 @@ internal fun AssistantResponseActions(
                 modifier = Modifier.size(17.dp),
             )
         }
-        ResponseSourcesButton(message.researchSources, onOpenSources)
+        if (!message.isStreaming && !message.isError && message.text.isNotBlank() &&
+            message.activePhase != com.example.fcc.agent.AgentPhase.CANCELLED) {
+            ResponseSourcesButton(message.researchSources, onOpenSources)
+        }
     }
 }

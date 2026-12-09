@@ -28,7 +28,6 @@ import com.example.fcc.ui.ChatUiMessage
 import com.example.fcc.ui.components.AgentBackgroundStatusBar
 import com.example.fcc.ui.components.LocalResearchCitations
 import com.example.fcc.ui.components.ResearchCitationPresentation
-import com.example.fcc.ui.components.ResponseSourcesButton
 import com.example.fcc.ui.components.ResponseSourcesSheet
 import kotlinx.coroutines.delay
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -189,7 +188,6 @@ internal fun AssistantChatBubble(
                 AssistantPreviewSection(message = message, onOpenPreview = onOpenPreview)
             }
             AssistantErrorSection(message = message, onConnectAccount = onConnectAccount)
-            if (!message.isStreaming) ResponseSourcesButton(sources, openAllSources)
         } else {
             val waitingFirstToken = message.isStreaming &&
                 message.text.isEmpty() &&
@@ -219,8 +217,6 @@ internal fun AssistantChatBubble(
                     onSelectText = onSelectText,
                     onOpenSources = openAllSources,
                 )
-            } else if (!message.isStreaming) {
-                ResponseSourcesButton(sources, openAllSources)
             }
         }
     }

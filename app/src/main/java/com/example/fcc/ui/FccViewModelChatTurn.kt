@@ -130,7 +130,8 @@ open class FccViewModelChatTurn(application: Application) : FccViewModelChatApiM
                         currentPrefix = prefixes.second,
                         conversationScopeOverride = editBranchScope(effectiveHistory, userMsg),
                     ) { snap ->
-                        updateAssistantMessage(convId, assistantId) { prev -> prev.withSnapshot(snap) }
+                        // The terminal snapshot can arrive before final Markdown preparation finishes.
+                        updateAssistantMessage(convId, assistantId) { prev -> prev.withSnapshot(snap, streaming = true) }
                     }
                 }
 
