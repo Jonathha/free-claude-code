@@ -141,6 +141,9 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
             var taken = if (allowFresh) null else chatSessions.find(hashes, turns, target.modelId, accountKey)
             val anchorKey = confirmedKey ?: latest?.confirmedKey
             val anchorChat = localRun?.confirmedChatId?.takeIf { sameTarget } ?: latest?.chatId
+            val priorLink = localRun?.let { run ->
+                run.previousUserMessageId?.let { messageLinks.find(run.conversationId, it) }
+            }?.takeIf { it.modelId == target.modelId && it.accountKey == accountKey }
             // A persisted chat identifier is a URL locator, not permission to replay
             // a request whose remote completion is still unconfirmed.
             if (anchorChat != null && !anchorChat.matches(Regex("[A-Za-z0-9_-]{1,128}"))) {
@@ -182,14 +185,37 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
                     }
                 }
             }
+            // An interrupted local answer can be finished on the original DeepSeek chat.
+            // Verify the last remote user/assistant pair before sending only the new user turn.
+            if (localRun != null && localRun.previousUnconfirmedDeepSeek && !localRun.isEdit &&
+                firstLocalRequest && confirmedKey == null && !allowFresh && priorLink != null &&
+                (anchorChat == null || anchorChat == priorLink.chatId) &&
+                (latest == null || latest.chatId == priorLink.chatId) &&
+                (latest?.systemKey == systemKey ||
+                    (latest?.systemKey == null && (localRun.memoryEpoch ?: 0L) == 0L)) &&
+                (taken?.newTurns != listOf("user" to localRun.userText) ||
+                    taken?.chatId != priorLink.chatId ||
+                    (anchorKey != null && taken?.matchedKey != anchorKey))) {
+                val recovered = recoverInterruptedDeepSeekContinuation(localRun, priorLink, cfg.deepseekWebToken)
+                if (recovered != null && DeepSeekWebLocalRuns.isActive(localRun) &&
+                    (scope == null || chatSessions.latest(scope, target.modelId, accountKey) == latest)) {
+                    taken = recovered.copy(
+                        investigationSeen = latest?.investigationSeen == true,
+                        customizationApplied = latest?.customizationApplied == true,
+                        effortGuideSeen = latest?.effortGuideSeen == true,
+                        instructionHashes = latest?.instructionHashes.orEmpty(),
+                        matchedKey = anchorKey,
+                    )
+                    com.example.fcc.diagnostics.DiagnosticLog.record("INFO", "DeepSeek-Web",
+                        "Resposta anterior confirmada no histórico; continuando chat original | requisição=$reqId | DeepSeekWebBridge_dispatch.kt:dispatchImpl")
+                }
+            }
             // Match the last confirmed prefix, not just any older prefix of the same chat.
             if (localRun != null && anchorKey != null && !allowFresh &&
                 (taken?.matchedKey != anchorKey || taken?.chatId != anchorChat)) {
                 return conflict("PREFIXO_CONFIRMADO_DIVERGENTE", "$DEEPSEEK_UNCONFIRMED_SESSION_PREFIX Não foi possível associar a próxima etapa ao chat original. Nenhum novo chat foi criado.")
             }
             if (localRun != null && !localRun.isEdit && confirmedKey == null) {
-                val priorLink = localRun.previousUserMessageId?.let { messageLinks.find(localRun.conversationId, it) }
-                    ?.takeIf { it.modelId == target.modelId && it.accountKey == accountKey }
                 val nextUser = listOf("user" to localRun.userText)
                 if (!allowFresh && latest == null && priorLink != null && firstLocalRequest &&
                     !localRun.previousUnconfirmedDeepSeek &&
@@ -310,6 +336,33 @@ private suspend fun DeepSeekWebBridge.recoverLegacyDeepSeekContinuation(
         deepSeekHistorySuffix(branch, link.promptHash, answer)?.isEmpty() != true) return null
     if (requireTextOnly && (branch.size < 2 || branch.takeLast(2).any { !it.finished || !it.textOnly })) return null
     logBuffer.info("DeepSeek-Web", "Continuidade legada confirmada no histórico remoto.")
+    return DeepSeekWebChatSessions.Continuation(link.chatId, listOf("user" to run.userText))
+}
+
+/** Only a finished reply to the exact previously submitted prompt permits safe continuation. */
+internal fun deepSeekFinishedRemoteReplyFor(
+    branch: List<DeepSeekHistoryMessage>, promptHash: String,
+): Boolean {
+    val response = branch.lastOrNull() ?: return false
+    val request = branch.getOrNull(branch.size - 2) ?: return false
+    return response.role == "assistant" && response.finished && response.textOnly &&
+        response.text.isNotBlank() &&
+        listOf("<fcc-terminal", "</fcc-terminal", "DSML", "[FCC_PENDING_TOOL]",
+            "[tool:", "[Resultado da ferramenta]", "[MEMÓRIA INTERNA", "[Instruções]")
+            .none { response.text.contains(it, ignoreCase = true) } &&
+        request.role == "user" && request.finished && response.parentId == request.id &&
+        deepSeekWebPromptHash(request.text) == promptHash
+}
+
+private suspend fun DeepSeekWebBridge.recoverInterruptedDeepSeekContinuation(
+    run: DeepSeekWebLocalRun, link: DeepSeekWebMessageLink, token: String,
+): DeepSeekWebChatSessions.Continuation? {
+    val previousText = run.previousUserText ?: return null
+    if (DeepSeekWebFingerprint.sha256Hex(previousText) != link.userTextHash) return null
+    val branch = withContext(Dispatchers.IO) { readDeepSeekHistory(continuationHistoryClient, link.chatId, token) }
+        ?: return null
+    if (configStore.current().deepseekWebToken != token ||
+        !deepSeekFinishedRemoteReplyFor(branch, link.promptHash)) return null
     return DeepSeekWebChatSessions.Continuation(link.chatId, listOf("user" to run.userText))
 }
 

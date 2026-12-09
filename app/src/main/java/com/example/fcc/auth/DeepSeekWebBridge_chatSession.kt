@@ -123,8 +123,32 @@ internal suspend fun DeepSeekWebBridge.finishDeepSeekTurn(reqId: String) {
         } else if (pending?.localRun?.unconfirmedSubmission == true) {
             com.example.fcc.diagnostics.DiagnosticLog.record("WARN", "DeepSeek-Web",
                 "Envio anterior sem conclusão confirmada | requisição=$reqId | DeepSeekWebBridge_chatSession.kt:finishDeepSeekTurn")
+            persistObservedDeepSeekChat(reqId, pending)
         }
     } finally {
         cleanupRequest(reqId)
     }
+}
+
+/** Save only the observed chat location after a submission, never a completion receipt. */
+internal suspend fun DeepSeekWebBridge.persistObservedDeepSeekChat(
+    reqId: String, pending: DeepSeekWebPendingTurn?,
+) {
+    val link = pending?.messageLink ?: return
+    val promptHash = link.promptHash ?: return
+    if (link.run.isEdit || !link.run.unconfirmedSubmission ||
+        !synchronized(activeStreams) { reqId in submittedRequests } ||
+        DeepSeekWebFingerprint.sha256Hex(configStore.current().deepseekWebToken) != pending.accountKey) return
+    val chatId = withContext(NonCancellable + Dispatchers.Main) {
+        bgWebView?.url?.takeIf(::isDeepSeekWebOrigin)?.let(::deepSeekChatIdFromUrl)
+    }
+    if (chatId == null || (pending.expectedChatId != null && pending.expectedChatId != chatId)) return
+    val saved = messageLinks.save(link.run, DeepSeekWebMessageLink(
+        chatId, pending.modelId, pending.accountKey, promptHash,
+        DeepSeekWebFingerprint.sha256Hex(link.run.userText),
+        link.fullPrompt, link.freshCount,
+    ))
+    if (saved) com.example.fcc.diagnostics.DiagnosticLog.record("INFO", "DeepSeek-Web",
+        "Endereço do chat preservado sem confirmar a resposta | requisição=$reqId | DeepSeekWebBridge_chatSession.kt:persistObservedDeepSeekChat")
+    else logBuffer.warn("DeepSeek-Web", "Falha ao persistir o endereço do chat interrompido.")
 }

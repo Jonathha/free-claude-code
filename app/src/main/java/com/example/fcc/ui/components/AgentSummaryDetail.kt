@@ -29,6 +29,7 @@ import java.io.File
 internal fun AgentSummaryDetail(
     step: AgentStepRecord,
     loadingHeight: Dp,
+    bottomObscured: Dp = 0.dp,
     onScrollabilityChanged: (Boolean) -> Unit,
 ) {
     val listState = rememberLazyListState()
@@ -79,6 +80,7 @@ internal fun AgentSummaryDetail(
             Modifier.fillMaxSize().padding(horizontal = 16.dp),
             state = listState,
             verticalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(bottom = bottomObscured),
         ) {
             if (diff != null) {
                 item { AgentDiffHeader(diff) }

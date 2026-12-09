@@ -19,6 +19,7 @@ internal suspend fun DeepSeekWebBridge.handleDeepSeekFirstEvent(
 ): AttemptResult = when (firstEvent) {
     null -> {
         val submitted = synchronized(activeStreams) { reqId in submittedRequests }
+        persistObservedDeepSeekChat(reqId, pendingTurn)
         cleanupRequest(reqId)
         AttemptResult.NetworkError(
             if (submitted) "DeepSeek Web: envio iniciado, mas nenhuma resposta compatível foi confirmada."
@@ -31,11 +32,13 @@ internal suspend fun DeepSeekWebBridge.handleDeepSeekFirstEvent(
             localRun.unconfirmedSubmission = false
             if (pendingTurn?.messageLink?.run === localRun) localRun.firstRequestStarted = false
         }
+        persistObservedDeepSeekChat(reqId, pendingTurn)
         cleanupRequest(reqId)
         val code = deepSeekErrorHttpStatus(firstEvent)
         AttemptResult.HttpError(code, firstEvent.message)
     }
     is DeepSeekStreamEvent.Done -> {
+        persistObservedDeepSeekChat(reqId, pendingTurn)
         cleanupRequest(reqId)
         AttemptResult.HttpError(502, "DeepSeek Web encerrou sem resposta.")
     }

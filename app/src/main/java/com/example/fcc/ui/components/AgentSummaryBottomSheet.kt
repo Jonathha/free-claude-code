@@ -93,6 +93,7 @@ fun AgentSummaryBottomSheet(
             val half = (screen * .51f).coerceAtLeast(full)
             val flingThreshold = with(density) { 420.dp.toPx() }
             val showResize = half - full > 1f
+            val bottomObscured = with(density) { (if (expanded) 0f else (half - full).coerceAtLeast(0f)).toDp() }
             val progress = remember(full, half, screen) { mutableFloatStateOf(screen) }
             var motion by remember { mutableStateOf<Job?>(null) }
             var anchor by remember(full, half, screen) { mutableStateOf<Boolean?>(null) }
@@ -238,10 +239,11 @@ fun AgentSummaryBottomSheet(
                             val step = steps.firstOrNull { it.id == id && hasActivityDetails(it) }
                             if (step == null) {
                                 Box(Modifier.onSizeChanged { if (selectedId == null) timelineHeightPx = it.height }) {
-                                    AgentSummaryTimelineList(steps, isStreaming, activePhase, activePhaseLabel, timelineState) { selectedId = it.id }
+                                    AgentSummaryTimelineList(steps, isStreaming, activePhase, activePhaseLabel, timelineState,
+                                        bottomObscured = bottomObscured) { selectedId = it.id }
                                 }
                             } else detailStates.SaveableStateProvider(step.id) {
-                                AgentSummaryDetail(step, with(density) { timelineHeightPx.toDp() }) {}
+                                AgentSummaryDetail(step, with(density) { timelineHeightPx.toDp() }, bottomObscured) {}
                             }
                         }
                     }

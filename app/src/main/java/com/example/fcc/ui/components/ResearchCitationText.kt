@@ -19,6 +19,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
@@ -42,6 +44,12 @@ internal data class ResearchCitationPresentation(
 internal val LocalResearchCitations = compositionLocalOf<ResearchCitationPresentation?> { null }
 
 private val slots = Regex("〔FCC:([S0-9a-f,]+)〕")
+
+private data class CitationMeasureKey(
+    val site: String, val count: Int, val density: Float, val fontScale: Float,
+    val layoutDirection: LayoutDirection,
+)
+private val citationMeasureMemo = LruMemo<CitationMeasureKey, Placeholder>(maxEntries = 512)
 
 @Composable
 internal fun ResearchCitationText(
@@ -79,23 +87,28 @@ internal fun ResearchCitationText(
         annotated to entries
     }
     val density = LocalDensity.current
+    val layoutDirection = LocalLayoutDirection.current
     val measurer = rememberTextMeasurer()
     val siteStyle = TextStyle(fontFamily = InterFontFamily, fontWeight = FontWeight.Normal,
         fontSize = 11.sp, lineHeight = 14.sp)
     val countStyle = siteStyle.copy(fontSize = 10.sp)
-    val sizes = remember(model.second, density, measurer, siteStyle, countStyle) {
+    val sizes = remember(model.second, density, measurer, siteStyle, countStyle, layoutDirection) {
         model.second.mapValues { (_, group) ->
-            val site = measurer.measure(AnnotatedString(group.first().siteName), siteStyle,
-                maxLines = 1, softWrap = false).size
-            val count = if (group.size > 1) measurer.measure(AnnotatedString("+${group.size - 1}"),
-                countStyle, maxLines = 1, softWrap = false).size else null
-            with(density) {
-                // Outer margin (6), inner padding (12), icon (13), gaps (4 each).
-                val fixed = (35 + if (count != null) 4 else 0).dp
-                val width = (fixed + site.width.toDp() + (count?.width ?: 0).toDp())
-                    .coerceIn(54.dp, 164.dp)
-                val height = maxOf(13.dp, site.height.toDp(), (count?.height ?: 0).toDp()) + 10.dp
-                Placeholder(width.toSp(), height.toSp(), PlaceholderVerticalAlign.TextCenter)
+            val key = CitationMeasureKey(group.first().siteName, group.size,
+                density.density, density.fontScale, layoutDirection)
+            citationMeasureMemo.getOrPut(key) {
+                val site = measurer.measure(AnnotatedString(group.first().siteName), siteStyle,
+                    maxLines = 1, softWrap = false).size
+                val count = if (group.size > 1) measurer.measure(AnnotatedString("+${group.size - 1}"),
+                    countStyle, maxLines = 1, softWrap = false).size else null
+                with(density) {
+                    // Outer margin (6), inner padding (12), icon (13), gaps (4 each).
+                    val fixed = (35 + if (count != null) 4 else 0).dp
+                    val width = (fixed + site.width.toDp() + (count?.width ?: 0).toDp())
+                        .coerceIn(54.dp, 164.dp)
+                    val height = maxOf(13.dp, site.height.toDp(), (count?.height ?: 0).toDp()) + 10.dp
+                    Placeholder(width.toSp(), height.toSp(), PlaceholderVerticalAlign.TextCenter)
+                }
             }
         }
     }

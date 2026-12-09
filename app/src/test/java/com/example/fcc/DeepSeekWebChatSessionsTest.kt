@@ -2,6 +2,9 @@ package com.example.fcc
 
 import com.example.fcc.auth.DeepSeekWebChatSessions
 import com.example.fcc.auth.DeepSeekWebFingerprint
+import com.example.fcc.auth.DeepSeekHistoryMessage
+import com.example.fcc.auth.deepSeekFinishedRemoteReplyFor
+import com.example.fcc.auth.deepSeekWebPromptHash
 import com.example.fcc.auth.buildDeepSeekWebFollowUp
 import com.example.fcc.auth.deepSeekChatIdFromUrl
 import com.example.fcc.auth.deepSeekChatUrl
@@ -150,5 +153,19 @@ class DeepSeekWebChatSessionsTest {
     fun followUpMultipleTurnsAreLabeled() {
         val text = buildDeepSeekWebFollowUp(listOf(u("a"), a("b"), u("c")))
         assertEquals("Usuário: a\n\nAssistente: b\n\nUsuário: c", text)
+    }
+
+    @Test
+    fun interruptedReplyIsRecoveredOnlyAfterExactRemoteConfirmation() {
+        val prompt = "pedido anterior"
+        val hash = deepSeekWebPromptHash(prompt)
+        val user = DeepSeekHistoryMessage(1, null, "user", prompt, true, true)
+        val answer = DeepSeekHistoryMessage(2, 1, "assistant", "Resposta concluída", true, true)
+        assertEquals(true, deepSeekFinishedRemoteReplyFor(listOf(user, answer), hash))
+        assertEquals(false, deepSeekFinishedRemoteReplyFor(listOf(user, answer.copy(finished = false)), hash))
+        assertEquals(false, deepSeekFinishedRemoteReplyFor(listOf(user, answer.copy(parentId = 3)), hash))
+        assertEquals(false, deepSeekFinishedRemoteReplyFor(listOf(user, answer.copy(textOnly = false)), hash))
+        assertEquals(false, deepSeekFinishedRemoteReplyFor(listOf(user, answer.copy(text = "<fcc-terminal:old>")), hash))
+        assertEquals(false, deepSeekFinishedRemoteReplyFor(listOf(user, answer), deepSeekWebPromptHash("outro pedido")))
     }
 }

@@ -54,7 +54,9 @@ internal object DeepSeekDsmlFrame {
         }
         whitespace()
         val hasClosing = consume(callsEnd) != null
-        if (wrapped != hasClosing) return null
+        // A read-only single invoke can omit the opening calls tag while still
+        // closing the calls block (as emitted by some Web models).
+        if (wrapped && !hasClosing) return null
         whitespace()
         if (cursor != text.length) return null
         return buildJsonObject {

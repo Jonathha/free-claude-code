@@ -3,6 +3,7 @@ package com.example.fcc.auth
 import com.example.fcc.proxy.DeepSeekWebSseRelay
 import com.example.fcc.proxy.DeepSeekSegmentEnd
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import kotlinx.coroutines.channels.Channel
@@ -126,16 +127,30 @@ private suspend fun DeepSeekWebBridge.confirmDeepSeekCompletion(
         (pending.expectedChatId != null && pending.expectedChatId != chatId)) return reject("CHAT_DIVERGENTE")
     val token = configStore.current().deepseekWebToken
     if (DeepSeekWebFingerprint.sha256Hex(token) != request.accountKey) return reject("CONTA_ALTERADA")
-    val branch = withContext(Dispatchers.IO) { readDeepSeekHistory(continuationHistoryClient, chatId, token) }
-        ?: return reject("HISTORICO_INDISPONIVEL")
-    if (!isNativeContinuationActive(request) || pendingTurn !== pending ||
-        withContext(Dispatchers.Main) { deepSeekChatIdFromUrl(bgWebView?.url) } != chatId) return reject("SESSAO_MUDOU_DURANTE_LEITURA")
-    val answer = branch.lastOrNull() ?: return reject("HISTORICO_SEM_RESPOSTA")
+    // The remote history endpoint may lag behind the SSE completion signal. Re-read
+    // the same chat for a short bounded period; never submit the prompt again.
+    var branch: List<DeepSeekHistoryMessage>? = null
+    for (attempt in 0 until 4) {
+        if (attempt > 0) delay(400)
+        val current = withContext(Dispatchers.IO) { readDeepSeekHistory(continuationHistoryClient, chatId, token) }
+            ?: return reject("HISTORICO_INDISPONIVEL")
+        if (!isNativeContinuationActive(request) || pendingTurn !== pending ||
+            withContext(Dispatchers.Main) { deepSeekChatIdFromUrl(bgWebView?.url) } != chatId)
+            return reject("SESSAO_MUDOU_DURANTE_LEITURA")
+        branch = current
+        val last = current.lastOrNull()
+        if (last?.role == "assistant" && last.id == messageId && last.finished) break
+        if (last?.role == "assistant" && last.id != messageId) return reject("RESPOSTA_DIVERGENTE")
+        if (last?.role == "user" && deepSeekWebPromptHash(last.text) != promptHash)
+            return reject("MENSAGEM_ORIGINAL_DIVERGENTE")
+    }
+    val confirmedBranch = branch ?: return reject("HISTORICO_INDISPONIVEL")
+    val answer = confirmedBranch.lastOrNull() ?: return reject("HISTORICO_SEM_RESPOSTA")
     if (answer.role != "assistant" || answer.id != messageId)
         return reject("RESPOSTA_DIVERGENTE")
     if (!answer.finished) return reject("RESPOSTA_AINDA_EM_ANDAMENTO")
     if (!answer.textOnly) return reject("RESPOSTA_COM_CONTEUDO_NAO_TEXTUAL")
-    branch.getOrNull(branch.size - 2)?.takeIf {
+    confirmedBranch.getOrNull(confirmedBranch.size - 2)?.takeIf {
         it.role == "user" && it.id == answer.parentId && it.finished && deepSeekWebPromptHash(it.text) == promptHash
     } ?: return reject("MENSAGEM_ORIGINAL_DIVERGENTE")
     if (!relay.confirmRemoteCompletion(answer.text)) return reject("CONTEUDO_RECEBIDO_DIVERGENTE")

@@ -96,6 +96,14 @@ class DeepSeekDsmlRelayTest {
         val call = requireNotNull(tool.parseCall(requireNotNull(scanner.completedFrame)))
         assertEquals("web_search", call.name)
         assertEquals(2, call.arguments["days"]?.jsonPrimitive?.int)
+        // The logged variant omits <calls> but keeps </calls>.
+        val logged = "$raw\n</｜｜DSML｜｜ calls>"
+        val loggedScanner = DeepSeekTerminalScanner(65_536)
+        assertEquals("", logged.chunked(1).joinToString("") { loggedScanner.accept(it) } + loggedScanner.finish())
+        assertFalse(loggedScanner.invalidFrame)
+        val recovered = requireNotNull(tool.parseCall(requireNotNull(loggedScanner.completedFrame)))
+        assertEquals("web_search", recovered.name)
+        assertEquals(2, recovered.arguments["days"]?.jsonPrimitive?.int)
     }
 
     @Test fun validDsmlBecomesToolUseNotChatText() = runTest {
