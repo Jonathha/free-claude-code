@@ -35,6 +35,7 @@ internal class DeepSeekWebTerminal private constructor(
         ${if (extraSchemas.isEmpty()) "Esta integração do DeepSeek Web expõe somente a ferramenta $NAME por marcador textual," else "Esta integração do DeepSeek Web expõe ferramentas locais por marcador textual,"}
         não por chamadas nativas de outras APIs.
         ${if (toolSchema != null) "Para executar comando permitido, emita uma única linha $opening{\"command\":\"pwd\"}$closing. Verifique os binários informados; não use Shizuku sem necessidade. Confira stdout, stderr, exit_code, timed_out e output_complete reais. Uma saída vazia não prova corrupção." else "O shell não está autorizado nesta sessão. Use somente as ferramentas locais listadas."}
+        Não use DSML, XML, tags invoke/parameter, chamadas nativas ou blocos Markdown para ferramentas; use somente os marcadores FCC e os campos exatos do esquema anunciado.
         Sem crases, sem bloco Markdown, sem frases antes ou depois na linha da ferramenta.
         Use no máximo uma chamada por resposta; continue após receber o resultado.
         Use somente os argumentos do esquema atual; leia os valores reais, sem completar saídas ausentes por suposição.
@@ -55,7 +56,7 @@ internal class DeepSeekWebTerminal private constructor(
             it["name"]?.jsonPrimitiveOrNull()?.contentOrNull
         }
         return "Ferramentas disponíveis neste turno: ${names.joinToString(", ")}. " +
-            "Use exclusivamente $opening e $closing com JSON válido em uma única linha, sem Markdown. " +
+            "Use exclusivamente $opening e $closing com JSON válido em uma única linha, sem DSML, XML ou Markdown. " +
             "Uma chamada por resposta, conforme o esquema já informado; aguarde seu resultado. " +
             (if (toolSchema != null) "O shell está listado; respeite os limites atuais do workspace." else "O shell não está autorizado.")
     }
@@ -72,6 +73,7 @@ internal class DeepSeekWebTerminal private constructor(
         ${extraSchemas.firstOrNull { it["name"]?.jsonPrimitiveOrNull()?.contentOrNull == com.example.fcc.agent.CONVERSATION_TITLE_TOOL }?.let { "Comando de título disponível: $it" }.orEmpty()}
         ${if (hasWebSearch) com.example.fcc.agent.buildAgentInitialResearchCue() else if (hasResearch) com.example.fcc.agent.RESEARCH_CITATION_INSTRUCTION else ""}
         ${extraSchemas.filter { it["name"]?.jsonPrimitiveOrNull()?.contentOrNull in setOf("web_search", "fetch_url") }.takeIf { it.isNotEmpty() }?.let { "Esquemas de pesquisa atualizados: ${JsonArray(it)}" }.orEmpty()}
+        Não emita DSML nem tags invoke/parameter; use apenas o marcador FCC atual.
         Use exclusivamente o identificador mostrado nesta mensagem. Emita no máximo uma chamada,
         com JSON válido em uma linha própria; não reutilize identificadores ou ações de turnos anteriores.
         ${if (hasReadFile) "Para read_file, use path e start_line/end_line (inteiros a partir de 1), ou path e start_char (a partir de 0), nunca os dois modos. Siga a próxima chamada informada pela ferramenta. Os prefixos de linha não são parte do arquivo." else ""}

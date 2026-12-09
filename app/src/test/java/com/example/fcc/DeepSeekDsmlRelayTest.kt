@@ -65,6 +65,39 @@ class DeepSeekDsmlRelayTest {
         assertEquals("fcc-agent", call.arguments["headers"]?.jsonObject?.get("User-Agent")?.jsonPrimitive?.content)
     }
 
+    @Test fun unwrappedSingleDsmlCallFromLogIsAcceptedForReadOnlySearch() = runTest {
+        val raw = """
+            <｜｜DSML｜｜ invoke name="web_search">
+            <｜｜DSML｜｜ parameter name="query" string="true">artificial intelligence news</｜｜DSML｜｜ parameter>
+            <｜｜DSML｜｜ parameter name="mode" string="true">news</｜｜DSML｜｜ parameter>
+            <｜｜DSML｜｜ parameter name="days" string="false">2</｜｜DSML｜｜ parameter>
+            </｜｜DSML｜｜ invoke>
+        """.trimIndent()
+        val request = buildJsonObject {
+            put("system", "[IDENTIDADE E FLUXO DO AGENTE]")
+            put("tools", buildJsonArray { add(buildJsonObject {
+                put("name", "web_search")
+                put("input_schema", buildJsonObject {
+                    put("type", "object")
+                    put("properties", buildJsonObject {
+                        put("query", buildJsonObject { put("type", "string") })
+                        put("mode", buildJsonObject { put("type", "string") })
+                        put("days", buildJsonObject { put("type", "integer") })
+                    })
+                    put("required", buildJsonArray { add(JsonPrimitive("query")) })
+                })
+            }) })
+        }
+        val tool = requireNotNull(DeepSeekWebTerminal.forRequest(request, "active-id"))
+        val scanner = DeepSeekTerminalScanner(65_536)
+        val visible = raw.chunked(1).joinToString("") { scanner.accept(it) } + scanner.finish()
+        assertEquals("", visible)
+        assertFalse(scanner.invalidFrame)
+        val call = requireNotNull(tool.parseCall(requireNotNull(scanner.completedFrame)))
+        assertEquals("web_search", call.name)
+        assertEquals(2, call.arguments["days"]?.jsonPrimitive?.int)
+    }
+
     @Test fun validDsmlBecomesToolUseNotChatText() = runTest {
         val (events, visible) = relayFor(frame, true)
         assertTrue(events.contains("\"name\":\"fetch_url\""))

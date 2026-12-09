@@ -33,7 +33,7 @@ internal object DeepSeekDsmlFrame {
             while (cursor < text.length && text[cursor] in " \t\r\n") cursor++
         }
 
-        consume(calls) ?: return null
+        val wrapped = consume(calls) != null
         whitespace()
         val name = consume(invoke)?.groupValues?.get(1) ?: return null
         val arguments = linkedMapOf<String, JsonElement>()
@@ -53,7 +53,8 @@ internal object DeepSeekDsmlFrame {
             cursor = end.range.last + 1
         }
         whitespace()
-        consume(callsEnd) ?: return null
+        val hasClosing = consume(callsEnd) != null
+        if (wrapped != hasClosing) return null
         whitespace()
         if (cursor != text.length) return null
         return buildJsonObject {

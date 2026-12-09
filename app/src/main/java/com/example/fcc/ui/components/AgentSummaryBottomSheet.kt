@@ -49,7 +49,6 @@ import com.example.fcc.agent.AgentStepStatus
 import com.example.ui.theme.LocalFccColors
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
 @Composable
@@ -79,7 +78,8 @@ fun AgentSummaryBottomSheet(
         SideEffect {
             window?.apply {
                 setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-                setDimAmount(0f)
+                setDimAmount(0.37f)
+                addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
                 if (Build.VERSION.SDK_INT >= 31) addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
                 statusBarColor = android.graphics.Color.TRANSPARENT
                 navigationBarColor = android.graphics.Color.TRANSPARENT
@@ -100,7 +100,7 @@ fun AgentSummaryBottomSheet(
             fun animateTo(target: Float, after: () -> Unit = {}) {
                 motion?.cancel()
                 motion = scope.launch {
-                    Animatable(progress.floatValue).animateTo(target, tween(210)) {
+                    Animatable(progress.floatValue).animateTo(target, tween(160)) {
                         progress.floatValue = value
                     }
                     after()
@@ -145,16 +145,14 @@ fun AgentSummaryBottomSheet(
             fun backdropFraction() =
                 ((screen - progress.floatValue) / (screen - half).coerceAtLeast(1f)).coerceIn(0f, 1f)
 
-            LaunchedEffect(window, progress, density) {
+            LaunchedEffect(window, density) {
                 val dialogWindow = window ?: return@LaunchedEffect
                 if (Build.VERSION.SDK_INT >= 31) {
-                    val maxRadius = with(density) { 12.dp.roundToPx() }
-                    snapshotFlow { (maxRadius * backdropFraction()).roundToInt() }.collect { radius ->
+                    val radius = with(density) { 12.dp.roundToPx() }
+                    if (dialogWindow.attributes.blurBehindRadius != radius) {
                         val params = dialogWindow.attributes
-                        if (params.blurBehindRadius != radius) {
-                            params.blurBehindRadius = radius
-                            dialogWindow.attributes = params
-                        }
+                        params.blurBehindRadius = radius
+                        dialogWindow.attributes = params
                     }
                 }
             }
@@ -190,10 +188,9 @@ fun AgentSummaryBottomSheet(
                     shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
                     color = colors.panel, contentColor = colors.textStrong,
                 ) {
-                    // Switch viewport size only when crossing the half anchor.
-                    val aboveHalf by remember(progress) { derivedStateOf { progress.floatValue < half } }
+                    // Keep the content viewport stable while the sheet follows the finger.
                     Column(Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top)
-                        .height(with(density) { (screen - if (aboveHalf) full else half).toDp() })
+                        .height(with(density) { (screen - full).toDp() })
                         .testTag("agent_summary_sheet").semantics { paneTitle = "Resumo" }
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
                         .padding(bottom = 16.dp)) {
