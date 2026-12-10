@@ -54,7 +54,8 @@ internal class ReleaseController private constructor(
         runCatching {
             val envelope = transport.manifest(version, revision)
             val manifest = verifier.read(envelope, version) ?: return
-            mutable.update { it.copy(apk = compatibleApk(manifest.apk)) }
+            val apk = compatibleApk(manifest.apk)
+            mutable.update { it.copy(apk = apk) }
             val offered = manifest.content
             when (decideContent(revision, active?.content != null, pending != null,
                 pending?.content != null && pending.content == offered, offered?.revision)) {

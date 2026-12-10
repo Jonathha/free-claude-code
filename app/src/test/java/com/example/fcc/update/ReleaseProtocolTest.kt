@@ -107,6 +107,27 @@ class ReleaseProtocolTest {
         } finally { directory.deleteRecursively() }
     }
 
+    @Test fun offlineColdStartAndCorruptedPendingPreserveTheActiveRevision() {
+        val directory = Files.createTempDirectory("fcc-release-offline").toFile()
+        try {
+            val store = ReleaseStore(directory, verifier, 132)
+            val first = envelope(payload(), key)
+            val old = requireNotNull(verifier.read(first, 132, NOW)?.content)
+            store.promote(StoredRelease(8, first, HOME, old.verifyHome(HOME), old))
+            val fresh = envelope(payload(revision = 10), key)
+            val next = requireNotNull(verifier.read(fresh, 132, NOW)?.content)
+            store.stage(StoredRelease(10, fresh, HOME, next.verifyHome(HOME), next))
+            assertEquals(8, ReleaseStore(directory, verifier, 132).open()?.highestRevision)
+            assertEquals(10, store.readPending()?.highestRevision)
+            val broken = HOME.copyOf().also { it[0] = 0x20 }
+            store.stage(StoredRelease(10, fresh, broken, null, next))
+            assertNull(store.readPending())
+            assertEquals(8, store.open()?.highestRevision)
+            store.discardPending()
+            assertEquals(8, store.open()?.highestRevision)
+        } finally { directory.deleteRecursively() }
+    }
+
     @Test fun stagedContentRequiresFreshConfirmationAndKeepsAppliedRevisionFloor() {
         assertEquals(ContentDecision.STAGE, decideContent(7, true, false, false, 8))
         assertEquals(ContentDecision.PROMOTE, decideContent(7, true, true, true, 8))
@@ -136,11 +157,12 @@ class ReleaseProtocolTest {
         private fun encode(value: ByteArray): String = Base64.getUrlEncoder().withoutPadding().encodeToString(value)
         private fun payload(
             path: String = HOME_PATH,
-            url: String = "/api/v1/files/8/home.json",
+            revision: Int = 8,
+            url: String = "/api/v1/files/$revision/home.json",
             home: ByteArray = HOME,
             apk: String = "null",
         ): String =
-            """{"schema":1,"forVersionCode":132,"issuedAt":$NOW,"expiresAt":${NOW + 300},"apk":$apk,"content":{"revision":8,"mode":"notice","title":"Aviso","notes":"","files":[{"path":"$path","url":"$url","size":${home.size},"sha256":"${sha256(home)}"}]}}"""
+            """{"schema":1,"forVersionCode":132,"issuedAt":$NOW,"expiresAt":${NOW + 300},"apk":$apk,"content":{"revision":$revision,"mode":"notice","title":"Aviso","notes":"","files":[{"path":"$path","url":"$url","size":${home.size},"sha256":"${sha256(home)}"}]}}"""
         private fun envelope(payload: String, key: KeyPair): ByteArray {
             val bytes = payload.toByteArray(Charsets.UTF_8)
             val der = Signature.getInstance("SHA256withECDSA").run { initSign(key.private); update(bytes); sign() }
