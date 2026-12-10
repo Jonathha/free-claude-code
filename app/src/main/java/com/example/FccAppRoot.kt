@@ -21,6 +21,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.fcc.model.ThemeMode
 import com.example.fcc.ui.FccViewModel
+import com.example.fcc.update.ReleaseUpdateHost
 import com.example.ui.theme.FccTheme
 
 @Composable
@@ -59,7 +60,7 @@ fun FccAppRoot(viewModel: FccViewModel = viewModel()) {
                     },
                 )
             }
-            AppShell(viewModel = viewModel, config = config)
+            ReleaseUpdateHost { AppShell(viewModel = viewModel, config = config) }
         }
     }
 }

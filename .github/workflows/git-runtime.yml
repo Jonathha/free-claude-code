@@ -7,6 +7,20 @@ on:
         description: Run the Android emulator tests
         type: boolean
         default: false
+      run_updater_tests:
+        description: Run the updater JVM tests before packaging
+        type: boolean
+        default: false
+      build_release:
+        description: Build a release APK with the protected signing key (main only)
+        type: boolean
+        default: false
+      release_version_code:
+        description: Increasing internal number, required for a release APK
+        type: number
+      release_version_name:
+        description: Visible version name, required for a release APK
+        type: string
 
 permissions:
   contents: read
@@ -85,6 +99,8 @@ jobs:
       - name: Build signed debug APK
         env:
           FCC_GIT_RUNTIME_PREBUILT_DIR: ${{ github.workspace }}/runtime
+          FCC_UPDATE_BASE_URL: ${{ vars.FCC_UPDATE_BASE_URL }}
+          FCC_UPDATE_PUBLIC_KEY: ${{ vars.FCC_UPDATE_PUBLIC_KEY }}
         run: |
           base64 -d debug.keystore.base64 > debug.keystore
           sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
@@ -93,6 +109,9 @@ jobs:
           fi
           test -x "$sdkmanager"
           "$sdkmanager" --sdk_root="$ANDROID_HOME" --install 'platforms;android-36.1' 'ndk;27.2.12479018'
+          if [[ "${{ inputs.run_updater_tests }}" == 'true' ]]; then
+            gradle :app:testDebugUnitTest --tests 'com.example.fcc.update.*' --stacktrace
+          fi
           gradle :app:assembleDebug --stacktrace
           apk=app/build/outputs/apk/debug/app-debug.apk
           unzip -Z1 "$apk" > apk-entries.txt
@@ -139,3 +158,77 @@ jobs:
           name: fcc-apk-validation-logs
           path: instrumentation.log
           if-no-files-found: ignore
+
+  release_apk:
+    if: ${{ inputs.build_release && github.ref == 'refs/heads/main' }}
+    needs: build
+    runs-on: ubuntu-24.04
+    environment: release
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: fcc-git-*
+          merge-multiple: true
+          path: runtime
+      - name: Prepare release SDK
+        run: |
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$sdkmanager" ]; then
+            sdkmanager="$(find "$ANDROID_HOME/cmdline-tools" -type f -path '*/bin/sdkmanager' | sort -V | tail -n 1)"
+          fi
+          test -x "$sdkmanager"
+          "$sdkmanager" --sdk_root="$ANDROID_HOME" --install 'platforms;android-36.1' 'ndk;27.2.12479018' 'build-tools;36.0.0'
+      - name: Build and verify production APK
+        env:
+          FCC_GIT_RUNTIME_PREBUILT_DIR: ${{ github.workspace }}/runtime
+          FCC_UPDATE_BASE_URL: ${{ vars.FCC_UPDATE_BASE_URL }}
+          FCC_UPDATE_PUBLIC_KEY: ${{ vars.FCC_UPDATE_PUBLIC_KEY }}
+          FCC_RELEASE_VERSION_CODE: ${{ inputs.release_version_code }}
+          FCC_RELEASE_VERSION_NAME: ${{ inputs.release_version_name }}
+          FCC_RELEASE_KEYSTORE_BASE64: ${{ secrets.FCC_RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.FCC_RELEASE_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.FCC_RELEASE_KEY_PASSWORD }}
+          EXPECTED_CERT: ${{ vars.FCC_RELEASE_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          [[ "$FCC_RELEASE_VERSION_CODE" =~ ^[1-9][0-9]{0,8}$ ]]
+          (( FCC_RELEASE_VERSION_CODE > 1 ))
+          [[ -n "$FCC_RELEASE_VERSION_NAME" && -n "$FCC_UPDATE_PUBLIC_KEY" && "$FCC_UPDATE_BASE_URL" == https://* ]]
+          [[ "$EXPECTED_CERT" =~ ^[a-f0-9]{64}$ ]]
+          [[ -n "$FCC_RELEASE_KEYSTORE_BASE64" && -n "$STORE_PASSWORD" && -n "$KEY_PASSWORD" ]]
+          umask 077
+          KEYSTORE_PATH="$(mktemp "$RUNNER_TEMP/fcc-release.XXXXXXXX")"
+          export KEYSTORE_PATH
+          trap 'rm -f -- "$KEYSTORE_PATH"' EXIT
+          printf '%s' "$FCC_RELEASE_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          unset FCC_RELEASE_KEYSTORE_BASE64
+          gradle :app:assembleRelease --no-daemon --no-build-cache --stacktrace
+          apk=app/build/outputs/apk/release/app-release.apk
+          expected="$EXPECTED_CERT"
+          signer="$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$apk" | awk '/^Signer #[0-9]+ certificate SHA-256 digest:/ {print tolower($NF)}')"
+          [[ "$signer" == "$expected" ]]
+          unzip -Z1 "$apk" > "$RUNNER_TEMP/apk-release-entries.txt"
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            grep -Fx "lib/$abi/libfcc_git.so" "$RUNNER_TEMP/apk-release-entries.txt"
+            grep -Fx "lib/$abi/libfcc_git_remote_http.so" "$RUNNER_TEMP/apk-release-entries.txt"
+          done
+          mkdir -p "$RUNNER_TEMP/fcc-release-upload"
+          cp "$apk" "$RUNNER_TEMP/fcc-release-upload/free-claude-code.apk"
+          python3 -c 'import hashlib,json,os,pathlib; p=pathlib.Path(os.environ["RUNNER_TEMP"])/"fcc-release-upload"; a=p/"free-claude-code.apk"; (p/"build.json").write_text(json.dumps(dict(versionCode=int(os.environ["FCC_RELEASE_VERSION_CODE"]),versionName=os.environ["FCC_RELEASE_VERSION_NAME"],sha256=hashlib.sha256(a.read_bytes()).hexdigest(),size=a.stat().st_size,signerSha256=os.environ["EXPECTED_CERT"],commit=os.environ["GITHUB_SHA"]),indent=2)+"\n")'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fcc-release-apk
+          path: ${{ runner.temp }}/fcc-release-upload
+          if-no-files-found: error

@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.fcc.model.FccConfig
 import com.example.fcc.ui.components.ConnectInitialTarget
+import com.example.fcc.update.ReleaseHomeCards
 
 @Composable
 internal fun ColumnScope.ChatScreenEmptyState(
@@ -36,6 +37,7 @@ internal fun ColumnScope.ChatScreenEmptyState(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             ChatEmptyWelcome()
+            ReleaseHomeCards()
             ChatEmptyModelChip(config = config, onOpenModelPicker = onOpenModelPicker)
             if (!hasAnyAccount) {
                 ChatEmptyAccountCard(

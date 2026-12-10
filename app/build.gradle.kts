@@ -11,6 +11,11 @@ plugins {
   alias(libs.plugins.google.services)
 }
 
+fun javaBuildString(value: String): String {
+  require(value.none { it.code < 32 }) { "Build configuration values must not contain control characters" }
+  return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+}
+
 android {
   namespace = "com.example"
   ndkVersion = "27.2.12479018"
@@ -23,8 +28,17 @@ android {
     applicationId = "com.aistudio.freeclaudecode.qx7mwp"
     minSdk = 24
     targetSdk = 28
-    versionCode = 1
-    versionName = "1.0"
+    val releaseCode = providers.environmentVariable("FCC_RELEASE_VERSION_CODE").orNull
+    versionCode = releaseCode?.let {
+      requireNotNull(it.toIntOrNull()?.takeIf { code -> code > 0 }) { "Invalid FCC_RELEASE_VERSION_CODE" }
+    } ?: 1
+    versionName = providers.environmentVariable("FCC_RELEASE_VERSION_NAME").orElse("1.0").get()
+
+    val updateOrigin = providers.environmentVariable("FCC_UPDATE_BASE_URL").orElse("").get()
+    val updatePin = providers.environmentVariable("FCC_UPDATE_PUBLIC_KEY").orElse("").get()
+    require(updateOrigin.isBlank() == updatePin.isBlank()) { "Configure both updater values or neither" }
+    buildConfigField("String", "FCC_UPDATE_BASE_URL", javaBuildString(updateOrigin))
+    buildConfigField("String", "FCC_UPDATE_PUBLIC_KEY", javaBuildString(updatePin))
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
