@@ -352,7 +352,7 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
             sendDeepSeekPrompt(reqId, promptText, follow?.chatId, deepThinkEnabled)
             localRun?.compactionGeneration = generation
 
-            val firstEvent = withTimeoutOrNull(if (promptText.length >= DEEPSEEK_FILE_PASTE_MIN_CHARS) 90_000L else 30_000L) { channel.receive() }
+            val firstEvent = withTimeoutOrNull(90_000L) { channel.receive() }
             return handleDeepSeekFirstEvent(
                 reqId, channel, firstEvent, clientFormat, target, requestedModel, stream, terminal,
                 localRun = localRun,

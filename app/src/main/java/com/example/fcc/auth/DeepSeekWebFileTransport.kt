@@ -2,8 +2,6 @@ package com.example.fcc.auth
 
 // The official composer owns conversion, upload and parsing. This module observes only
 // the requests initiated by that composer and never uploads or resubmits independently.
-internal const val DEEPSEEK_FILE_PASTE_MIN_CHARS = 12_000
-
 internal val DEEPSEEK_FILE_TRANSPORT_JS = """(function() {
   if (location.origin !== 'https://chat.deepseek.com' || window.__fccFileTransport) return;
   var selector = '._25c7358.dafb6286';
@@ -34,22 +32,29 @@ internal val DEEPSEEK_FILE_TRANSPORT_JS = """(function() {
     return !!job && window.__fccPendingSend === job &&
       window.FccDeepSeekBg && window.FccDeepSeekBg.isRequestActive(job.reqId);
   }
-  function start(job, field, prompt) {
+  function start(job, field, prompt, fillText) {
     if (field.value !== '' || cards().length !== 0) return false;
     var state = job.fileState = {
       prompt: prompt, uploads: 0, fileId: null, name: null,
-      statuses: Object.create(null), readySince: null, readyKind: null, error: null
+      statuses: Object.create(null), error: null
     };
     try {
       field.focus();
       var data = new DataTransfer();
       data.setData('text/plain', prompt);
-      field.dispatchEvent(new ClipboardEvent('paste', {
+      var unhandled = field.dispatchEvent(new ClipboardEvent('paste', {
         clipboardData: data, bubbles: true, cancelable: true, composed: true
       }));
+      // Synthetic paste has no browser default insertion. If the site leaves the
+      // event uncancelled and has not started a conversion, insert ordinary text.
+      // Keep observing this same job; a native upload always takes precedence.
+      if (active(job) && unhandled && state.uploads === 0 && cards().length === 0 &&
+          field.value === '' && !state.error) {
+        fillText(field);
+      }
       return true;
     } catch (_) {
-      state.error = 'A colagem de texto extenso não está disponível nesta WebView.';
+      state.error = 'A colagem de texto não está disponível nesta WebView.';
       return false;
     }
   }
@@ -128,11 +133,9 @@ internal val DEEPSEEK_FILE_TRANSPORT_JS = """(function() {
     if (!state) return {error: all.length ? 'Há um anexo anterior no compositor do DeepSeek.' : null};
     if (state.error) return {error: state.error};
     if (all.length > 1) return {error: 'Mais de um anexo no compositor do DeepSeek.'};
-    // Some versions keep a long paste as plain text. Accept it only if no upload
-    // ever began and the native field contains the complete original text.
+    // The composer decides whether to retain text or convert it to a file.
     if (!all.length && state.uploads === 0 && field.value === state.prompt && buttonReady) {
-      if (state.readyKind !== 'text') { state.readySince = performance.now(); state.readyKind = 'text'; }
-      return performance.now() - state.readySince >= 2000 ? {text: true} : {};
+      return {text: true};
     }
     var status = state.fileId && state.statuses[state.fileId];
     if (status && status !== 'SUCCESS' && status !== 'PENDING' && status !== 'PARSING' && status !== 'PROCESSING') {
@@ -143,13 +146,7 @@ internal val DEEPSEEK_FILE_TRANSPORT_JS = """(function() {
       name && name.textContent.trim() === state.name && field.value === '' && buttonReady &&
       !all[0].matches('[aria-busy="true"]') &&
       !all[0].querySelector('[aria-busy="true"], [role="progressbar"], progress');
-    if (!ready) {
-      state.readySince = null;
-      state.readyKind = null;
-      return {};
-    }
-    if (state.readyKind !== 'file') { state.readySince = performance.now(); state.readyKind = 'file'; }
-    return performance.now() - state.readySince >= 2000 ? {id: state.fileId} : {};
+    return ready ? {id: state.fileId} : {};
   }
   function checkCompletion(reqId, url, body) {
     var submitted = window.__fccSubmittedFile;

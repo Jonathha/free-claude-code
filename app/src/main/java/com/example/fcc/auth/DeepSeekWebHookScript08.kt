@@ -19,7 +19,6 @@ internal val DEEPSEEK_HOOK_PART_8 = """          try {
           }
 
           if (!window.FccDeepSeekBg.isRequestActive(reqId)) { stop(); return; }
-          window.__fccActiveReqId = reqId;
           window.FccDeepSeekBg && window.FccDeepSeekBg.onDiag(reqId, 'prompt preenchido em ' + location.pathname);
       }
 """
