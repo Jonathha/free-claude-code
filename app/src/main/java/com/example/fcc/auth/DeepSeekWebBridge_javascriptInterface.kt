@@ -33,6 +33,27 @@ object {
                 }
 
                 @JavascriptInterface
+                fun claimFileSubmission(reqId: String, fileId: String): Boolean = synchronized(activeStreams) {
+                    if (!activeStreams.containsKey(reqId) || reqId in submittedRequests ||
+                        nativeContinuations.containsKey(reqId) || !isDeepSeekFileId(fileId)) return@synchronized false
+                    val pending = pendingTurn ?: return@synchronized false
+                    if (pending.localRun?.let { it.isEdit && !it.remoteEditConfirmed } == true ||
+                        DeepSeekWebFingerprint.sha256Hex(configStore.current().deepseekWebToken) != pending.accountKey) return@synchronized false
+                    val hash = pending.promptHash?.takeIf { it.matches(Regex("[a-f0-9]{64}")) }
+                        ?: return@synchronized false
+                    val identity = deepSeekFilePromptIdentity(fileId, hash)
+                    val link = pending.messageLink
+                    val oldLinkHash = link?.promptHash
+                    pendingTurn = pending.copy(promptHash = identity)
+                    link?.promptHash = identity
+                    if (claimSubmission(reqId)) true else {
+                        pendingTurn = pending
+                        link?.promptHash = oldLinkHash
+                        false
+                    }
+                }
+
+                @JavascriptInterface
                 fun claimContinuation(reqId: String): Boolean = claimNativeContinuation(reqId)
 
                 @JavascriptInterface

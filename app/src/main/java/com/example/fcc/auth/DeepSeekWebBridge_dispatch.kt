@@ -84,6 +84,9 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
                 if (editTarget == null) {
                     return conflict("ALVO_EDICAO_NAO_CONFIRMADO", "Não foi possível associar com segurança a mensagem ao chat original do DeepSeek.")
                 }
+                if (editTarget.promptHash?.let(::isDeepSeekFilePrompt) == true) {
+                    return conflict("EDICAO_ANEXO_NAO_CONFIRMADA", "A edição remota de mensagens enviadas como arquivo ainda não pode ser confirmada. A conversa original foi preservada.")
+                }
                 val original = localRun.originalScope?.let { chatSessions.latest(it, target.modelId, accountKey) }
                 if (original?.systemKey != null && (deepSeekMemoryEpoch(original.systemKey) != (localRun.memoryEpoch ?: 0L) ||
                         ((localRun.memoryEpoch ?: 0L) > 0L && original.chatId != editTarget.chatId))) {
@@ -233,7 +236,8 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
                 val confirmedPrior = branch != null && recoveryLinks.any { (previous, link) ->
                     val answer = previous.answerText
                     answer != null && link.chatId == recoveryChat && link.promptHash != promptHash &&
-                        branch.takeLast(2).size == 2 && branch.takeLast(2).all { it.finished && it.textOnly } &&
+                        branch.takeLast(2).size == 2 && branch.takeLast(2).all { it.finished } &&
+                        branch.last().textOnly && (branch[branch.lastIndex - 1].textOnly || isDeepSeekFilePrompt(link.promptHash)) &&
                         deepSeekHistorySuffix(branch, link.promptHash, answer)?.isEmpty() == true
                 }
                 val decision = classifyDeepSeekRecovery(
@@ -348,7 +352,7 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
             sendDeepSeekPrompt(reqId, promptText, follow?.chatId, deepThinkEnabled)
             localRun?.compactionGeneration = generation
 
-            val firstEvent = withTimeoutOrNull(30_000L) { channel.receive() }
+            val firstEvent = withTimeoutOrNull(if (promptText.length >= DEEPSEEK_FILE_PASTE_MIN_CHARS) 90_000L else 30_000L) { channel.receive() }
             return handleDeepSeekFirstEvent(
                 reqId, channel, firstEvent, clientFormat, target, requestedModel, stream, terminal,
                 localRun = localRun,
@@ -395,7 +399,8 @@ private suspend fun DeepSeekWebBridge.recoverLegacyDeepSeekContinuation(
         ?: return null
     if (configStore.current().deepseekWebToken != token ||
         deepSeekHistorySuffix(branch, link.promptHash, answer)?.isEmpty() != true) return null
-    if (requireTextOnly && (branch.size < 2 || branch.takeLast(2).any { !it.finished || !it.textOnly })) return null
+    if (requireTextOnly && (branch.size < 2 || branch.takeLast(2).any { !it.finished } ||
+            !branch.last().textOnly || (!branch[branch.lastIndex - 1].textOnly && !isDeepSeekFilePrompt(link.promptHash)))) return null
     logBuffer.info("DeepSeek-Web", "Continuidade legada confirmada no histórico remoto.")
     return DeepSeekWebChatSessions.Continuation(link.chatId, listOf("user" to run.userText))
 }
@@ -411,8 +416,8 @@ internal fun deepSeekFinishedRemoteReplyFor(
         listOf("<fcc-terminal", "</fcc-terminal", "DSML", "[FCC_PENDING_TOOL]",
             "[tool:", "[Resultado da ferramenta]", "[MEMÓRIA INTERNA", "[Instruções]")
             .none { response.text.contains(it, ignoreCase = true) } &&
-        request.role == "user" && request.finished && request.textOnly && response.parentId == request.id &&
-        deepSeekWebPromptHash(request.text) == promptHash
+        request.role == "user" && request.finished && (request.textOnly || isDeepSeekFilePrompt(promptHash)) &&
+        response.parentId == request.id && deepSeekHistoryMatchesPrompt(request, promptHash)
 }
 
 internal enum class DeepSeekRecoveryDecision {
@@ -433,11 +438,11 @@ internal fun classifyDeepSeekRecovery(
     val request = branch.getOrNull(branch.size - 2)
     // FINISHED without content is a terminal remote turn, not a successful answer.
     if (expectedAnswer == null && answer.role == "assistant" && answer.finished && answer.textOnly &&
-        answer.text.isBlank() && request?.role == "user" && request.finished && request.textOnly &&
-        answer.parentId == request.id && deepSeekWebPromptHash(request.text) == promptHash)
+        answer.text.isBlank() && request?.role == "user" && request.finished && (request.textOnly || isDeepSeekFilePrompt(promptHash)) &&
+        answer.parentId == request.id && deepSeekHistoryMatchesPrompt(request, promptHash))
         return DeepSeekRecoveryDecision.EMPTY_REPLY
     // Absence alone is not proof: the actual remote tip must be the earlier known reply.
-    if (confirmedPrior && branch.none { it.role == "user" && deepSeekWebPromptHash(it.text) == promptHash })
+    if (confirmedPrior && branch.none { it.role == "user" && deepSeekHistoryMatchesPrompt(it, promptHash) })
         return DeepSeekRecoveryDecision.PRIOR_REPLY_CONFIRMED
     return DeepSeekRecoveryDecision.UNCONFIRMED
 }

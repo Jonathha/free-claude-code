@@ -22,7 +22,13 @@ internal val DEEPSEEK_HOOK_PART_1 = """(function() {
         var requestReqId = window.__fccActiveReqId;
         var requestIsEdit = !!requestReqId && window.__fccEditRequestId === requestReqId;
         var requestIsContinue = !!requestReqId && window.__fccContinueRequestId === requestReqId;
+        var fileObserver = window.__fccFileTransport && window.__fccFileTransport.observe(url, init && init.body);
+        var fileCompletionMatches = !window.__fccFileTransport || window.__fccFileTransport.checkCompletion(requestReqId, url, init && init.body);
         return origFetch.apply(this, arguments).then(function(resp) {
+          if (fileObserver) {
+            try { resp.clone().text().then(function(t) { fileObserver(resp.status, t); }).catch(function() { fileObserver(0, null); }); }
+            catch (_) { fileObserver(0, null); }
+          }
           if (url.indexOf('/api/v0/chat/completion') !== -1 ||
               url.indexOf('/api/v0/chat/continue') !== -1 ||
               url.indexOf('/api/v0/chat/edit_message') !== -1) {
@@ -32,6 +38,10 @@ internal val DEEPSEEK_HOOK_PART_1 = """(function() {
             if (window.__fccActiveReqId === reqId) window.__fccActiveReqId = null;
             if (!reqId) {
               window.FccDeepSeekBg && window.FccDeepSeekBg.onDiag('none', 'completion fetch sem reqId ativo (' + resp.status + ')');
+              return resp;
+            }
+            if (!fileCompletionMatches) {
+              window.FccDeepSeekBg && window.FccDeepSeekBg.onStreamError(reqId, 'FCC_FILE: Referência do arquivo na mensagem não confirmada.');
               return resp;
             }
             window.FccDeepSeekBg && window.FccDeepSeekBg.onDiag(reqId, 'completion HTTP ' + resp.status);

@@ -10,6 +10,7 @@ internal val DEEPSEEK_HOOK_PART_5 = """      }
     if (pending && pending.reqId === reqId) pending.stop();
     if (window.__fccActiveReqId === reqId) window.__fccActiveReqId = null;
     if (window.__fccEditRequestId === reqId) window.__fccEditRequestId = null;
+    if (window.__fccSubmittedFile && window.__fccSubmittedFile.reqId === reqId) window.__fccSubmittedFile = null;
   };
 
   window.__fccSendPrompt = function(reqId, promptText, continueChatId, deepThinkEnabled) {

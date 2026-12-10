@@ -1,8 +1,8 @@
 package com.example.fcc.auth
 
 internal val DEEPSEEK_HOOK_PART_7 = """      var phase = 'composer', stopped = false;
-      var observer = null, scheduled = null, deadline = null;
-      var job = { reqId: reqId, stop: stop };
+      var observer = null, scheduled = null, deadline = null, filePoll = null;
+      var job = { reqId: reqId, stop: stop, fileChanged: schedule, fileFailure: fail };
       var bridge = window.FccDeepSeekBg;
       var events = ['input', 'change'];
       function stop() {
@@ -11,6 +11,8 @@ internal val DEEPSEEK_HOOK_PART_7 = """      var phase = 'composer', stopped = f
         if (observer) observer.disconnect();
         if (scheduled !== null) clearTimeout(scheduled);
         if (deadline !== null) clearTimeout(deadline);
+        if (filePoll !== null) clearInterval(filePoll);
+        job.fileState = null;
         events.forEach(function(name) { document.removeEventListener(name, schedule, true); });
         window.removeEventListener('resize', schedule);
         window.removeEventListener('popstate', schedule);

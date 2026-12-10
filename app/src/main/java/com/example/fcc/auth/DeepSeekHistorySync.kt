@@ -7,6 +7,7 @@ import kotlinx.serialization.json.*
 internal data class DeepSeekHistoryMessage(
     val id: Long, val parentId: Long?, val role: String,
     val text: String, val finished: Boolean, val textOnly: Boolean,
+    val fileIds: Set<String>? = emptySet(),
 )
 
 /** Only the active, fully connected branch is eligible for append-only sync. */
@@ -45,12 +46,13 @@ internal fun parseDeepSeekHistory(raw: String, chatId: String): List<DeepSeekHis
         }.joinToString("")
         val finished = msg["status"]?.jsonPrimitive?.contentOrNull == "FINISHED" &&
             msg["has_pending_fragment"]?.jsonPrimitive?.booleanOrNull != true
-        val textOnly = types.all { it == kind || (role == "assistant" && it == "THINK") } &&
-            listOf("files", "attachments", "images").none { key ->
+        val fileIds = deepSeekHistoryFileIds(msg, fragments)
+        val textOnly = fileIds == emptySet<String>() && types.all { it == kind || (role == "assistant" && it == "THINK") } &&
+            listOf("files", "attachments", "images", "ref_file_ids").none { key ->
                 val value = msg[key]
                 value != null && value != JsonNull && (value !is JsonArray || value.isNotEmpty())
             }
-        if (byId.put(id, DeepSeekHistoryMessage(id, parentId, role, text, finished, textOnly)) != null) return null
+        if (byId.put(id, DeepSeekHistoryMessage(id, parentId, role, text, finished, textOnly, fileIds)) != null) return null
     }
     val chain = mutableListOf<DeepSeekHistoryMessage>()
     val seen = HashSet<Long>()
@@ -134,7 +136,7 @@ internal fun deepSeekHistorySuffix(
         val answer = branch.getOrNull(index + 1)
         (anchorIds == null || (message.id == anchorIds.first && answer?.id == anchorIds.second)) &&
             message.role == "user" && message.finished &&
-            deepSeekWebPromptHash(message.text) == promptHash &&
+            deepSeekHistoryMatchesPrompt(message, promptHash) &&
             answer?.role == "assistant" && answer.finished &&
             deepSeekHistoryVisibleText(answer.text) == localAnswer.trim()
     }

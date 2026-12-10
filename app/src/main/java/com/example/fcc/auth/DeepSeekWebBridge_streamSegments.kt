@@ -142,7 +142,7 @@ private suspend fun DeepSeekWebBridge.confirmDeepSeekCompletion(
         val last = current.lastOrNull()
         if (last?.role == "assistant" && last.id == messageId && last.finished) break
         if (last?.role == "assistant" && last.id != messageId) return reject("RESPOSTA_DIVERGENTE")
-        if (last?.role == "user" && deepSeekWebPromptHash(last.text) != promptHash)
+        if (last?.role == "user" && !deepSeekHistoryMatchesPrompt(last, promptHash))
             return reject("MENSAGEM_ORIGINAL_DIVERGENTE")
     }
     val confirmedBranch = branch ?: return reject("HISTORICO_INDISPONIVEL")
@@ -152,7 +152,7 @@ private suspend fun DeepSeekWebBridge.confirmDeepSeekCompletion(
     if (!answer.finished) return reject("RESPOSTA_AINDA_EM_ANDAMENTO")
     if (!answer.textOnly) return reject("RESPOSTA_COM_CONTEUDO_NAO_TEXTUAL")
     confirmedBranch.getOrNull(confirmedBranch.size - 2)?.takeIf {
-        it.role == "user" && it.id == answer.parentId && it.finished && deepSeekWebPromptHash(it.text) == promptHash
+        it.role == "user" && it.id == answer.parentId && it.finished && deepSeekHistoryMatchesPrompt(it, promptHash)
     } ?: return reject("MENSAGEM_ORIGINAL_DIVERGENTE")
     if (!relay.confirmRemoteCompletion(answer.text)) return reject("CONTEUDO_RECEBIDO_DIVERGENTE")
     com.example.fcc.diagnostics.DiagnosticLog.record("INFO", "DeepSeek-Web",

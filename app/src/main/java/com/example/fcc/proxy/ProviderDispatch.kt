@@ -34,7 +34,8 @@ internal suspend fun ProviderHttpClient.dispatchImpl(
             ?.let { return it }
 
         if (target.providerId == "deepseek_web" &&
-            (nativeEdit || com.example.fcc.auth.isDeepSeekVerificationRequired(failure.message))) break
+            (nativeEdit || com.example.fcc.auth.isDeepSeekVerificationRequired(failure.message) ||
+                com.example.fcc.auth.isDeepSeekFileTransportError(failure.message))) break
         if (targetIdx < targets.lastIndex) {
             logBuffer.info(
                 "Proxy",

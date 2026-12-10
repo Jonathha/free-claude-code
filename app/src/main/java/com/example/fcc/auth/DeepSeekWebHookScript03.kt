@@ -13,11 +13,22 @@ internal val DEEPSEEK_HOOK_PART_3 = """    var xhrSend = XMLHttpRequest.prototyp
                          url.indexOf('/api/v0/chat/continue') !== -1 ||
               url.indexOf('/api/v0/chat/edit_message') !== -1;
       var activeReq = window.__fccActiveReqId;
+      var fileObserver = window.__fccFileTransport && window.__fccFileTransport.observe(url, arguments[0]);
+      if (fileObserver) xhr.addEventListener('loadend', function() {
+        var body = null;
+        try { body = xhr.responseType === 'json' ? xhr.response : xhr.responseText; } catch (_) {}
+        fileObserver(xhr.status, body);
+      });
       var isEditRequest = !!activeReq && window.__fccEditRequestId === activeReq;
       var isEditEndpoint = url.indexOf('/api/v0/chat/edit_message') !== -1;
       var isContinueRequest = !!activeReq && window.__fccContinueRequestId === activeReq;
       var reqId = isCompletion && isEditRequest === isEditEndpoint &&
           isContinueRequest === isNativeContinueUrl(url) ? activeReq : null;
+      if (reqId && window.__fccFileTransport && !window.__fccFileTransport.checkCompletion(reqId, url, arguments[0])) {
+        window.FccDeepSeekBg && window.FccDeepSeekBg.onStreamError(reqId, 'FCC_FILE: Referência do arquivo na mensagem não confirmada.');
+        if (window.__fccActiveReqId === reqId) window.__fccActiveReqId = null;
+        reqId = null;
+      }
       var lastIndex = 0;
       var lineBuffer = '';
       var opened = false;

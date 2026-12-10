@@ -32,24 +32,59 @@ internal val DEEPSEEK_HOOK_PART_9 = """      var deepThinkCheck = {};
           }
           if (phase === 'composer') {
             phase = 'send';
-            fill(ta);
-            if (stopped) return;
-            // The native composer may still be processing content or attachments.
-            setDeadline(15000);
+            if (!window.__fccFileTransport || window.__fccFileTransport.cards().length !== 0) {
+              fail('FCC_FILE: Há um anexo anterior ou o controlador de arquivos está indisponível.');
+              return;
+            }
+            if (promptText.length >= $DEEPSEEK_FILE_PASTE_MIN_CHARS) {
+              if (!window.__fccFileTransport.start(job, ta, promptText)) {
+                fail('FCC_FILE: Não foi possível iniciar a colagem do texto extenso em um compositor vazio.');
+                return;
+              }
+              if (stopped) return;
+              filePoll = setInterval(schedule, 250);
+              setDeadline(60000);
+            } else {
+              fill(ta);
+              if (stopped) return;
+              setDeadline(15000);
+            }
             schedule();
             return;
           }
-          if (window.__fccActiveReqId !== reqId) { stop(); return; }
+          if (!job.fileState && window.__fccActiveReqId !== reqId) { stop(); return; }
+          if (job.fileState && window.__fccActiveReqId && window.__fccActiveReqId !== reqId) {
+            fail('FCC_FILE: Outra solicitação está ativa no DeepSeek.');
+            return;
+          }
           var btn = findSendButton(ta);
-          if (ta.value !== promptText) {
-            if (expired) fail('DeepSeek Web: o conteúdo foi alterado pelo compositor; o anexo não pôde ser confirmado.');
-            return;
+          var buttonReady = !!btn && !isDisabledBtn(btn);
+          var file = window.__fccFileTransport.inspect(job, ta, buttonReady);
+          if (file.error) { fail('FCC_FILE: ' + file.error); return; }
+          if (job.fileState) {
+            if (!file.id && !file.text) {
+              if (expired) fail('FCC_FILE: Tempo esgotado sem confirmação do arquivo e do botão de envio.');
+              return;
+            }
+            if (file.id) {
+              if (!bridge.claimFileSubmission(reqId, file.id)) {
+                fail('FCC_FILE: Não foi possível guardar a identidade do arquivo.');
+                return;
+              }
+              window.__fccSubmittedFile = { reqId: reqId, id: file.id };
+            } else if (!bridge.claimSubmission(reqId)) { stop(); return; }
+          } else {
+            if (ta.value !== promptText) {
+              if (expired) fail('DeepSeek Web: o conteúdo ou botão de envio não confirmado.');
+              return;
+            }
+            if (!buttonReady) {
+              if (expired) fail('DeepSeek Web: o botão de envio não ficou disponível após aguardar o processamento.');
+              return;
+            }
+            if (!bridge.claimSubmission(reqId)) { stop(); return; }
           }
-          if (!btn || isDisabledBtn(btn)) {
-            if (expired) fail('DeepSeek Web: o botão de envio não ficou disponível após aguardar o processamento.');
-            return;
-          }
-          if (!bridge.claimSubmission(reqId)) { stop(); return; }
+          window.__fccActiveReqId = reqId;
           stop();
           bridge.onDiag(reqId, 'enviando por botao do chat');
           btn.click();

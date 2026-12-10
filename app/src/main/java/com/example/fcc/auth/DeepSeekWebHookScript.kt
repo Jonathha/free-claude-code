@@ -3,6 +3,7 @@ package com.example.fcc.auth
 internal const val AUTH_ERR_PREFIX = "__FCC_AUTH_ERR__:"
 
 internal val DEEPSEEK_BG_HOOK_JS = "\n" + listOf(
+    DEEPSEEK_FILE_TRANSPORT_JS,
     DEEPSEEK_HOOK_PART_1,
     DEEPSEEK_HOOK_PART_2,
     DEEPSEEK_HOOK_PART_3,
