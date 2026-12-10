@@ -76,6 +76,7 @@ data class ChatConversationRecord(
     val messages: List<ChatMessageRecord> = emptyList(),
     val isPinned: Boolean = false,
     val hasCustomTitle: Boolean = false,
+    val titlePersonalizationPending: Boolean? = null,
 )
 
 @Serializable

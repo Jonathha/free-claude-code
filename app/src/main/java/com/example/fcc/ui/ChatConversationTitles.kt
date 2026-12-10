@@ -1,10 +1,15 @@
 package com.example.fcc.ui
 
 import com.example.fcc.agent.MAX_CONVERSATION_TITLE_LENGTH
+import com.example.fcc.config.ChatConversationRecord
 
 internal fun deriveConversationTitle(messages: List<ChatUiMessage>): String {
     val firstUser = messages.firstOrNull { it.role == "user" }
-    val raw = firstUser?.text?.trim().orEmpty()
+    return deriveConversationTitle(firstUser?.text, firstUser?.imagePath != null)
+}
+
+private fun deriveConversationTitle(text: String?, hasImage: Boolean): String {
+    val raw = text?.trim().orEmpty()
     return when {
         raw.isNotBlank() -> raw.replace(Regex("\\s+"), " ").filterNot { it.isISOControl() }.trim().let { clean ->
             if (clean.isBlank()) "Nova conversa"
@@ -13,7 +18,15 @@ internal fun deriveConversationTitle(messages: List<ChatUiMessage>): String {
                 (if (prefix.lastOrNull()?.isHighSurrogate() == true) prefix.dropLast(1) else prefix).trimEnd() + "…"
             }
         }
-        firstUser?.imagePath != null -> "Imagem enviada"
+        hasImage -> "Imagem enviada"
         else -> "Nova conversa"
     }
+}
+
+// Older records have no persisted state; recover only titles matching the original fallback.
+internal fun ChatConversationRecord.isTitlePersonalizationPending(): Boolean {
+    if (hasCustomTitle) return false
+    titlePersonalizationPending?.let { return it }
+    val firstUser = messages.firstOrNull { it.role == "user" }
+    return title == deriveConversationTitle(firstUser?.text, firstUser?.imagePath != null)
 }

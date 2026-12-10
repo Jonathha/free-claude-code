@@ -49,7 +49,7 @@ open class FccViewModelConversations(application: Application) : FccViewModelCha
     fun renameConversation(conversationId: String, title: String) {
         if (!requireChatHistoryReady()) return
         val name = normalizeConversationTitle(title) ?: return
-        updateConversationMetadata(conversationId) { it.copy(title = name, hasCustomTitle = true) }
+        updateConversationMetadata(conversationId) { it.copy(title = name, hasCustomTitle = true, titlePersonalizationPending = false) }
     }
 
     private fun updateConversationMetadata(

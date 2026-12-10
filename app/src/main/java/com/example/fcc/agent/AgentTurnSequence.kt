@@ -54,9 +54,12 @@ internal suspend fun AgentOrchestratorEngine.runTurnSequence(
         val toolsSchema = JsonArray(workspaceTools + memoryTools)
         val repairing = repairNext
         repairNext = false
+        val titleInstruction = titleContext?.let { context ->
+            context.instructionForTurn(turn, repairing, toolExecutor.secretRedactor.snapshot()(context.currentTitle.orEmpty()))
+        }
         val step = runSingleAgentTurn(conversation, systemPrompt, toolsSchema, state,
             maxTokensContinuations < 2, deepSeekToolFormatRepair = repairing,
-            initialTitlePrompt = turn == 1 && titleContext?.initial == true)
+            titleInstruction = titleInstruction)
         renewIfNeeded()
         when (step) {
             is TurnStep.Failed -> return state.emit(

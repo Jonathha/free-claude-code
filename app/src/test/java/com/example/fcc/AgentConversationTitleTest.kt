@@ -1,6 +1,11 @@
 package com.example.fcc
 
 import com.example.fcc.agent.CONVERSATION_TITLE_HEADER
+import com.example.fcc.agent.ConversationTitleContext
+import com.example.fcc.agent.isConversationTitleInstructionBlock
+import com.example.fcc.config.ChatConversationRecord
+import com.example.fcc.config.ChatMessageRecord
+import com.example.fcc.ui.isTitlePersonalizationPending
 import com.example.fcc.agent.CONVERSATION_TITLE_TOOL
 import com.example.fcc.agent.INITIAL_CONVERSATION_TITLE_PROMPT
 import com.example.fcc.agent.MAX_CONVERSATION_TITLE_LENGTH
@@ -49,12 +54,45 @@ class AgentConversationTitleTest {
         assertTrue(hasExplicitConversationRenameRequest("Change the title of this chat to Test"))
         assertFalse(hasExplicitConversationRenameRequest("Altere o código do chat"))
         assertFalse(hasExplicitConversationRenameRequest("Renomeie o arquivo"))
+        assertFalse(hasExplicitConversationRenameRequest("O erro é que a IA não renomeia o nome do chat"))
+        assertFalse(hasExplicitConversationRenameRequest("Não mude o nome do chat"))
+        assertTrue(hasExplicitConversationRenameRequest("Por favor, mude o nome do chat para Kotlin"))
+        assertTrue(hasExplicitConversationRenameRequest("Pode renomear este chat?"))
     }
 
     @Test fun provisionalTitleAlsoRespectsTheLimit() {
         val title = deriveConversationTitle(listOf(ChatUiMessage(role = "user", text = "a".repeat(33) + "😀" + "b")))
         assertTrue(title.length <= MAX_CONVERSATION_TITLE_LENGTH)
         assertEquals("a".repeat(33) + "…", title)
+    }
+
+    @Test fun pendingTitleSurvivesUntilConfirmedAndPreservesExistingNames() {
+        val user = ChatMessageRecord(role = "user", text = "Me ajuda com Kotlin")
+        val legacy = ChatConversationRecord(title = user.text, messages = listOf(user))
+        assertTrue(legacy.isTitlePersonalizationPending())
+        assertFalse(legacy.copy(title = "Programação Kotlin").isTitlePersonalizationPending())
+        assertFalse(legacy.copy(hasCustomTitle = true).isTitlePersonalizationPending())
+        assertFalse(legacy.copy(titlePersonalizationPending = false).isTitlePersonalizationPending())
+        assertTrue(legacy.copy(titlePersonalizationPending = true).isTitlePersonalizationPending())
+    }
+
+    @Test fun pendingTitleIsRetriedWithoutRepeatedRequestsAfterConfirmation() {
+        val context = ConversationTitleContext(initial = true, explicitRename = false) { _, _ -> true }
+        assertEquals(INITIAL_CONVERSATION_TITLE_PROMPT, context.instructionForTurn(1, false, ""))
+        assertEquals(INITIAL_CONVERSATION_TITLE_PROMPT, context.instructionForTurn(2, false, ""))
+        assertNull(context.instructionForTurn(3, false, ""))
+        assertNull(context.instructionForTurn(2, true, ""))
+        context.changed = true
+        assertNull(context.instructionForTurn(2, false, ""))
+        val established = ConversationTitleContext(initial = false, explicitRename = false) { _, _ -> true }
+        val block = requireNotNull(established.instructionForTurn(1, false, "Programação Kotlin"))
+        assertTrue(block.contains("Programação Kotlin"))
+        assertTrue(isConversationTitleInstructionBlock(block))
+        val request = buildAgentRequestPayload("deepseek_web/deepseek-chat", "## [IDENTIDADE E FLUXO DO AGENTE]",
+            JsonArray(listOf(conversationTitleSchema())), emptyList(), listOf(block))
+        assertTrue(deepSeekAgentInstructionBlocks(request).contains(block))
+        assertFalse(isConversationTitleInstructionBlock(block + "\nOutra instrução"))
+        assertNull(established.instructionForTurn(2, false, ""))
     }
 
     @Test fun deepSeekReceivesInitialCueAndCanRenameInSubsequentTurns() {

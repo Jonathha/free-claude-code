@@ -50,7 +50,13 @@ open class FccViewModelChatTurn(application: Application) : FccViewModelChatApiM
         val current = _conversations.value
         val record = current.firstOrNull { it.id == conversationId } ?: return false
         if (record.hasCustomTitle && reason != "user_request") return false
-        val updatedRecord = record.copy(title = title, hasCustomTitle = record.hasCustomTitle || reason == "user_request")
+        val pending = record.isTitlePersonalizationPending()
+        if ((reason == "initial" && !pending) || (reason == "topic_change" && pending)) return false
+        val updatedRecord = record.copy(
+            title = title,
+            hasCustomTitle = record.hasCustomTitle || reason == "user_request",
+            titlePersonalizationPending = false,
+        )
         if (updatedRecord == record) return true
         val updated = current.map { if (it.id == conversationId) updatedRecord else it }
         _conversations.value = updated
@@ -129,9 +135,13 @@ open class FccViewModelChatTurn(application: Application) : FccViewModelChatApiM
                     chatHistoryPrefixSignature(effectiveHistory.dropLast(1)) to chatHistoryPrefixSignature(effectiveHistory + userMsg)
                 }
                 val activityRoot = java.io.File(getApplication<Application>().filesDir, "agent_workspaces/$convId/internal/activities")
+                val titleRecord = _conversations.value.firstOrNull { it.id == convId }
                 val titleContext = ConversationTitleContext(
-                    initial = historyBefore.isEmpty() && pendingChatEdit?.assistantId != assistantId,
+                    initial = titleRecord?.isTitlePersonalizationPending() ?: historyBefore.isEmpty(),
                     explicitRename = hasExplicitConversationRenameRequest(userMsg.text),
+                    currentTitle = titleRecord?.title,
+                    manualTitle = titleRecord?.hasCustomTitle == true,
+                    automaticAllowed = pendingChatEdit?.assistantId != assistantId,
                 ) { title, reason ->
                     withContext(Dispatchers.Main.immediate) {
                         applyAgentConversationTitle(convId, assistantId, title, reason)

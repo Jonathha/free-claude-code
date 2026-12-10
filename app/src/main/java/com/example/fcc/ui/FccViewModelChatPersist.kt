@@ -26,6 +26,7 @@ open class FccViewModelChatPersist(application: Application) : FccViewModelChatH
             messages = messages.map { it.toRecord() },
             isPinned = existing?.isPinned ?: false,
             hasCustomTitle = existing?.hasCustomTitle ?: false,
+            titlePersonalizationPending = existing?.isTitlePersonalizationPending() ?: true,
         )
         if (idx >= 0) {
             existingList[idx] = record
