@@ -1,6 +1,10 @@
 package com.example.fcc
 
 import com.example.fcc.auth.DeepSeekHistoryMessage
+import com.example.fcc.auth.DeepSeekRecoveryDecision
+import com.example.fcc.auth.classifyDeepSeekRecovery
+import com.example.fcc.ui.ChatUiMessage
+import com.example.fcc.ui.collectDeepSeekRecoveryHistory
 import com.example.fcc.auth.deepSeekHistorySuffix
 import com.example.fcc.auth.deepSeekWebPromptHash
 import com.example.fcc.auth.parseDeepSeekHistory
@@ -64,6 +68,57 @@ class DeepSeekHistorySyncTest {
     @Test fun appCitationMarkersDoNotInvalidateTheCleanLocalAnchor() {
         val original = base[1].copy(text = "Oi!〔FCC:S012345abcdef〕")
         assertEquals(pc, suffix(listOf(base[0], original) + pc))
+    }
+
+    @Test fun emptyHistoryMustBeExplicitAndBelongToTheRequestedSession() {
+        val raw = """{"code":0,"data":{"biz_code":0,"biz_data":{"chat_session":{"id":"example-chat","current_message_id":null},"chat_messages":[]}}}"""
+        assertEquals(emptyList<DeepSeekHistoryMessage>(), parseDeepSeekHistory(raw, chat))
+        assertEquals(emptyList<DeepSeekHistoryMessage>(), parseDeepSeekHistory(raw.replace("null", "0"), chat))
+        assertNull(parseDeepSeekHistory(raw, "another-chat"))
+        assertNull(parseDeepSeekHistory(raw.replace(",\"current_message_id\":null", ""), chat))
+        assertNull(parseDeepSeekHistory(raw.replace("\"chat_messages\":[]", "\"chat_messages\":[],\"has_more\":true"), chat))
+        assertNull(parseDeepSeekHistory(raw.replace("null", "42"), chat))
+    }
+
+    @Test fun interruptedTurnRecoveryDistinguishesEmptyFinishedAndUnknownStates() {
+        val hash = deepSeekWebPromptHash(prompt)
+        fun decision(branch: List<DeepSeekHistoryMessage>?, full: Boolean = true,
+                     anchor: Boolean = false, expected: String? = null, prior: Boolean = false) =
+            classifyDeepSeekRecovery(branch, hash, full, anchor, expected, prior)
+
+        assertEquals(DeepSeekRecoveryDecision.REPLY_CONFIRMED, decision(base))
+        assertEquals(DeepSeekRecoveryDecision.EMPTY_REPLY, decision(listOf(base[0], base[1].copy(text = ""))))
+        assertEquals(DeepSeekRecoveryDecision.EMPTY_SESSION, decision(emptyList()))
+        assertEquals(DeepSeekRecoveryDecision.UNCONFIRMED, decision(emptyList(), anchor = true))
+        assertEquals(DeepSeekRecoveryDecision.UNCONFIRMED, decision(emptyList(), full = false))
+        assertEquals(DeepSeekRecoveryDecision.UNCONFIRMED, decision(null))
+        assertEquals(DeepSeekRecoveryDecision.UNCONFIRMED, decision(base.take(1)))
+        assertEquals(DeepSeekRecoveryDecision.UNCONFIRMED, decision(listOf(base[0], base[1].copy(finished = false))))
+        assertEquals(DeepSeekRecoveryDecision.UNCONFIRMED, decision(listOf(base[0], base[1].copy(textOnly = false))))
+        assertEquals(DeepSeekRecoveryDecision.UNCONFIRMED, decision(base, expected = "Outra resposta"))
+        assertEquals(DeepSeekRecoveryDecision.UNCONFIRMED, decision(listOf(base[0], base[1].copy(text = "<fcc-terminal:old>"))))
+        assertEquals(DeepSeekRecoveryDecision.UNCONFIRMED, decision(base + pc, prior = true))
+        assertEquals(DeepSeekRecoveryDecision.PRIOR_REPLY_CONFIRMED, decision(pc, prior = true))
+        assertEquals(DeepSeekRecoveryDecision.UNCONFIRMED, decision(pc, prior = false))
+    }
+
+    @Test fun repeatedLocalFailuresKeepTheOriginalInterruptedTurnAsARecoveryCandidate() {
+        fun pair(id: String, detail: String, error: Boolean, scope: String? = null) = listOf(
+            ChatUiMessage(id = id, role = "user", text = id, editScope = scope),
+            ChatUiMessage(role = "assistant", text = detail, isError = error, modelLabel = "deepseek-chat"),
+        )
+        val completed = pair("confirmed", "Resposta", false)
+        val original = pair("original", "CHALLENGE_REQUIRED", true)
+        val failed = pair("blocked", "Continuidade do DeepSeek Web não confirmada.", true)
+        val localFailure = pair("local", "Falha local", true)
+        val history = collectDeepSeekRecoveryHistory(completed + original + failed + localFailure)
+        assertEquals(listOf("local", "blocked", "original", "confirmed"), history.map { it.messageId })
+        assertTrue(history.any { it.unconfirmed })
+        assertEquals("Resposta", history.last().answerText)
+        assertNull(history[2].answerText)
+        assertEquals(listOf("local", "edited"), collectDeepSeekRecoveryHistory(
+            completed + original + pair("edited", "CHALLENGE_REQUIRED", true, "edited-branch") + localFailure,
+        ).map { it.messageId })
     }
 
     @Test fun parserUsesActiveBranchAndRejectsBrokenOrWrongSession() {

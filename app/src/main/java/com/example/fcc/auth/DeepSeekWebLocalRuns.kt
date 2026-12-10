@@ -15,6 +15,7 @@ internal class DeepSeekWebLocalRun(
     val memoryEpoch: Long? = null,
     val previousUserText: String? = null,
     val previousAnswerText: String? = null,
+    val recoveryHistory: List<DeepSeekRecoveryTurn> = emptyList(),
 ) {
     @Volatile var firstRequestStarted = false
     @Volatile var remoteEditConfirmed = false
@@ -51,6 +52,21 @@ internal object DeepSeekWebLocalRuns {
     fun find(request: JsonObject): DeepSeekWebLocalRun? =
         deepSeekWebConversationScope(request)?.let { runs[it] }
 }
+
+// Candidates are limited to this local branch, newest first, ending at the last completed turn.
+internal data class DeepSeekRecoveryTurn(
+    val messageId: String, val userText: String, val answerText: String?, val unconfirmed: Boolean,
+)
+
+// A reserved submission is not a server acknowledgement. Keep its identity independently
+// of UI messages, including requests produced by internal tool rounds.
+internal data class DeepSeekObservedSubmission(
+    val requestKey: String,
+    val systemKey: String,
+    val chatId: String?,
+    val promptHash: String,
+    val fullPrompt: Boolean,
+)
 
 internal data class DeepSeekWebMessageLink(
     val chatId: String,

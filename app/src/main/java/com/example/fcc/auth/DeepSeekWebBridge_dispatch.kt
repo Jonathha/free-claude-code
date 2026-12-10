@@ -7,6 +7,7 @@ import com.example.fcc.proxy.AttemptResult
 import com.example.fcc.proxy.ClientWireFormat
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.withTimeoutOrNull
@@ -132,18 +133,29 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
             }
 
             val latest = scope?.let { chatSessions.latest(it, target.modelId, accountKey) }
+            val observed = scope?.let { messageLinks.observed(it, target.modelId, accountKey) }
             val sameTarget = localRun?.confirmedModelId == target.modelId && localRun?.confirmedAccountKey == accountKey
             val confirmedKey = localRun?.confirmedRequestKey?.takeIf { sameTarget }
-            val priorSystem = localRun?.confirmedSystemKey?.takeIf { sameTarget } ?: latest?.systemKey
+            val priorSystem = localRun?.confirmedSystemKey?.takeIf { sameTarget } ?: observed?.systemKey ?: latest?.systemKey
             val allowFresh = localRun != null && deepSeekMayStartNewGeneration(
                 priorSystem, generation, localRun.authorizedCompactionGeneration, localRun.memoryEpoch,
-            )
+            ) && (observed == null || (localRun.memoryEpoch ?: 0L) > deepSeekMemoryEpoch(observed.systemKey))
             var taken = if (allowFresh) null else chatSessions.find(hashes, turns, target.modelId, accountKey)
             val anchorKey = confirmedKey ?: latest?.confirmedKey
             val anchorChat = localRun?.confirmedChatId?.takeIf { sameTarget } ?: latest?.chatId
             val priorLink = localRun?.let { run ->
                 run.previousUserMessageId?.let { messageLinks.find(run.conversationId, it) }
             }?.takeIf { it.modelId == target.modelId && it.accountKey == accountKey }
+            val recoveryLinks = if (localRun != null && firstLocalRequest && !localRun.isEdit &&
+                (observed != null || localRun.previousUnconfirmedDeepSeek)) {
+                localRun.recoveryHistory.mapNotNull { previous ->
+                    messageLinks.find(localRun.conversationId, previous.messageId)?.takeIf {
+                        it.modelId == target.modelId && it.accountKey == accountKey &&
+                            it.userTextHash == DeepSeekWebFingerprint.sha256Hex(previous.userText)
+                    }?.let { previous to it }
+                }
+            } else emptyList()
+            var rebuiltEmptySession = false
             // A persisted chat identifier is a URL locator, not permission to replay
             // a request whose remote completion is still unconfirmed.
             if (anchorChat != null && !anchorChat.matches(Regex("[A-Za-z0-9_-]{1,128}"))) {
@@ -155,7 +167,7 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
             // A completed local transcript can differ from the wire prefix (e.g. ephemeral
             // memory records were removed). Recover only a new user turn after an exact
             // remote history match, with the same confirmed scope, account and context.
-            if (localRun != null && scope != null && latest != null && anchorKey != null && !allowFresh &&
+            if (observed == null && localRun != null && scope != null && latest != null && anchorKey != null && !allowFresh &&
                 (taken?.matchedKey != anchorKey || taken?.chatId != anchorChat) &&
                 firstLocalRequest && !localRun.isEdit && !localRun.previousUnconfirmedDeepSeek &&
                 confirmedKey == null && latest.confirmedKey == anchorKey &&
@@ -185,30 +197,66 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
                     }
                 }
             }
-            // An interrupted local answer can be finished on the original DeepSeek chat.
-            // Verify the last remote user/assistant pair before sending only the new user turn.
-            if (localRun != null && localRun.previousUnconfirmedDeepSeek && !localRun.isEdit &&
-                firstLocalRequest && confirmedKey == null && !allowFresh && priorLink != null &&
-                (anchorChat == null || anchorChat == priorLink.chatId) &&
-                (latest == null || latest.chatId == priorLink.chatId) &&
-                (latest?.systemKey == systemKey ||
-                    (latest?.systemKey == null && (localRun.memoryEpoch ?: 0L) == 0L)) &&
-                (taken?.newTurns != listOf("user" to localRun.userText) ||
-                    taken?.chatId != priorLink.chatId ||
-                    (anchorKey != null && taken?.matchedKey != anchorKey))) {
-                val recovered = recoverInterruptedDeepSeekContinuation(localRun, priorLink, cfg.deepseekWebToken)
-                if (recovered != null && DeepSeekWebLocalRuns.isActive(localRun) &&
-                    (scope == null || chatSessions.latest(scope, target.modelId, accountKey) == latest)) {
-                    taken = recovered.copy(
-                        investigationSeen = latest?.investigationSeen == true,
-                        customizationApplied = latest?.customizationApplied == true,
-                        effortGuideSeen = latest?.effortGuideSeen == true,
-                        instructionHashes = latest?.instructionHashes.orEmpty(),
-                        matchedKey = anchorKey,
-                    )
-                    com.example.fcc.diagnostics.DiagnosticLog.record("INFO", "DeepSeek-Web",
-                        "Resposta anterior confirmada no histórico; continuando chat original | requisição=$reqId | DeepSeekWebBridge_dispatch.kt:dispatchImpl")
+            // A saved locator is not a completion receipt. Reconcile the exact remote
+            // request, even if subsequent local attempts failed before reaching the provider.
+            if (localRun != null && !allowFresh && !localRun.isEdit &&
+                (observed != null || (localRun.previousUnconfirmedDeepSeek && recoveryLinks.isNotEmpty()))) {
+                if (!firstLocalRequest || confirmedKey != null ||
+                    (observed != null && observed.systemKey != systemKey) ||
+                    (latest?.systemKey != null && latest.systemKey != systemKey) ||
+                    (observed == null && latest?.systemKey == null && (localRun.memoryEpoch ?: 0L) != 0L)) {
+                    return conflict("CONTEXTO_RECUPERACAO_DIVERGENTE", "$DEEPSEEK_UNCONFIRMED_SESSION_PREFIX O contexto da solicitação anterior não corresponde a este turno.")
                 }
+                val legacy = recoveryLinks.firstOrNull()
+                val recoveryChat = observed?.chatId ?: if (observed == null) legacy?.second?.chatId else
+                    recoveryLinks.firstOrNull { it.second.promptHash == observed.promptHash }?.second?.chatId
+                val promptHash = observed?.promptHash ?: legacy?.second?.promptHash
+                if (recoveryChat == null || promptHash == null ||
+                    !recoveryChat.matches(Regex("[A-Za-z0-9_-]{1,128}")) ||
+                    (anchorChat != null && anchorChat != recoveryChat)) {
+                    return conflict("ENDERECO_RECUPERACAO_INDISPONIVEL", "$DEEPSEEK_UNCONFIRMED_SESSION_PREFIX Abra a conversa original na página oficial. Não foi possível confirmar seu endereço.")
+                }
+                // Reopen the exact known chat; the provider's own verification remains authoritative.
+                if (!openDeepSeekChat(recoveryChat) || !ensureLoadedReady()) {
+                    cleanupRequest(reqId)
+                    return deepSeekPageFailure("Não foi possível reabrir a conversa original do DeepSeek.")
+                }
+                val branch = withContext(Dispatchers.IO) {
+                    readDeepSeekHistory(continuationHistoryClient, recoveryChat, cfg.deepseekWebToken)
+                }
+                if (!DeepSeekWebLocalRuns.isActive(localRun) ||
+                    configStore.current().deepseekWebToken != cfg.deepseekWebToken ||
+                    (scope != null && chatSessions.latest(scope, target.modelId, accountKey) != latest)) {
+                    return conflict("SESSAO_RECUPERACAO_ALTERADA", "$DEEPSEEK_UNCONFIRMED_SESSION_PREFIX A sessão mudou durante a verificação.")
+                }
+                val expectedAnswer = if (observed == null) legacy?.first?.answerText else null
+                val confirmedPrior = branch != null && recoveryLinks.any { (previous, link) ->
+                    val answer = previous.answerText
+                    answer != null && link.chatId == recoveryChat && link.promptHash != promptHash &&
+                        branch.takeLast(2).size == 2 && branch.takeLast(2).all { it.finished && it.textOnly } &&
+                        deepSeekHistorySuffix(branch, link.promptHash, answer)?.isEmpty() == true
+                }
+                val decision = classifyDeepSeekRecovery(
+                    branch, promptHash, observed?.fullPrompt ?: (legacy?.second?.fullPrompt == true),
+                    hasConfirmedAnchor = anchorKey != null || recoveryLinks.any { (previous, link) ->
+                        previous.answerText != null && link.chatId == recoveryChat
+                    },
+                    expectedAnswer = expectedAnswer, confirmedPrior = confirmedPrior,
+                )
+                if (decision == DeepSeekRecoveryDecision.UNCONFIRMED) {
+                    return conflict("HISTORICO_RECUPERACAO_NAO_CONFIRMADO", "$DEEPSEEK_UNCONFIRMED_SESSION_PREFIX A mensagem anterior ainda não pôde ser confirmada. Conclua eventual verificação ou resposta no chat original do DeepSeek e tente novamente.")
+                }
+                rebuiltEmptySession = decision == DeepSeekRecoveryDecision.EMPTY_SESSION
+                taken = DeepSeekWebChatSessions.Continuation(
+                    recoveryChat, listOf("user" to localRun.userText),
+                    investigationSeen = latest?.investigationSeen == true,
+                    customizationApplied = latest?.customizationApplied == true,
+                    effortGuideSeen = latest?.effortGuideSeen == true,
+                    // The interrupted request may not have delivered its instructions.
+                    instructionHashes = emptyMap(), matchedKey = anchorKey,
+                )
+                com.example.fcc.diagnostics.DiagnosticLog.record("INFO", "DeepSeek-Web",
+                    "Continuidade recuperada | estado=$decision | requisição=$reqId | DeepSeekWebBridge_dispatch.kt:dispatchImpl")
             }
             // Match the last confirmed prefix, not just any older prefix of the same chat.
             if (localRun != null && anchorKey != null && !allowFresh &&
@@ -228,7 +276,8 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
                         (anchorChat == null && priorLink != null && taken?.chatId != priorLink.chatId))
                 val missingLink = taken == null && !allowFresh && (priorLink != null || latest != null)
                 if (unsafeReplay || missingLink) {
-                    return conflict("VINCULO_CONTINUIDADE_INDISPONIVEL", "$DEEPSEEK_UNCONFIRMED_SESSION_PREFIX Nenhum novo chat foi criado.")
+                    val reason = if (unsafeReplay) "CONTINUIDADE_SEM_CONFIRMACAO" else "VINCULO_CONTINUIDADE_INDISPONIVEL"
+                    return conflict(reason, "$DEEPSEEK_UNCONFIRMED_SESSION_PREFIX Nenhum novo chat foi criado.")
                 }
             }
             if (repairingToolFormat && taken?.newTurns != listOf("user" to DEEPSEEK_TOOL_FORMAT_REPAIR_PROMPT)) {
@@ -263,7 +312,7 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
                 cleanupRequest(reqId)
                 return deepSeekPageFailure("Não foi possível preparar o chat anterior no DeepSeek Web.")
             }
-            val promptPlan = if (follow != null) {
+            val promptPlan = if (follow != null && !rebuiltEmptySession) {
                 logBuffer.info("DeepSeek-Web", "[$reqId] continuando chat existente (${follow.newTurns.size} mensagem(ns) nova(s)).")
                 planDeepSeekWebFollowUp(
                     sourceAsAnthropic, follow.newTurns, terminal, follow.instructionHashes,
@@ -278,7 +327,8 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
                 val link = if (firstLocalRequest && localRun != null) {
                     localRun.firstRequestStarted = true
                     DeepSeekWebPendingLink(
-                        localRun, follow == null, follow?.newTurns?.size ?: turns.size,
+                        localRun, follow == null || rebuiltEmptySession,
+                        if (rebuiltEmptySession) turns.size else follow?.newTurns?.size ?: turns.size,
                         deepSeekWebPromptHash(promptText),
                     )
                 } else null
@@ -292,6 +342,9 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
                     instructionHashes = promptPlan.instructionHashes, scope = scope,
                 )
             }
+            if (configStore.current().deepseekWebToken != cfg.deepseekWebToken) {
+                return conflict("CONTA_ALTERADA_ANTES_DO_ENVIO", "A conta DeepSeek mudou antes do envio.")
+            }
             sendDeepSeekPrompt(reqId, promptText, follow?.chatId, deepThinkEnabled)
             localRun?.compactionGeneration = generation
 
@@ -301,11 +354,19 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
                 localRun = localRun,
             )
         } catch (ce: CancellationException) {
-            cleanupRequest(reqId)
+            try {
+                withContext(NonCancellable) { runCatching { persistObservedDeepSeekChat(reqId, pendingTurn) } }
+            } finally {
+                cleanupRequest(reqId)
+            }
             throw ce
         } catch (e: Exception) {
             com.example.fcc.diagnostics.DiagnosticLog.exception("DeepSeek-Web", e)
-            cleanupRequest(reqId)
+            try {
+                runCatching { persistObservedDeepSeekChat(reqId, pendingTurn) }
+            } finally {
+                cleanupRequest(reqId)
+            }
             return AttemptResult.NetworkError(e.message ?: "Erro no proxy WebView DeepSeek")
         }
     }
@@ -350,20 +411,35 @@ internal fun deepSeekFinishedRemoteReplyFor(
         listOf("<fcc-terminal", "</fcc-terminal", "DSML", "[FCC_PENDING_TOOL]",
             "[tool:", "[Resultado da ferramenta]", "[MEMÓRIA INTERNA", "[Instruções]")
             .none { response.text.contains(it, ignoreCase = true) } &&
-        request.role == "user" && request.finished && response.parentId == request.id &&
+        request.role == "user" && request.finished && request.textOnly && response.parentId == request.id &&
         deepSeekWebPromptHash(request.text) == promptHash
 }
 
-private suspend fun DeepSeekWebBridge.recoverInterruptedDeepSeekContinuation(
-    run: DeepSeekWebLocalRun, link: DeepSeekWebMessageLink, token: String,
-): DeepSeekWebChatSessions.Continuation? {
-    val previousText = run.previousUserText ?: return null
-    if (DeepSeekWebFingerprint.sha256Hex(previousText) != link.userTextHash) return null
-    val branch = withContext(Dispatchers.IO) { readDeepSeekHistory(continuationHistoryClient, link.chatId, token) }
-        ?: return null
-    if (configStore.current().deepseekWebToken != token ||
-        !deepSeekFinishedRemoteReplyFor(branch, link.promptHash)) return null
-    return DeepSeekWebChatSessions.Continuation(link.chatId, listOf("user" to run.userText))
+internal enum class DeepSeekRecoveryDecision {
+    REPLY_CONFIRMED, EMPTY_REPLY, EMPTY_SESSION, PRIOR_REPLY_CONFIRMED, UNCONFIRMED,
+}
+
+internal fun classifyDeepSeekRecovery(
+    branch: List<DeepSeekHistoryMessage>?, promptHash: String, fullPrompt: Boolean,
+    hasConfirmedAnchor: Boolean, expectedAnswer: String?, confirmedPrior: Boolean,
+): DeepSeekRecoveryDecision {
+    if (branch == null) return DeepSeekRecoveryDecision.UNCONFIRMED
+    if (branch.isEmpty()) return if (fullPrompt && !hasConfirmedAnchor)
+        DeepSeekRecoveryDecision.EMPTY_SESSION else DeepSeekRecoveryDecision.UNCONFIRMED
+    if (expectedAnswer != null && deepSeekHistorySuffix(branch, promptHash, expectedAnswer)?.isEmpty() != true)
+        return DeepSeekRecoveryDecision.UNCONFIRMED
+    if (deepSeekFinishedRemoteReplyFor(branch, promptHash)) return DeepSeekRecoveryDecision.REPLY_CONFIRMED
+    val answer = branch.last()
+    val request = branch.getOrNull(branch.size - 2)
+    // FINISHED without content is a terminal remote turn, not a successful answer.
+    if (expectedAnswer == null && answer.role == "assistant" && answer.finished && answer.textOnly &&
+        answer.text.isBlank() && request?.role == "user" && request.finished && request.textOnly &&
+        answer.parentId == request.id && deepSeekWebPromptHash(request.text) == promptHash)
+        return DeepSeekRecoveryDecision.EMPTY_REPLY
+    // Absence alone is not proof: the actual remote tip must be the earlier known reply.
+    if (confirmedPrior && branch.none { it.role == "user" && deepSeekWebPromptHash(it.text) == promptHash })
+        return DeepSeekRecoveryDecision.PRIOR_REPLY_CONFIRMED
+    return DeepSeekRecoveryDecision.UNCONFIRMED
 }
 
 private fun DeepSeekWebBridge.deepSeekPageFailure(message: String): AttemptResult =

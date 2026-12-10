@@ -18,9 +18,13 @@ internal fun parseDeepSeekHistory(raw: String, chatId: String): List<DeepSeekHis
     val biz = data["biz_data"]?.jsonObject ?: return null
     val session = biz["chat_session"]?.jsonObject ?: return null
     if (session["id"]?.jsonPrimitive?.contentOrNull != chatId) return null
-    val tip = session["current_message_id"]?.jsonPrimitive?.longOrNull ?: return null
+    val tipValue = session["current_message_id"] ?: return null
     val rawMessages = biz["chat_messages"]?.jsonArray ?: return null
     if (rawMessages.size > 10000 || biz["has_more"]?.jsonPrimitive?.booleanOrNull == true) return null
+    // An explicitly empty, complete session is different from an unavailable history.
+    if (rawMessages.isEmpty() && (tipValue == JsonNull || tipValue.jsonPrimitive.longOrNull == 0L))
+        return emptyList()
+    val tip = tipValue.jsonPrimitive.longOrNull ?: return null
     val byId = LinkedHashMap<Long, DeepSeekHistoryMessage>()
     for (item in rawMessages) {
         val msg = item.jsonObject

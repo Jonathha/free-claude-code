@@ -11,6 +11,7 @@ import com.example.fcc.config.ChatHistorySnapshot
 import com.example.fcc.auth.DEEPSEEK_PARTIAL_OUTPUT_ERROR_PREFIX
 import com.example.fcc.auth.DEEPSEEK_UNCONFIRMED_SESSION_PREFIX
 import com.example.fcc.auth.DeepSeekWebLocalRun
+import com.example.fcc.auth.DeepSeekRecoveryTurn
 import com.example.fcc.auth.DeepSeekWebLocalRuns
 import com.example.fcc.auth.deepSeekWebUserText
 import com.example.fcc.secrets.CredentialConversationContext
@@ -116,18 +117,14 @@ open class FccViewModelChatTurn(application: Application) : FccViewModelChatApiM
                     } == 1
                 val previousAnswer = effectiveHistory.lastOrNull()?.takeIf { it.role == "assistant" }
                 val previousUser = effectiveHistory.getOrNull(effectiveHistory.size - 2)?.takeIf { it.role == "user" }
-                val previousUnconfirmed = previousAnswer?.takeIf { it.isError }?.let { answer ->
-                    val detail = answer.streamErrorDetail ?: answer.text
-                    detail.startsWith(DEEPSEEK_PARTIAL_OUTPUT_ERROR_PREFIX) ||
-                        detail.contains("Não foi possível confirmar a conclusão da resposta.") ||
-                        detail.contains(DEEPSEEK_UNCONFIRMED_SESSION_PREFIX) ||
-                        (answer.modelLabel.contains("deepseek", ignoreCase = true) &&
-                            detail.contains("CHALLENGE_REQUIRED", ignoreCase = true))
-                } == true
+                val recoveryHistory = collectDeepSeekRecoveryHistory(effectiveHistory)
+                val previousUnconfirmed = previousAnswer?.let(::isUnconfirmedDeepSeekAnswer) == true ||
+                    recoveryHistory.any { it.unconfirmed }
                 val localRun = DeepSeekWebLocalRun(
                     convId, userMsg.id, deepSeekWebUserText(currentMessage), originalText, originalScope,
                     legacyUnambiguous, previousUser?.id, previousUnconfirmed, memoryEpoch,
-                    previousUser?.text?.trim(), previousAnswer?.takeUnless { it.isError }?.text,
+                    previousUser?.text?.trim(), previousAnswer?.takeUnless { it.isError || it.activePhase == AgentPhase.CANCELLED }?.text,
+                    recoveryHistory = recoveryHistory,
                 )
                 webRun = localRun
                 DeepSeekWebLocalRuns.register(scope, localRun)
@@ -222,5 +219,30 @@ open class FccViewModelChatTurn(application: Application) : FccViewModelChatApiM
         chatJobsByConversation.getOrPut(convId) { mutableSetOf() }.add(job)
         chatJob = job
         job.start()
+    }
+}
+
+private fun isUnconfirmedDeepSeekAnswer(answer: ChatUiMessage): Boolean {
+    if (!answer.isError && answer.activePhase != AgentPhase.CANCELLED) return false
+    val detail = answer.streamErrorDetail ?: answer.text
+    return detail.startsWith(DEEPSEEK_PARTIAL_OUTPUT_ERROR_PREFIX) ||
+        detail.contains("Não foi possível confirmar a conclusão da resposta.") ||
+        detail.contains(DEEPSEEK_UNCONFIRMED_SESSION_PREFIX) ||
+        (answer.modelLabel.contains("deepseek", ignoreCase = true) &&
+            (detail.contains("CHALLENGE_REQUIRED", ignoreCase = true) || answer.activePhase == AgentPhase.CANCELLED))
+}
+
+// Search past failed local-only attempts, but never cross a completed turn or an edit boundary.
+internal fun collectDeepSeekRecoveryHistory(messages: List<ChatUiMessage>): List<DeepSeekRecoveryTurn> = buildList {
+    var index = messages.lastIndex
+    while (index >= 1) {
+        val answer = messages[index]
+        val user = messages[index - 1]
+        if (answer.role != "assistant" || user.role != "user") break
+        val completed = !answer.isError && !answer.isStreaming && answer.activePhase != AgentPhase.CANCELLED
+        add(DeepSeekRecoveryTurn(user.id, user.text.trim(), answer.text.takeIf { completed },
+            isUnconfirmedDeepSeekAnswer(answer)))
+        if (completed || user.editScope != null) break
+        index -= 2
     }
 }

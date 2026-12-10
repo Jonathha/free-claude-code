@@ -90,6 +90,7 @@ internal suspend fun DeepSeekWebBridge.streamLocalDeepSeekSegments(
                     com.example.fcc.agent.isContextLimitError(error) && count == 0 &&
                     relay.collectedText.isEmpty() && !relay.segment.hasNewText && !relay.hasPendingToolFrame) {
                     request.localRun.unconfirmedSubmission = false
+                    clearObservedDeepSeekSubmission(pendingTurn)
                     if (pendingTurn?.messageLink?.run === request.localRun) request.localRun.firstRequestStarted = false
                 }
                 logBuffer.warn("DeepSeek-Web", error)

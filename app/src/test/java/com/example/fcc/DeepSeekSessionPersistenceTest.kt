@@ -1,6 +1,8 @@
 package com.example.fcc
 
 import com.example.fcc.auth.DeepSeekWebChatSessions
+import com.example.fcc.auth.DeepSeekWebMessageLinks
+import com.example.fcc.auth.DeepSeekObservedSubmission
 import com.example.fcc.auth.DeepSeekWebFingerprint
 import com.example.fcc.auth.DeepSeekWebSessionDisk
 import java.io.DataOutputStream
@@ -10,6 +12,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 class DeepSeekSessionPersistenceTest {
     private fun u(text: String) = "user" to text
@@ -123,6 +128,34 @@ class DeepSeekSessionPersistenceTest {
             file.writeText("invalid")
             val restored = DeepSeekWebChatSessions(disk = DeepSeekWebSessionDisk(file))
             assertEquals(0, restored.size())
+        } finally {
+            folder.deleteRecursively()
+        }
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class DeepSeekObservedSubmissionPersistenceTest {
+    @Test fun unconfirmedLocatorSurvivesRestartAndDoesNotLeakAcrossScopesOrAccounts() {
+        val folder = Files.createTempDirectory("deepseek-observed-test").toFile()
+        val scope = java.util.UUID.randomUUID().toString()
+        val original = DeepSeekObservedSubmission("request", "system", null, "prompt", true)
+        try {
+            val first = DeepSeekWebMessageLinks(folder)
+            assertEquals(true, first.saveObserved(scope, "model", "account", original))
+            val reopened = DeepSeekWebMessageLinks(folder)
+            assertEquals(original, reopened.observed(scope, "model", "account"))
+            val located = original.copy(chatId = "original-chat")
+            assertEquals(true, reopened.saveObserved(scope, "model", "account", located))
+            assertEquals(located, DeepSeekWebMessageLinks(folder).observed(scope, "model", "account"))
+            assertNull(reopened.observed(scope, "other-model", "account"))
+            assertNull(reopened.observed(scope, "model", "other-account"))
+            assertNull(reopened.observed(java.util.UUID.randomUUID().toString(), "model", "account"))
+            reopened.clearObserved(scope, "model", "account", "another-request")
+            assertEquals(located, reopened.observed(scope, "model", "account"))
+            reopened.clearObserved(scope, "model", "account", "request")
+            assertNull(DeepSeekWebMessageLinks(folder).observed(scope, "model", "account"))
         } finally {
             folder.deleteRecursively()
         }

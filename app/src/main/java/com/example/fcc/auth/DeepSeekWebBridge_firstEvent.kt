@@ -30,6 +30,7 @@ internal suspend fun DeepSeekWebBridge.handleDeepSeekFirstEvent(
         if (!firstEvent.isAuthError && localRun?.isEdit == false &&
             com.example.fcc.agent.isContextLimitError(firstEvent.message)) {
             localRun.unconfirmedSubmission = false
+            clearObservedDeepSeekSubmission(pendingTurn)
             if (pendingTurn?.messageLink?.run === localRun) localRun.firstRequestStarted = false
         }
         persistObservedDeepSeekChat(reqId, pendingTurn)

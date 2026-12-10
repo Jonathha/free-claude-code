@@ -16,7 +16,7 @@ internal suspend fun DeepSeekWebBridge.openDeepSeekChat(chatId: String): Boolean
     val pending = withContext(Dispatchers.Main) {
         val wv = ensureWebViewOnMain()
         attachToHostIfAvailable(wv)
-        if (deepSeekChatIdFromUrl(wv.url) == chatId && pageReadyOk) {
+        if (isDeepSeekWebOrigin(wv.url.orEmpty()) && deepSeekChatIdFromUrl(wv.url) == chatId && pageReadyOk) {
             null
         } else {
             pageReadyOk = false
@@ -37,7 +37,7 @@ internal suspend fun DeepSeekWebBridge.openDeepSeekChat(chatId: String): Boolean
             return false
         }
     }
-    return withContext(Dispatchers.Main) { deepSeekChatIdFromUrl(bgWebView?.url) == chatId }
+    return withContext(Dispatchers.Main) { bgWebView?.url?.takeIf(::isDeepSeekWebOrigin)?.let(::deepSeekChatIdFromUrl) == chatId }
 }
 
 /**
@@ -54,11 +54,11 @@ internal suspend fun DeepSeekWebBridge.finishDeepSeekTurn(reqId: String) {
         if (pending != null && completed) {
             runCatching {
                 val chatId = withContext(NonCancellable + Dispatchers.Main) {
-                    var id = deepSeekChatIdFromUrl(bgWebView?.url)
+                    var id = bgWebView?.url?.takeIf(::isDeepSeekWebOrigin)?.let(::deepSeekChatIdFromUrl)
                     repeat(12) {
                         if (id != null && (pending.expectedChatId == null || pending.expectedChatId == id)) return@withContext id
                         delay(75)
-                        id = deepSeekChatIdFromUrl(bgWebView?.url)
+                        id = bgWebView?.url?.takeIf(::isDeepSeekWebOrigin)?.let(::deepSeekChatIdFromUrl)
                     }
                     id
                 }
@@ -71,8 +71,11 @@ internal suspend fun DeepSeekWebBridge.finishDeepSeekTurn(reqId: String) {
                     )
                     val saved = chatSessions.putConfirmed(pending.scope, pending.key, entry)
                     if (!saved) logBuffer.warn("DeepSeek-Web", "Falha ao persistir a associação do chat.")
-                    else com.example.fcc.diagnostics.DiagnosticLog.record("INFO", "DeepSeek-Web",
-                        "Continuidade confirmada e persistida | requisição=$reqId | DeepSeekWebBridge_chatSession.kt:finishDeepSeekTurn")
+                    else {
+                        clearObservedDeepSeekSubmission(pending)
+                        com.example.fcc.diagnostics.DiagnosticLog.record("INFO", "DeepSeek-Web",
+                            "Continuidade confirmada e persistida | requisição=$reqId | DeepSeekWebBridge_chatSession.kt:finishDeepSeekTurn")
+                    }
                     pending.localRun?.let { run ->
                         run.confirmedRequestKey = pending.key
                         run.confirmedSystemKey = pending.systemKey
@@ -115,6 +118,7 @@ internal suspend fun DeepSeekWebBridge.finishDeepSeekTurn(reqId: String) {
                     val reason = if (!accountMatches) "CONTA_ALTERADA" else "CHAT_NAO_CONFIRMADO"
                     com.example.fcc.diagnostics.DiagnosticLog.record("WARN", "DeepSeek-Web",
                         "Fim remoto sem associação confirmada | motivo=$reason | requisição=$reqId | DeepSeekWebBridge_chatSession.kt:finishDeepSeekTurn")
+                    persistObservedDeepSeekChat(reqId, pending)
                 }
             }.onFailure { error ->
                 if (error is Exception && error !is kotlinx.coroutines.CancellationException)
@@ -134,21 +138,46 @@ internal suspend fun DeepSeekWebBridge.finishDeepSeekTurn(reqId: String) {
 internal suspend fun DeepSeekWebBridge.persistObservedDeepSeekChat(
     reqId: String, pending: DeepSeekWebPendingTurn?,
 ) {
-    val link = pending?.messageLink ?: return
-    val promptHash = link.promptHash ?: return
-    if (link.run.isEdit || !link.run.unconfirmedSubmission ||
+    val run = pending?.localRun ?: return
+    val promptHash = pending.promptHash ?: return
+    if (run.isEdit || !run.unconfirmedSubmission ||
         !synchronized(activeStreams) { reqId in submittedRequests } ||
         DeepSeekWebFingerprint.sha256Hex(configStore.current().deepseekWebToken) != pending.accountKey) return
-    val chatId = withContext(NonCancellable + Dispatchers.Main) {
-        bgWebView?.url?.takeIf(::isDeepSeekWebOrigin)?.let(::deepSeekChatIdFromUrl)
+    val chatId = pending.expectedChatId ?: withContext(NonCancellable + Dispatchers.Main) {
+        // The official page may publish the newly created chat URL shortly after an error.
+        repeat(12) {
+            val id = bgWebView?.url?.takeIf(::isDeepSeekWebOrigin)?.let(::deepSeekChatIdFromUrl)
+            if (id != null) return@withContext id
+            if (it < 11) delay(75)
+        }
+        null
     }
-    if (chatId == null || (pending.expectedChatId != null && pending.expectedChatId != chatId)) return
-    val saved = messageLinks.save(link.run, DeepSeekWebMessageLink(
-        chatId, pending.modelId, pending.accountKey, promptHash,
-        DeepSeekWebFingerprint.sha256Hex(link.run.userText),
-        link.fullPrompt, link.freshCount,
-    ))
+    if (chatId == null || !chatId.matches(Regex("[A-Za-z0-9_-]{1,128}")) ||
+        DeepSeekWebFingerprint.sha256Hex(configStore.current().deepseekWebToken) != pending.accountKey) return
+    val scope = pending.scope
+    val system = pending.systemKey
+    val link = pending.messageLink
+    val observedSaved = if (scope != null && system != null) {
+        messageLinks.saveObserved(scope, pending.modelId, pending.accountKey,
+            DeepSeekObservedSubmission(pending.key, system, chatId, promptHash, link?.fullPrompt == true))
+    } else true
+    val linkSaved = if (link != null) {
+        messageLinks.save(run, DeepSeekWebMessageLink(
+            chatId, pending.modelId, pending.accountKey, link.promptHash ?: promptHash,
+            DeepSeekWebFingerprint.sha256Hex(run.userText), link.fullPrompt, link.freshCount,
+        ))
+    } else true
+    val saved = observedSaved && linkSaved
     if (saved) com.example.fcc.diagnostics.DiagnosticLog.record("INFO", "DeepSeek-Web",
         "Endereço do chat preservado sem confirmar a resposta | requisição=$reqId | DeepSeekWebBridge_chatSession.kt:persistObservedDeepSeekChat")
     else logBuffer.warn("DeepSeek-Web", "Falha ao persistir o endereço do chat interrompido.")
+}
+
+internal fun DeepSeekWebBridge.clearObservedDeepSeekSubmission(pending: DeepSeekWebPendingTurn?) {
+    val scope = pending?.scope ?: return
+    runCatching {
+        messageLinks.clearObserved(scope, pending.modelId, pending.accountKey, pending.key)
+    }.onFailure {
+        logBuffer.warn("DeepSeek-Web", "Não foi possível atualizar o registro do envio confirmado.")
+    }
 }

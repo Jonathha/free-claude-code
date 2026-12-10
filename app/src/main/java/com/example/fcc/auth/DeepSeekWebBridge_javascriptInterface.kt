@@ -11,7 +11,23 @@ object {
                 fun claimSubmission(reqId: String): Boolean = synchronized(activeStreams) {
                     if (!activeStreams.containsKey(reqId) || !submittedRequests.add(reqId)) false
                     else {
-                        pendingTurn?.localRun?.unconfirmedSubmission = true
+                        val pending = pendingTurn
+                        if (pending != null && DeepSeekWebFingerprint.sha256Hex(configStore.current().deepseekWebToken) != pending.accountKey) {
+                            submittedRequests.remove(reqId)
+                            activeStreams[reqId]?.trySend(DeepSeekStreamEvent.Error("A conta DeepSeek mudou antes do envio."))
+                            return@synchronized false
+                        }
+                        if (pending?.scope != null && pending.localRun?.isEdit == false && pending.promptHash != null) {
+                            val saved = messageLinks.saveObserved(pending.scope, pending.modelId, pending.accountKey,
+                                DeepSeekObservedSubmission(pending.key, requireNotNull(pending.systemKey),
+                                    pending.expectedChatId, pending.promptHash, pending.messageLink?.fullPrompt == true))
+                            if (!saved) {
+                                submittedRequests.remove(reqId)
+                                activeStreams[reqId]?.trySend(DeepSeekStreamEvent.Error("Não foi possível guardar o estado do envio DeepSeek."))
+                                return@synchronized false
+                            }
+                        }
+                        pending?.localRun?.unconfirmedSubmission = true
                         true
                     }
                 }
