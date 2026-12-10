@@ -135,6 +135,8 @@ class DeepSeekProviderPromptTest {
         assertEquals(receipt, next.instructionHashes)
         assertTrue(next.text.contains(nextTerminal.opening))
         assertFalse(next.text.contains(initialTerminal.opening))
+        assertFalse(next.text.contains("DSML"))
+        assertFalse(next.text.contains("Uma chamada por resposta"))
         assertFalse(next.text.contains(com.example.fcc.agent.AGENT_ENGINEERING_HEADER))
         assertFalse(next.text.contains(com.example.fcc.agent.AGENT_EFFORT_GUIDE_HEADER))
         assertFalse(next.text.contains(com.example.fcc.agent.AGENT_EFFORT_LEVEL_HEADER))

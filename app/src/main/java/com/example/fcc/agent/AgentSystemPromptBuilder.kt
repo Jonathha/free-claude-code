@@ -77,8 +77,8 @@ Ao usar `run_terminal_command`:
         id = "filesystem",
         title = "SISTEMA DE ARQUIVOS E VERIFICAÇÃO",
         content = """
-- Use os caminhos reais informados pelo ambiente. Nas ferramentas de arquivo, caminhos relativos partem do cwd; `~/` aponta para a raiz do workspace. Use `list_directory`, `read_file` e `search_files` para explorar antes de editar.
-- Comece `read_file` somente com `path`. Continue com `start_line` e, se necessário, `end_line`; para linhas extensas, use somente `path` e `start_char` conforme o retorno, sem combinar os modos. Leia o trecho exato que será editado, sem os prefixos de linha.
+- Use os caminhos reais informados pelo ambiente. Use `list_directory`, `read_file` e `search_files` para explorar antes de editar.
+- Leia o trecho exato que será editado, sem os prefixos de linha.
 - `write_file` grava somente nos caminhos permitidos do workspace (caminhos relativos partem do cwd); arquivos internos do app e do cofre são protegidos.
 - Use `edit_file` para alterações localizadas com o trecho exato após ler o arquivo; reserve `write_file` para arquivos novos ou substituição integral necessária.
 - Após criar ou modificar arquivos importantes, leia o conteúdo efetivamente gravado usando o caminho retornado pela ferramenta; o sucesso da operação não substitui a conferência do arquivo.
@@ -109,7 +109,7 @@ O Shizuku NÃO está autorizado/ativo no momento (`${cap.shizukuStatusLabel}`).
         id = "task_communication",
         title = "COMUNICAÇÃO DURANTE A TAREFA",
         content = """
-Em tarefas de várias etapas, update_tasks sem tasks lê a lista; com tasks, substitui a lista inteira. Preserve IDs e dependências e só conclua o que verificou. Use recall_execution para conferir resultados; com anchor e step_id, recupere a etapa exata. run_subagent recebe task para uma análise independente, só de leitura. Agrupe leituras independentes e mantenha escritas, comandos e etapas dependentes em ordem.
+Em tarefas de várias etapas, só conclua o que verificou. run_subagent recebe task para uma análise independente, só de leitura. Agrupe leituras independentes e mantenha escritas, comandos e etapas dependentes em ordem.
         """.trimIndent(),
     )
 

@@ -55,10 +55,10 @@ internal class DeepSeekWebTerminal private constructor(
         val names = (listOfNotNull(toolSchema) + extraSchemas).mapNotNull {
             it["name"]?.jsonPrimitiveOrNull()?.contentOrNull
         }
-        return "Ferramentas disponíveis neste turno: ${names.joinToString(", ")}. " +
-            "Use exclusivamente $opening e $closing com JSON válido em uma única linha, sem DSML, XML ou Markdown. " +
-            "Uma chamada por resposta, conforme o esquema já informado; aguarde seu resultado. " +
-            (if (toolSchema != null) "O shell está listado; respeite os limites atuais do workspace." else "O shell não está autorizado.")
+        // Format rules and schemas were delivered with the full definitions; only the rotating marker changes per turn.
+        return "Ferramentas neste turno: ${names.joinToString(", ")}. " +
+            "Marcador deste turno: $opening e $closing, no formato já informado; " +
+            "não reutilize identificadores de turnos anteriores."
     }
 
     private val memorySchemas = extraSchemas.filter {
