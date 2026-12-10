@@ -22,17 +22,45 @@ internal val DEEPSEEK_HOOK_PART_4 = """          }
                 return;
               }
               window.FccDeepSeekBg && window.FccDeepSeekBg.onDiag(reqId, 'completion XHR HTTP ' + xhr.status);
-              window.FccDeepSeekBg && window.FccDeepSeekBg.onStreamOpen(reqId);
-              if (window.__fccActiveReqId === reqId) window.__fccActiveReqId = null;
+              if (contentType.indexOf('application/json') === -1) {
+                window.FccDeepSeekBg && window.FccDeepSeekBg.onStreamOpen(reqId);
+                if (window.__fccActiveReqId === reqId) window.__fccActiveReqId = null;
+              }
             } else {
-              var body = '';
-              try { body = xhr.responseText || ''; } catch (e) {}
-              fail('DeepSeek Web (XHR HTTP ' + xhr.status + '): ' + body.slice(0, 200), xhr.status === 401);
+              // Read the actual error body at DONE, not HEADERS_RECEIVED.
               return;
             }
           }
-          if (xhr.readyState === 4 && (xhr.status < 200 || xhr.status >= 300)) {
-            fail('DeepSeek Web (XHR HTTP ' + xhr.status + '): resposta não concluída.', xhr.status === 401);
+          if (xhr.status < 200 || xhr.status >= 300) {
+            if (xhr.readyState === 4) {
+              var body = null;
+              try { body = xhr.responseType === 'json' ? xhr.response : xhr.responseText; } catch (_) {}
+              if (isProviderVerificationResponse(body)) {
+                fail('CHALLENGE_REQUIRED', false);
+              } else {
+                fail('DeepSeek Web (XHR HTTP ' + xhr.status + '): resposta não concluída.', xhr.status === 401);
+              }
+            }
+            return;
+          }
+          var jsonResponse = (xhr.getResponseHeader('content-type') || '').toLowerCase().indexOf('application/json') !== -1;
+          if (jsonResponse) {
+            if (xhr.readyState !== 4) return;
+            var jsonBody = null;
+            try { jsonBody = xhr.responseType === 'json' ? xhr.response : xhr.responseText; } catch (_) {}
+            if (isProviderVerificationResponse(jsonBody)) {
+              fail('CHALLENGE_REQUIRED', false);
+              return;
+            }
+            window.FccDeepSeekBg && window.FccDeepSeekBg.onStreamOpen(reqId);
+            if (typeof jsonBody === 'string') {
+              window.FccDeepSeekBg && window.FccDeepSeekBg.onStreamLine(reqId, jsonBody);
+            } else if (jsonBody != null) {
+              window.FccDeepSeekBg && window.FccDeepSeekBg.onStreamLine(reqId, JSON.stringify(jsonBody));
+            }
+            finished = true;
+            window.FccDeepSeekBg && window.FccDeepSeekBg.onStreamDone(reqId);
+            if (window.__fccActiveReqId === reqId) window.__fccActiveReqId = null;
             return;
           }
           if (xhr.readyState === 3 || xhr.readyState === 4) {

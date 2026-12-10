@@ -84,7 +84,7 @@ internal fun AssistantErrorSection(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
-                text = if (isProviderChallenge(error)) "O provedor exige uma verificação. Abra a conta correspondente e conclua a verificação oficial antes de continuar." else error,
+                text = if (isProviderChallenge(error)) "O provedor exige uma verificação. Conclua o CAPTCHA na página oficial antes de continuar." else error,
                 style = MaterialTheme.typography.bodyMedium,
                 color = colors.error,
             )
@@ -93,7 +93,7 @@ internal fun AssistantErrorSection(
                     onClick = if (deepSeekVerification) ({ showVerification = true }) else onConnectAccount,
                     modifier = Modifier.heightIn(min = 44.dp),
                 ) {
-                    Text(if (deepSeekVerification) "Abrir DeepSeek" else if (isProviderChallenge(error)) "Abrir conta" else "Conectar ChatGPT ou DeepSeek")
+                    Text(if (deepSeekVerification && isProviderChallenge(error)) "Concluir verificação" else if (deepSeekVerification) "Abrir DeepSeek" else if (isProviderChallenge(error)) "Abrir conta" else "Conectar ChatGPT ou DeepSeek")
                 }
             }
         }

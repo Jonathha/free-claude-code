@@ -34,14 +34,19 @@ internal val DEEPSEEK_HOOK_PART_9 = """      var deepThinkCheck = {};
             phase = 'send';
             fill(ta);
             if (stopped) return;
-            setDeadline(2500);
+            // The native composer may still be processing content or attachments.
+            setDeadline(15000);
             schedule();
             return;
           }
           if (window.__fccActiveReqId !== reqId) { stop(); return; }
           var btn = findSendButton(ta);
-          if (!btn || isDisabledBtn(btn) || ta.value !== promptText) {
-            if (expired) fail('DeepSeek Web: conteúdo ou botão de envio não confirmado.');
+          if (ta.value !== promptText) {
+            if (expired) fail('DeepSeek Web: o conteúdo foi alterado pelo compositor; o anexo não pôde ser confirmado.');
+            return;
+          }
+          if (!btn || isDisabledBtn(btn)) {
+            if (expired) fail('DeepSeek Web: o botão de envio não ficou disponível após aguardar o processamento.');
             return;
           }
           if (!bridge.claimSubmission(reqId)) { stop(); return; }

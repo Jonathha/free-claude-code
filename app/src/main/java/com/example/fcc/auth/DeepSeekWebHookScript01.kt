@@ -7,6 +7,12 @@ internal val DEEPSEEK_HOOK_PART_1 = """(function() {
       return url.origin === 'https://chat.deepseek.com' && url.pathname === '/api/v0/chat/continue';
     } catch (_) { return false; }
   }
+  function isProviderVerificationResponse(text) {
+    try {
+      var body = typeof text === 'string' ? JSON.parse(text) : text;
+      return !!body && body.code === 40303 && body.msg === 'CHALLENGE_REQUIRED';
+    } catch (_) { return false; }
+  }
   if (!window.__fccDsBgHooked) {
     window.__fccDsBgHooked = true;
     var origFetch = window.fetch;
@@ -32,13 +38,29 @@ internal val DEEPSEEK_HOOK_PART_1 = """(function() {
             if (!resp.ok) {
               resp.clone().text().then(function(t) {
                 var prefix = (resp.status === 401) ? '$AUTH_ERR_PREFIX' : '';
-                window.FccDeepSeekBg && window.FccDeepSeekBg.onStreamError(reqId, prefix + 'HTTP ' + resp.status + ': ' + (t || '').slice(0, 200));
+                var message = isProviderVerificationResponse(t) ? 'CHALLENGE_REQUIRED' : prefix + 'HTTP ' + resp.status + ': ' + (t || '').slice(0, 200);
+                window.FccDeepSeekBg && window.FccDeepSeekBg.onStreamError(reqId, message);
               }).catch(function() {
                 window.FccDeepSeekBg && window.FccDeepSeekBg.onStreamError(reqId, 'HTTP ' + resp.status);
               });
               return resp;
             }
             var contentType = (resp.headers.get('content-type') || '').toLowerCase();
+            if (contentType.indexOf('application/json') !== -1) {
+              resp.clone().text().then(function(t) {
+                if (!window.FccDeepSeekBg) return;
+                if (isProviderVerificationResponse(t)) {
+                  window.FccDeepSeekBg.onStreamError(reqId, 'CHALLENGE_REQUIRED');
+                  return;
+                }
+                window.FccDeepSeekBg.onStreamOpen(reqId);
+                window.FccDeepSeekBg.onStreamLine(reqId, t);
+                window.FccDeepSeekBg.onStreamDone(reqId);
+              }).catch(function() {
+                window.FccDeepSeekBg && window.FccDeepSeekBg.onStreamError(reqId, 'Não foi possível ler a resposta JSON do DeepSeek.');
+              });
+              return resp;
+            }
             if (contentType.indexOf('text/html') !== -1) {
               window.FccDeepSeekBg && window.FccDeepSeekBg.onStreamError(reqId, 'DeepSeek Web retornou uma página HTML em vez da resposta esperada.');
               return resp;
