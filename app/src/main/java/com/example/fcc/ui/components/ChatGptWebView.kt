@@ -4,11 +4,7 @@ import android.annotation.SuppressLint
 import android.webkit.CookieManager
 import android.webkit.WebView
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 
@@ -20,18 +16,12 @@ internal fun ChatGptWebView(
     onProgress: (Int) -> Unit,
     onMaybeHandle: (String?) -> Boolean,
 ) {
-    var webViewRef by remember { mutableStateOf<WebView?>(null) }
-    DisposableEffect(Unit) {
-        onDispose {
-            webViewRef?.stopLoading()
-            webViewRef?.destroy()
-        }
-    }
+    val latestProgress = rememberUpdatedState(onProgress)
+    val latestHandler = rememberUpdatedState(onMaybeHandle)
     AndroidView(
         modifier = modifier,
         factory = { ctx ->
             WebView(ctx).apply {
-                webViewRef = this
                 CookieManager.getInstance().setAcceptCookie(true)
                 CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                 settings.javaScriptEnabled = true
@@ -40,10 +30,23 @@ internal fun ChatGptWebView(
                 settings.useWideViewPort = true
                 settings.loadWithOverviewMode = true
                 settings.userAgentString = settings.userAgentString.replace("; wv", "")
-                webChromeClient = chatGptWebChromeClient(onProgress)
-                webViewClient = chatGptWebViewClient(onMaybeHandle)
+                webChromeClient = chatGptWebChromeClient { latestProgress.value(it) }
+                webViewClient = chatGptWebViewClient { latestHandler.value(it) }
+                tag = authUrl
                 loadUrl(authUrl)
             }
+        },
+        update = { view ->
+            if (view.tag != authUrl) {
+                view.stopLoading()
+                view.tag = authUrl
+                view.loadUrl(authUrl)
+            }
+        },
+        onReset = null,
+        onRelease = { view ->
+            view.stopLoading()
+            view.destroy()
         },
     )
 }

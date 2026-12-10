@@ -37,7 +37,6 @@ internal fun GeminiWebView(
     val latestOnConnectKey by rememberUpdatedState(onConnectKey)
     val attemptedKeys = remember { mutableSetOf<String>() }
     var lastSubmittedKey by remember { mutableStateOf<String?>(null) }
-    var webViewRef by remember { mutableStateOf<WebView?>(null) }
 
     fun submitCapturedText(raw: String?, fromUserCopy: Boolean) {
         val key = raw?.let { GEMINI_KEY_REGEX.find(it)?.value } ?: return
@@ -62,9 +61,6 @@ internal fun GeminiWebView(
         clipboard?.addPrimaryClipChangedListener(listener)
         onDispose {
             clipboard?.removePrimaryClipChangedListener(listener)
-            runCatching { CookieManager.getInstance().flush() }
-            webViewRef?.stopLoading()
-            webViewRef?.destroy()
         }
     }
 
@@ -72,7 +68,6 @@ internal fun GeminiWebView(
         modifier = modifier,
         factory = { ctx ->
             WebView(ctx).apply {
-                webViewRef = this
                 CookieManager.getInstance().setAcceptCookie(true)
                 CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                 settings.javaScriptEnabled = true
@@ -115,6 +110,12 @@ internal fun GeminiWebView(
                 }
                 loadUrl(WebAccountAuthManager.GEMINI_AISTUDIO_KEY_URL)
             }
+        },
+        onReset = null,
+        onRelease = { view ->
+            runCatching { CookieManager.getInstance().flush() }
+            view.stopLoading()
+            view.destroy()
         },
     )
 }

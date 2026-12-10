@@ -15,6 +15,7 @@ internal fun DeepSeekWebBridge.handleDeepSeekRendererGone(view: WebView?): Boole
     logBuffer.warn("DeepSeek-Web", "WebView renderer encerrado; recriando")
     if (bgWebView === view) {
         bgWebView = null
+        verificationUnavailable?.invoke()
     }
     pageReadyOk = false
     activeStreams.forEach { (_, channel) ->

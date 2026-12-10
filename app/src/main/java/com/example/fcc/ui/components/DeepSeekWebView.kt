@@ -25,7 +25,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -49,6 +48,10 @@ internal fun DeepSeekWebView(
     onSessionReady: (token: String, label: String) -> Unit,
     manualVerification: Boolean = false,
 ) {
+    if (manualVerification) {
+        DeepSeekSessionWebView(modifier)
+        return
+    }
     val colors = LocalFccColors.current
     val latestOnSessionReady by rememberUpdatedState(onSessionReady)
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
@@ -56,14 +59,6 @@ internal fun DeepSeekWebView(
     var loadError by remember { mutableStateOf<String?>(null) }
     var pageVisible by remember { mutableStateOf(false) }
     var reloadNonce by remember { mutableIntStateOf(0) }
-
-    DisposableEffect(Unit) {
-        onDispose {
-            runCatching { CookieManager.getInstance().flush() }
-            webViewRef?.stopLoading()
-            webViewRef?.destroy()
-        }
-    }
 
     Box(modifier = modifier) {
         AndroidView(
@@ -86,7 +81,7 @@ internal fun DeepSeekWebView(
                     settings.javaScriptCanOpenWindowsAutomatically = true
                     settings.mediaPlaybackRequiresUserGesture = false
                     settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
-                    if (!manualVerification) addJavascriptInterface(
+                    addJavascriptInterface(
                         object {
                             @JavascriptInterface
                             fun onSessionCaptured(token: String, label: String) {
@@ -120,7 +115,7 @@ internal fun DeepSeekWebView(
 
                         override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                             loadError = null
-                            if (!manualVerification && isDeepSeekWebOrigin(url) && isDeepSeekWebOrigin(view?.url)) {
+                            if (isDeepSeekWebOrigin(url) && isDeepSeekWebOrigin(view?.url)) {
                                 view?.evaluateJavascript(buildLoginWatchJs(), null)
                             }
                         }
@@ -132,7 +127,7 @@ internal fun DeepSeekWebView(
                         override fun onPageFinished(view: WebView?, url: String?) {
                             pageVisible = true
                             runCatching { CookieManager.getInstance().flush() }
-                            if (!manualVerification && isDeepSeekWebOrigin(url) && isDeepSeekWebOrigin(view?.url)) {
+                            if (isDeepSeekWebOrigin(url) && isDeepSeekWebOrigin(view?.url)) {
                                 view?.evaluateJavascript(buildLoginWatchJs(), null)
                             }
                         }
@@ -168,6 +163,13 @@ internal fun DeepSeekWebView(
                         view.loadUrl(WebAccountAuthManager.DEEPSEEK_WEB_URL)
                     }
                 }
+            },
+            onReset = null,
+            onRelease = { view ->
+                if (webViewRef === view) webViewRef = null
+                runCatching { CookieManager.getInstance().flush() }
+                view.stopLoading()
+                view.destroy()
             },
         )
 

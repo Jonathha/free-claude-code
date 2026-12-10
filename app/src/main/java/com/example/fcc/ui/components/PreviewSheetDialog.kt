@@ -19,17 +19,17 @@ fun PreviewSheetDialog(
     var loadState by remember(artifact.id) { mutableStateOf(PreviewLoadState.INITIALIZING) }
     var errorDetail by remember(artifact.id) { mutableStateOf("") }
     var reloadNonce by remember(artifact.id) { mutableIntStateOf(0) }
-    var resolvedHtml by remember(artifact.id, artifact.filePath, artifact.htmlContent, reloadNonce) {
-        mutableStateOf<String?>(null)
-    }
-    LaunchedEffect(artifact.id, artifact.filePath, artifact.htmlContent, reloadNonce) {
+    val source = Triple(artifact.filePath, artifact.htmlContent, reloadNonce)
+    var resolved by remember(artifact.id) { mutableStateOf<ResolvedPreview?>(null) }
+    LaunchedEffect(artifact.id, source) {
+        loadState = PreviewLoadState.INITIALIZING
         val content = withContext(Dispatchers.IO) {
             val file = File(artifact.filePath)
             runCatching {
                 if (file.isFile) file.readText(Charsets.UTF_8) else artifact.htmlContent
             }.getOrElse { artifact.htmlContent }
         }
-        resolvedHtml = content
+        resolved = ResolvedPreview(source, content, (resolved?.revision ?: 0) + 1)
         if (content.isBlank()) {
             errorDetail = "Conteúdo da prévia indisponível."
             loadState = PreviewLoadState.FAILED
@@ -40,10 +40,13 @@ fun PreviewSheetDialog(
         errorDetail = "A prévia demorou mais que o esperado para concluir."
     }
     PreviewDialogLayout(
-        artifact, resolvedHtml, loadState, errorDetail, reloadNonce,
-        onLoadState = { loadState = it }, onError = { errorDetail = it },
+        artifact, resolved?.html, loadState, errorDetail, resolved?.revision ?: 0,
+        onLoadState = { if (resolved?.source == source) loadState = it },
+        onError = { if (resolved?.source == source) errorDetail = it },
         onReload = { errorDetail = ""; loadState = PreviewLoadState.INITIALIZING; reloadNonce++ },
-        currentLoadState = { loadState }, onDismiss = onDismiss,
-        onOpenBrowser = { openArtifactInExternalBrowser(context, artifact, resolvedHtml ?: artifact.htmlContent, onActionMessage) },
+        currentLoadState = { if (resolved?.source == source) loadState else PreviewLoadState.CANCELLED }, onDismiss = onDismiss,
+        onOpenBrowser = { openArtifactInExternalBrowser(context, artifact, resolved?.takeIf { it.source == source }?.html ?: artifact.htmlContent, onActionMessage) },
     )
 }
+
+private data class ResolvedPreview(val source: Triple<String, String, Int>, val html: String, val revision: Int)

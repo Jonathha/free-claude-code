@@ -32,6 +32,10 @@ class DeepSeekWebBridge(
     @Volatile
     internal var hostContainerRef: WeakReference<ViewGroup>? = null
 
+    // Main-thread only. The visible host owns the same WebView while the user is interacting.
+    internal var verificationHost: ViewGroup? = null
+    internal var verificationUnavailable: (() -> Unit)? = null
+
     @Volatile
     internal var pageReadyDeferred: CompletableDeferred<Boolean>? = null
 
