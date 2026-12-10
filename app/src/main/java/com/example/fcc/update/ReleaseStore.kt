@@ -24,22 +24,17 @@ internal class ReleaseStore(
     private val active = AtomicFile(File(directory, "active.json"))
     private val pending = AtomicFile(File(directory, "pending.json"))
 
-    // Only invoked by the process' one startup task. A rotation/resume cannot promote a staged revision.
-    fun open(): StoredRelease? {
-        val old = read(active)
-        val next = read(pending)
-        if (next != null && (old?.highestRevision ?: 0) <= next.highestRevision) {
-            // If promotion fails, keep showing the previous verified state and retry on next cold start.
-            if (runCatching { write(active, next) }.isSuccess) {
-                pending.delete()
-                return next
-            }
-            return old
-        }
+    // A cold start can display the previous active revision offline. Pending
+    // content must be confirmed by a fresh signed manifest before promotion.
+    fun open(): StoredRelease? = read(active)
+    fun readPending(): StoredRelease? = read(pending)
+
+    fun promote(release: StoredRelease) {
+        write(active, release)
         pending.delete()
-        return old
     }
 
+    fun discardPending() = pending.delete()
     fun stage(release: StoredRelease) = write(pending, release)
 
     private fun read(file: AtomicFile): StoredRelease? = runCatching {
@@ -85,8 +80,13 @@ internal fun InputStream.readBounded(maximum: Int): ByteArray {
     }
 }
 
-internal fun nextContentRevision(known: Int, active: Boolean, available: Int?): Int? = when {
-    available == null && active -> known
-    available != null && available > known -> available
-    else -> null
+internal enum class ContentDecision { KEEP, CLEAR, PROMOTE, STAGE }
+
+internal fun decideContent(
+    known: Int, active: Boolean, pending: Boolean, pendingMatches: Boolean, available: Int?,
+): ContentDecision = when {
+    available == null -> if (active || pending) ContentDecision.CLEAR else ContentDecision.KEEP
+    available <= known -> ContentDecision.KEEP
+    pendingMatches -> ContentDecision.PROMOTE
+    else -> ContentDecision.STAGE
 }

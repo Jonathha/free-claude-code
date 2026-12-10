@@ -167,6 +167,8 @@ private fun ReleaseUpdateDialog(
                         if (progress < 99) "Baixando: $progress%" else "Verificando o APK…",
                         style = MaterialTheme.typography.bodySmall,
                     )
+                } else if (state.installing) {
+                    Text("Confirmando atualização…", modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                 } else if (state.ready != null) {
                     Text("Download verificado. O Android pedirá confirmação para instalar.")
                 }
@@ -182,8 +184,8 @@ private fun ReleaseUpdateDialog(
         confirmButton = {
             when {
                 apk == null -> TextButton(onClick = onClose) { Text("Fechar") }
-                state.ready != null -> Button(onClick = onInstall) { Text("Instalar") }
-                else -> Button(onClick = onDownload, enabled = progress == null) { Text("Baixar APK") }
+                state.ready != null -> Button(onClick = onInstall, enabled = !state.installing) { Text("Instalar") }
+                else -> Button(onClick = onDownload, enabled = progress == null && !state.installing) { Text("Baixar APK") }
             }
         },
         dismissButton = {

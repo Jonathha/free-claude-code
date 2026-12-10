@@ -13,7 +13,12 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [28])
 class ReleaseProtocolTest {
     private val key = KeyPairGenerator.getInstance("EC").apply {
         initialize(ECGenParameterSpec("secp256r1"))
@@ -81,15 +86,20 @@ class ReleaseProtocolTest {
             val content = requireNotNull(verifier.read(first, 132, NOW)?.content)
             store.stage(StoredRelease(8, first, HOME, content.verifyHome(HOME), content))
             assertFalse(directory.resolve("active.json").exists())
-            val promoted = ReleaseStore(directory, verifier, 132).open()
+            val reopened = ReleaseStore(directory, verifier, 132)
+            assertNull(reopened.open()) // No fresh manifest: pending must not activate.
+            val staged = requireNotNull(reopened.readPending())
+            assertEquals(8, staged.highestRevision)
+            reopened.promote(staged)
+            val promoted = reopened.open()
             assertEquals(8, promoted?.highestRevision)
             assertEquals("Novo no app", promoted?.notice?.title)
             val tombstone = envelope(
                 """{"schema":1,"forVersionCode":132,"issuedAt":$NOW,"expiresAt":${NOW + 300},"apk":null,"content":null}""",
                 key,
             )
-            store.stage(StoredRelease(8, tombstone, null, null, null))
             assertNotNull(promoted?.notice)
+            reopened.promote(StoredRelease(8, tombstone, null, null, null))
             val cleared = ReleaseStore(directory, verifier, 132).open()
             assertNull(cleared?.notice)
             assertEquals(8, cleared?.highestRevision)
@@ -97,14 +107,27 @@ class ReleaseProtocolTest {
         } finally { directory.deleteRecursively() }
     }
 
-    @Test fun stageLogicClearsOnlyAnActiveRevisionAndPreventsOldReplay() {
-        assertEquals(8, nextContentRevision(7, true, 8))
-        assertNull(nextContentRevision(8, true, 7))
-        assertNull(nextContentRevision(8, true, 8))
-        assertEquals(8, nextContentRevision(8, true, null))
-        assertNull(nextContentRevision(8, false, 8))
-        assertNull(nextContentRevision(8, false, null))
-        assertEquals(9, nextContentRevision(8, false, 9))
+    @Test fun stagedContentRequiresFreshConfirmationAndKeepsAppliedRevisionFloor() {
+        assertEquals(ContentDecision.STAGE, decideContent(7, true, false, false, 8))
+        assertEquals(ContentDecision.PROMOTE, decideContent(7, true, true, true, 8))
+        assertEquals(ContentDecision.STAGE, decideContent(7, true, true, false, 10))
+        assertEquals(ContentDecision.KEEP, decideContent(8, true, true, false, 7))
+        assertEquals(ContentDecision.KEEP, decideContent(8, true, true, false, 8))
+        assertEquals(ContentDecision.CLEAR, decideContent(8, true, false, false, null))
+        assertEquals(ContentDecision.CLEAR, decideContent(0, false, true, false, null))
+        assertEquals(ContentDecision.KEEP, decideContent(8, false, false, false, 8))
+        assertEquals(ContentDecision.KEEP, decideContent(8, false, false, false, null))
+        assertEquals(ContentDecision.STAGE, decideContent(8, false, false, false, 9))
+    }
+
+    @Test fun apkSignerIsOptionalForOldServersAndValidatedWhenProvided() {
+        val url = "https://github.com/Jonathha/fcc-releases/releases/download/v133/fcc.apk"
+        val legacy = """{"versionCode":133,"versionName":"133","title":"Novo","notes":"","url":"$url","sha256":"${"0".repeat(64)}","size":2048}"""
+        assertNull(verifier.read(envelope(payload(apk = legacy), key), 132, NOW)?.apk?.signerSha256)
+        val signer = "a".repeat(64)
+        val newer = legacy.dropLast(1) + ""","signerSha256":"$signer"}"""
+        assertEquals(signer, verifier.read(envelope(payload(apk = newer), key), 132, NOW)?.apk?.signerSha256)
+        assertNull(verifier.read(envelope(payload(apk = newer.replace(signer, "wrong")), key), 132, NOW))
     }
 
     companion object {

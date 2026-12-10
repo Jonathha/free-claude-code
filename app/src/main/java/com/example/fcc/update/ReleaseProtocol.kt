@@ -33,6 +33,7 @@ internal data class ReleaseApk(
     val url: HttpUrl,
     val sha256: String,
     val size: Long,
+    val signerSha256: String? = null,
 )
 
 internal data class ReleaseHomeFile(val path: String, val url: String, val sha256: String, val size: Int)
@@ -85,6 +86,7 @@ internal class ReleaseVerifier(key: String) {
                 next, it.string("versionName", 50), it.string("title", 100),
                 it.string("notes", 2_000, allowBlank = true), url, it.digest("sha256"),
                 it.integer("size", 1, APK_BYTES),
+                if (it.containsKey("signerSha256")) it.digest("signerSha256") else null,
             )
         }?.takeIf { it.versionCode > installedVersion }
         val content = body.optionalObject("content")?.let {
