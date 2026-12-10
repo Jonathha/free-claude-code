@@ -41,6 +41,7 @@ import kotlinx.coroutines.withContext
 
 private data class UpdateSurface(
     val home: ReleaseHomeNotice?,
+    val appearance: ReleaseInterface?,
     val apkName: String?,
     val apkCode: Int?,
     val noticeRevision: Int?,
@@ -57,14 +58,14 @@ internal fun ReleaseUpdateHost(content: @Composable () -> Unit) {
     val context = LocalContext.current
     val application = context.applicationContext
     val controller by produceState<ReleaseController?>(null, application) {
-        value = withContext(Dispatchers.IO) { ReleaseController.from(application) }
+        value = withContext(Dispatchers.IO) { ReleaseController.from(application, BuildConfig.FCC_UPDATE_BASE_URL, BuildConfig.FCC_UPDATE_PUBLIC_KEY, BuildConfig.VERSION_CODE) }
     }
     val updater = controller
     val ui = updater?.state?.collectAsStateWithLifecycle()?.value ?: ReleaseUi()
     var details by rememberSaveable { mutableStateOf(false) }
     val open = remember<() -> Unit> { { details = true } }
-    val surface = remember(ui.home, ui.apk, ui.notice, open) {
-        UpdateSurface(ui.home, ui.apk?.versionName, ui.apk?.versionCode, ui.notice?.revision, open)
+    val surface = remember(ui.home, ui.appearance, ui.apk, ui.notice, open) {
+        UpdateSurface(ui.home, ui.appearance, ui.apk?.versionName, ui.apk?.versionCode, ui.notice?.revision, open)
     }
     CompositionLocalProvider(LocalUpdateSurface provides surface, content = content)
     if (details && updater != null && (ui.apk != null || ui.notice != null)) {
@@ -93,9 +94,12 @@ internal fun OfferReleaseUpdate(snackbar: SnackbarHostState, streaming: StateFlo
 }
 
 @Composable
+internal fun releaseInterface(): ReleaseInterface? = LocalUpdateSurface.current?.appearance
+
+@Composable
 internal fun ReleaseHomeCards(modifier: Modifier = Modifier) {
     val surface = LocalUpdateSurface.current ?: return
-    if (surface.home == null && surface.apkName == null) return
+    if (surface.home == null && surface.apkName == null && surface.noticeRevision == null) return
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         surface.home?.let { notice ->
             val palette = MaterialTheme.colorScheme

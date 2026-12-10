@@ -20,12 +20,15 @@ internal class ReleaseTransport(private val origin: HttpUrl) {
             .encodedPath("/api/v1/update")
             .addQueryParameter("versionCode", versionCode.toString())
             .addQueryParameter("revision", revision.toString())
+            .addQueryParameter("protocol", "2")
             .build()
         return getBounded(url, ENVELOPE_BYTES)
     }
 
-    fun home(file: ReleaseHomeFile): ByteArray =
-        getBounded(requireNotNull(origin.resolve(file.url)), HOME_BYTES)
+    fun resource(file: ReleaseFile): ByteArray {
+        require(file.path in RESOURCE_PATHS && file.size in 1..HOME_BYTES)
+        return getBounded(requireNotNull(origin.resolve(file.url)), file.size)
+    }
 
     private fun getBounded(url: HttpUrl, maximum: Int): ByteArray {
         require(url.host == origin.host && url.isCleanHttps())

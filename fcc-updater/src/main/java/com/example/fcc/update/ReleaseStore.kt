@@ -11,10 +11,17 @@ import okio.ByteString.Companion.toByteString
 internal data class StoredRelease(
     val highestRevision: Int,
     val verifiedManifest: ByteArray,
-    val home: ByteArray?,
-    val notice: ReleaseHomeNotice?,
+    val bytes: Map<String, ByteArray>,
+    val resources: ReleaseResources,
     val content: ReleaseContent?,
-)
+    val protocol: Int = 1,
+) {
+    val notice: ReleaseHomeNotice? get() = resources.home
+
+    // Preserve the original single-file construction contract for legacy callers/tests.
+    constructor(highestRevision: Int, envelope: ByteArray, home: ByteArray?, notice: ReleaseHomeNotice?, content: ReleaseContent?) :
+        this(highestRevision, envelope, home?.let { mapOf(HOME_PATH to it) } ?: emptyMap(), ReleaseResources(notice), content)
+}
 
 internal class ReleaseStore(
     private val directory: File,
@@ -38,17 +45,26 @@ internal class ReleaseStore(
     fun stage(release: StoredRelease) = write(pending, release)
 
     private fun read(file: AtomicFile): StoredRelease? = runCatching {
-        val obj = file.openRead().use { it.readBounded((ENVELOPE_BYTES + HOME_BYTES) * 2 + 1024) }.jsonObject()
+        val obj = file.openRead().use { it.readBounded((ENVELOPE_BYTES + RESOURCE_BYTES) * 2 + 1024) }.jsonObject()
         val highest = obj.integer("highestRevision", 0, Int.MAX_VALUE.toLong()).toInt()
         val envelope = obj.string("envelope", ENVELOPE_BYTES * 2).decodeStrictBase64Url()
         val manifest = requireNotNull(verifier.read(envelope, version, requireFresh = false))
         val content = manifest.content
-        val home = if (content != null) obj.string("home", HOME_BYTES * 2).decodeStrictBase64Url() else null
-        val notice = if (content != null) {
+        val raw = obj["resources"] as? JsonObject
+        val bytes = if (raw != null) {
+            require(raw.keys.all { it in RESOURCE_PATHS })
+            raw.keys.associateWith { path -> raw.string(path, HOME_BYTES * 2).decodeStrictBase64Url() }
+        } else if (content != null && manifest.protocol == 1) {
+            mapOf(HOME_PATH to obj.string("home", HOME_BYTES * 2).decodeStrictBase64Url())
+        } else emptyMap()
+        val resources = if (content != null) {
             require(highest == content.revision)
-            requireNotNull(content.verifyHome(requireNotNull(home)))
-        } else null
-        StoredRelease(highest, envelope, home, notice, content)
+            requireNotNull(content.verifyResources(bytes))
+        } else {
+            require(bytes.isEmpty())
+            ReleaseResources()
+        }
+        StoredRelease(highest, envelope, bytes, resources, content, manifest.protocol)
     }.getOrNull()
 
     private fun write(file: AtomicFile, release: StoredRelease) {
@@ -56,7 +72,11 @@ internal class ReleaseStore(
             "highestRevision" to JsonPrimitive(release.highestRevision),
             "envelope" to JsonPrimitive(release.verifiedManifest.toByteString().base64Url().trimEnd('=')),
         )
-        release.home?.let { props["home"] = JsonPrimitive(it.toByteString().base64Url().trimEnd('=')) }
+        props["resources"] = JsonObject(release.bytes.mapValues { (_, bytes) ->
+            JsonPrimitive(bytes.toByteString().base64Url().trimEnd('='))
+        })
+        // Keep schema-1 files readable by the previously installed updater.
+        if (release.protocol == 1) release.bytes[HOME_PATH]?.let { props["home"] = JsonPrimitive(it.toByteString().base64Url().trimEnd('=')) }
         if (!directory.isDirectory) require(directory.mkdirs())
         val stream = file.startWrite()
         try {
@@ -89,4 +109,22 @@ internal fun decideContent(
     available <= known -> ContentDecision.KEEP
     pendingMatches -> ContentDecision.PROMOTE
     else -> ContentDecision.STAGE
+}
+
+// A verified subset can be applied immediately on withdrawal, without activating
+// pending bytes or rolling back to a previous publication.
+internal fun decideBundle(active: StoredRelease?, pending: StoredRelease?, manifest: ReleaseManifest): ContentDecision {
+    val known = active?.highestRevision ?: 0
+    val available = manifest.content
+    if (active?.protocol == 2 && manifest.protocol != 2) return ContentDecision.KEEP
+    if (manifest.protocol == 1) return decideContent(known, active?.content != null, pending != null,
+        pending?.content != null && pending.content == available, available?.revision)
+    if (available == null) return if (active == null && pending != null) ContentDecision.CLEAR else ContentDecision.KEEP
+    if (available.revision < known) return ContentDecision.KEEP
+    if (active?.protocol == 2 && active.content == available) return ContentDecision.KEEP
+    if (pending?.protocol == 2 && pending.content == available) return ContentDecision.PROMOTE
+    if (available.files.isEmpty()) return ContentDecision.CLEAR
+    val previous = active?.content?.files.orEmpty()
+    if (available.files.size < previous.size && available.files.all { it in previous }) return ContentDecision.PROMOTE
+    return ContentDecision.STAGE
 }

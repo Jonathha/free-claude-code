@@ -7,10 +7,10 @@ import androidx.compose.ui.text.style.TextAlign
 import com.example.ui.theme.LocalFccColors
 
 @Composable
-internal fun ChatEmptyWelcome() {
+internal fun ChatEmptyWelcome(title: String = "Como posso ajudar?") {
     val colors = LocalFccColors.current
     Text(
-        text = "Como posso ajudar?",
+        text = title,
         style = MaterialTheme.typography.headlineMedium,
         color = colors.textStrong,
         textAlign = TextAlign.Center,

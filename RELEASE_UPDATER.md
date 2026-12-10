@@ -16,10 +16,19 @@ integridade mantém a última revisão ativa. Uma resposta assinada sem conteúd
 remove a revisão ativa e descarta a pendente nessa consulta; uma revisão menor
 não substitui uma maior já aplicada.
 
-O único arquivo remoto renderizado é `updates/home.json`, com `schema: 1`,
+O módulo Android `:fcc-updater` reúne protocolo, verificação, transporte,
+armazenamento atômico e gerenciamento de atualizações; a interface Compose
+permanece no app. O protocolo 2 aceita lotes de recursos. O arquivo
+`updates/home.json` é com `schema: 1`,
 `title`, `message` e `tone` opcional (`neutral`, `info` ou `success`).
 É texto e estilo de um cartão da tela inicial, não código, WebView, executável
-ou substituição de arquivo no APK.
+ou substituição de arquivo no APK. `updates/interface.json` configura a
+saudação e o espaçamento dos componentes nativos da tela inicial (12–24 dp).
+O servidor entrega o estado completo dos recursos: publicar apenas um mantém
+os outros; retirar a publicação ativa remove o recurso. Toda revisão é
+verificada e armazenada como um lote antes de ativar, com reaproveitamento
+dos bytes já verificados. Clientes antigos mantêm o contrato 1. O módulo não
+interpreta código arbitrário nem altera permissões ou bibliotecas instaladas.
 
 O APK é baixado após ação do usuário, validado por tamanho, SHA-256, pacote,
 versão e assinante, e encaminhado ao instalador do Android. O cliente só aceita

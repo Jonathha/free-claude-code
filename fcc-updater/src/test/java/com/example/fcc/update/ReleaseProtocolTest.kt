@@ -151,6 +151,38 @@ class ReleaseProtocolTest {
         assertNull(verifier.read(envelope(payload(apk = newer.replace(signer, "wrong")), key), 132, NOW))
     }
 
+    @Test fun versionTwoResourcesAreValidatedAsOneBatch() {
+        val appearance = """{"schema":1,"welcome":"Olá","spacingDp":20}""".toByteArray()
+        val json = payload().replace("\"schema\":1", "\"schema\":2")
+            .replace("\"size\":${HOME.size},", "\"revision\":8,\"size\":${HOME.size},")
+            .replace("}]}}", """},{"path":"updates/interface.json","revision":7,"url":"/api/v1/files/7/interface.json","size":${appearance.size},"sha256":"${sha256(appearance)}"}]}}""")
+        val manifest = requireNotNull(verifier.read(envelope(json, key), 132, NOW))
+        val bundle = requireNotNull(manifest.content)
+        val bytes = mapOf(HOME_PATH to HOME, INTERFACE_PATH to appearance)
+        val verified = requireNotNull(bundle.verifyResources(bytes))
+        assertEquals(20, verified.appearance?.spacingDp)
+        assertEquals("Olá", verified.appearance?.welcome)
+        assertNull(bundle.verifyResources(mapOf(HOME_PATH to HOME)))
+        assertNull(bundle.verifyResources(bytes + (INTERFACE_PATH to "bad".toByteArray())))
+        assertNull(verifier.read(envelope(json.replace("updates/interface.json", "updates/home.json"), key), 132, NOW))
+        val directory = Files.createTempDirectory("fcc-bundle").toFile()
+        try {
+            val store = ReleaseStore(directory, verifier, 132)
+            val pending = StoredRelease(8, envelope(json, key), bytes, verified, bundle, 2)
+            store.stage(pending)
+            assertNull(store.open())
+            assertEquals(ContentDecision.PROMOTE, decideBundle(null, store.readPending(), manifest))
+            store.promote(requireNotNull(store.readPending()))
+            val active = requireNotNull(store.open())
+            assertEquals(20, active.resources.appearance?.spacingDp)
+            assertEquals(ContentDecision.KEEP, decideBundle(active, null, manifest))
+            val removed = manifest.copy(content = bundle.copy(files = bundle.files.filter { it.path == HOME_PATH }))
+            assertEquals(ContentDecision.PROMOTE, decideBundle(active, null, removed))
+            val legacy = requireNotNull(verifier.read(envelope(payload(), key), 132, NOW))
+            assertEquals(ContentDecision.KEEP, decideBundle(active, null, legacy))
+        } finally { directory.deleteRecursively() }
+    }
+
     companion object {
         private const val NOW = 1_800_000_000L
         private val HOME = """{"schema":1,"title":"Novo no app","message":"Mais rápido.","tone":"info"}""".toByteArray()

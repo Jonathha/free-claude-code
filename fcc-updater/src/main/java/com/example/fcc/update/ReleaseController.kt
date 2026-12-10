@@ -9,7 +9,6 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
-import com.example.BuildConfig
 import java.io.File
 import java.security.MessageDigest
 import kotlinx.coroutines.CoroutineScope
@@ -21,8 +20,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-internal data class ReleaseUi(
+data class ReleaseUi(
     val home: ReleaseHomeNotice? = null,
+    val appearance: ReleaseInterface? = null,
     val notice: ReleaseContent? = null,
     val apk: ReleaseApk? = null,
     val progress: Int? = null,
@@ -31,10 +31,11 @@ internal data class ReleaseUi(
     val installing: Boolean = false,
 )
 
-internal class ReleaseController private constructor(
+class ReleaseController private constructor(
     context: Context,
     private val transport: ReleaseTransport,
     private val verifier: ReleaseVerifier,
+    private val version: Int,
 ) {
     private val app = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -45,7 +46,6 @@ internal class ReleaseController private constructor(
     init { scope.launch { openAndCheck() } }
 
     private fun openAndCheck() {
-        val version = BuildConfig.VERSION_CODE
         val store = ReleaseStore(File(app.noBackupFilesDir, "release-content"), verifier, version)
         val active = runCatching { store.open() }.getOrNull()
         showContent(active)
@@ -57,34 +57,40 @@ internal class ReleaseController private constructor(
             val apk = compatibleApk(manifest.apk)
             mutable.update { it.copy(apk = apk) }
             val offered = manifest.content
-            when (decideContent(revision, active?.content != null, pending != null,
-                pending?.content != null && pending.content == offered, offered?.revision)) {
-                ContentDecision.KEEP -> store.discardPending()
+            when (decideBundle(active, pending, manifest)) {
+                ContentDecision.KEEP -> {
+                    if (active?.protocol != 2 || manifest.protocol == 2) store.discardPending()
+                }
                 ContentDecision.CLEAR -> {
-                    val cleared = StoredRelease(revision, envelope, null, null, null)
+                    val cleared = StoredRelease(offered?.revision ?: revision, envelope, emptyMap(), ReleaseResources(), offered, manifest.protocol)
                     store.promote(cleared)
                     showContent(cleared)
                 }
                 ContentDecision.PROMOTE -> {
                     val confirmed = requireNotNull(offered)
-                    val bytes = requireNotNull(pending?.home)
-                    val notice = confirmed.verifyHome(bytes) ?: return
-                    val promoted = StoredRelease(confirmed.revision, envelope, bytes, notice, confirmed)
+                    val source = pending?.takeIf { it.content == confirmed } ?: requireNotNull(active)
+                    val bytes = confirmed.files.associate { file -> file.path to requireNotNull(source.bytes[file.path]) }
+                    val resources = confirmed.verifyResources(bytes) ?: return
+                    val promoted = StoredRelease(confirmed.revision, envelope, bytes, resources, confirmed, manifest.protocol)
                     store.promote(promoted)
                     showContent(promoted)
                 }
                 ContentDecision.STAGE -> {
                     val next = requireNotNull(offered)
-                    val bytes = transport.home(next.file)
-                    val notice = next.verifyHome(bytes) ?: return
-                    store.stage(StoredRelease(next.revision, envelope, bytes, notice, next))
+                    val bytes = next.files.associate { file ->
+                        val cached = listOfNotNull(active, pending).firstOrNull { file in it.content?.files.orEmpty() }
+                        file.path to (cached?.bytes?.get(file.path) ?: transport.resource(file))
+                    }
+                    val resources = next.verifyResources(bytes) ?: return
+                    store.stage(StoredRelease(next.revision, envelope, bytes, resources, next, manifest.protocol))
                 }
             }
         }
     }
 
     private fun showContent(release: StoredRelease?) {
-        mutable.update { it.copy(home = release?.notice, notice = release?.content?.takeIf { content -> content.mode == "notice" }) }
+        mutable.update { it.copy(home = release?.notice, appearance = release?.resources?.appearance,
+            notice = release?.content?.takeIf { content -> content.mode == "notice" && content.files.isNotEmpty() }) }
     }
 
     private fun compatibleApk(apk: ReleaseApk?): ReleaseApk? {
@@ -94,7 +100,6 @@ internal class ReleaseController private constructor(
     }
 
     private fun confirmOffer(apk: ReleaseApk): Boolean {
-        val version = BuildConfig.VERSION_CODE
         val manifest = requireNotNull(verifier.read(transport.manifest(version, 0), version))
         val latest = compatibleApk(manifest.apk)
         if (latest == apk) return true
@@ -176,15 +181,15 @@ internal class ReleaseController private constructor(
     companion object {
         @Volatile private var current: ReleaseController? = null
 
-        fun from(context: Context): ReleaseController? {
-            if (BuildConfig.FCC_UPDATE_BASE_URL.isBlank() || BuildConfig.FCC_UPDATE_PUBLIC_KEY.isBlank()) return null
+        fun from(context: Context, endpoint: String, publicKey: String, version: Int): ReleaseController? {
+            if (endpoint.isBlank() || publicKey.isBlank() || version <= 0) return null
             current?.let { return it }
             return synchronized(this) {
                 current ?: run {
-                    val origin = releaseEndpoint(BuildConfig.FCC_UPDATE_BASE_URL) ?: return null
-                    val verifier = ReleaseVerifier(BuildConfig.FCC_UPDATE_PUBLIC_KEY)
+                    val origin = releaseEndpoint(endpoint) ?: return null
+                    val verifier = ReleaseVerifier(publicKey)
                     if (!verifier.enabled) return null
-                    ReleaseController(context, ReleaseTransport(origin), verifier).also { current = it }
+                    ReleaseController(context, ReleaseTransport(origin), verifier, version).also { current = it }
                 }
             }
         }
