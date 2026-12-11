@@ -1,5 +1,6 @@
 package com.example.fcc.update
 
+import java.net.InetAddress
 import java.security.KeyPair
 import java.security.KeyPairGenerator
 import java.security.Signature
@@ -7,6 +8,8 @@ import java.security.spec.ECGenParameterSpec
 import java.util.Base64
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertNotNull
 import org.junit.Test
@@ -50,7 +53,33 @@ class ReleaseProtocolTest {
         assertNull("https://release-assets.githubusercontent.com.example.test/path".toHttpUrl().takeIf { it.isApprovedApkRedirect() })
     }
 
-    private fun payload(url: String = "$origin/api/v1/apk/133/${"d".repeat(64)}") =
+    @Test fun permitsPublicDirectUrlsOnlyInSignedV4OffersWithCertificate() {
+        val public = "https://cdn.downloads-fcc.org/files/app?download=1"
+        val raw = payload(public).replace("\"schema\":2", "\"schema\":4")
+        val apk = requireNotNull(verifier.read(envelope(raw), 132, NOW)?.apk)
+        assertTrue(apk.directDownload)
+        assertEquals(public, apk.url.toString())
+        assertNull(verifier.read(envelope(payload(public)), 132, NOW))
+        assertNull(verifier.read(envelope(raw.replace(Regex(",\"signerSha256\":\"[a-f0-9]+\""), "")), 132, NOW))
+        for (unsafe in listOf("http://downloads-fcc.org/app.apk", "https://127.0.0.1/app.apk",
+            "https://files.home.arpa/app.apk", "https://user:pass@downloads-fcc.org/app.apk",
+            "https://downloads-fcc.org:8080/app.apk", "https://downloads-fcc.org/app.apk#section")) {
+            assertNull(unsafe, verifier.read(envelope(raw.replace(public, unsafe)), 132, NOW))
+        }
+        val cached = requireNotNull(verifier.read(envelope(payload().replace("\"schema\":2", "\"schema\":4")), 132, NOW)?.apk)
+        assertFalse(cached.directDownload)
+    }
+
+    @Test fun keepsDirectDownloadDnsOnPublicAddresses() {
+        for (address in listOf("127.0.0.1", "10.1.1.1", "169.254.169.254", "100.64.0.1",
+            "192.168.1.1", "192.0.2.2", "::1", "fd00::1", "fe80::1", "2001:db8::1")) {
+            assertFalse(address, InetAddress.getByName(address).isPublicDownloadAddress())
+        }
+        assertTrue(InetAddress.getByName("8.8.8.8").isPublicDownloadAddress())
+        assertTrue(InetAddress.getByName("2606:4700:4700::1111").isPublicDownloadAddress())
+    }
+
+    private fun payload(url: String = "${origin.toString().trimEnd('/')}/api/v1/apk/133/${"d".repeat(64)}") =
         """{"schema":2,"forVersionCode":132,"issuedAt":$NOW,"expiresAt":${NOW + 300},"apk":{"versionCode":133,"versionName":"1.1","title":"Atualização","notes":"","url":"$url","sha256":"${"d".repeat(64)}","size":1024,"signerSha256":"${"c".repeat(64)}"},"content":null}"""
 
     private fun envelope(payload: String, signingKey: KeyPair = key): ByteArray {

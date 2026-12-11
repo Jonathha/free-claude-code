@@ -31,6 +31,7 @@ data class ReleaseApk(
     val sha256: String,
     val size: Long,
     val signerSha256: String? = null,
+    val directDownload: Boolean = false,
 )
 
 internal data class ReleaseManifest(val apk: ReleaseApk?)
@@ -65,7 +66,7 @@ internal class ReleaseVerifier(key: String, private val siteOrigin: HttpUrl? = n
         val body = bytes.jsonObject()
         // Accept the retired field only when absent/null so pre-migration manifests remain safe.
         require(body.keys.all { it in setOf("schema", "forVersionCode", "issuedAt", "expiresAt", "apk", "content") })
-        body.integer("schema", 1, 3)
+        val protocol = body.integer("schema", 1, 4)
         require(body.positiveInt("forVersionCode") == installedVersion)
         val issued = body.integer("issuedAt", 1, Long.MAX_VALUE - 360)
         val expires = body.integer("expiresAt", issued + 1, issued + 360)
@@ -73,8 +74,11 @@ internal class ReleaseVerifier(key: String, private val siteOrigin: HttpUrl? = n
         require(body.optionalNull("content"))
         val apk = body.optionalObject("apk")?.let {
             val next = it.positiveInt("versionCode")
-            val url = requireNotNull(it.string("url", 500).toHttpUrlOrNull())
-            require(url.isCleanHttps() && url.isApprovedApkUrl(siteOrigin, next))
+            val url = requireNotNull(it.string("url", if (protocol == 4L) 2048 else 500).toHttpUrlOrNull())
+            val direct = protocol == 4L && url.host != siteOrigin?.host
+            require(if (direct) url.isPublicApkSource() else url.isCleanHttps() && url.isApprovedApkUrl(siteOrigin, next))
+            val signer = if (it.containsKey("signerSha256")) it.digest("signerSha256") else null
+            require(!direct || signer != null)
             ReleaseApk(
                 next,
                 it.string("versionName", 50),
@@ -83,7 +87,8 @@ internal class ReleaseVerifier(key: String, private val siteOrigin: HttpUrl? = n
                 url,
                 it.digest("sha256"),
                 it.integer("size", 1, APK_BYTES),
-                if (it.containsKey("signerSha256")) it.digest("signerSha256") else null,
+                signer,
+                direct,
             )
         }?.takeIf { it.versionCode > installedVersion }
         ReleaseManifest(apk)
@@ -99,6 +104,13 @@ internal fun HttpUrl.isApprovedApkUrl(origin: HttpUrl?, version: Int): Boolean {
     }
     return host == "github.com" && query == null && githubAssetPath.matches(encodedPath)
 }
+
+private val publicDownloadHost = Regex("(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z][a-z0-9-]{0,62}")
+private val privateDownloadSuffixes = setOf("localhost", "local", "internal", "lan", "home", "test", "invalid", "example", "onion")
+
+internal fun HttpUrl.isPublicApkSource(): Boolean =
+    isCleanHttps() && publicDownloadHost.matches(host) &&
+        host.substringAfterLast('.') !in privateDownloadSuffixes && !host.endsWith(".home.arpa")
 
 internal fun HttpUrl.isApprovedApkRedirect(): Boolean =
     isCleanHttps() && host in setOf("release-assets.githubusercontent.com", "objects.githubusercontent.com")

@@ -228,8 +228,18 @@ jobs:
           mkdir -p "$RUNNER_TEMP/fcc-release-upload"
           cp "$apk" "$RUNNER_TEMP/fcc-release-upload/free-claude-code.apk"
           python3 -c 'import hashlib,json,os,pathlib; p=pathlib.Path(os.environ["RUNNER_TEMP"])/"fcc-release-upload"; a=p/"free-claude-code.apk"; (p/"build.json").write_text(json.dumps(dict(versionCode=int(os.environ["FCC_RELEASE_VERSION_CODE"]),versionName=os.environ["FCC_RELEASE_VERSION_NAME"],sha256=hashlib.sha256(a.read_bytes()).hexdigest(),size=a.stat().st_size,signerSha256=os.environ["EXPECTED_CERT"],commit=os.environ["GITHUB_SHA"]),indent=2)+"\n")'
+          java tools/SignReleaseBuild.java "$KEYSTORE_PATH" \
+            "$RUNNER_TEMP/fcc-release-upload/build.json" "$RUNNER_TEMP/fcc-release-upload/build-proof.json"
       - uses: actions/upload-artifact@v4
         with:
           name: fcc-release-apk
           path: ${{ runner.temp }}/fcc-release-upload
           if-no-files-found: error
+      - name: Register signed build for direct APK updates
+        env:
+          FCC_UPDATE_BASE_URL: ${{ vars.FCC_UPDATE_BASE_URL }}
+        run: |
+          set -euo pipefail
+          [[ "$FCC_UPDATE_BASE_URL" == https://fcc-releases.jogonesteterp.workers.dev ]]
+          curl --proto '=https' --max-time 20 --fail --silent --show-error \
+            -H 'Content-Type: application/json' --data-binary "@$RUNNER_TEMP/fcc-release-upload/build-proof.json" "$FCC_UPDATE_BASE_URL/api/internal/apk/proof"
