@@ -5,11 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
-import android.net.Network
 import android.net.Uri
 import android.os.Build
-import android.os.SystemClock
-import android.provider.Settings
 import androidx.core.content.FileProvider
 import java.io.File
 import java.security.MessageDigest
@@ -20,18 +17,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import android.provider.Settings
 
 data class ReleaseUi(
-    val home: ReleaseHomeNotice? = null,
-    val appearance: ReleaseInterface? = null,
-    val notice: ReleaseContent? = null,
     val apk: ReleaseApk? = null,
     val progress: Int? = null,
     val ready: File? = null,
@@ -50,67 +45,31 @@ class ReleaseController private constructor(
     private val mutable = MutableStateFlow(ReleaseUi())
     val state = mutable.asStateFlow()
     private val downloadFolder = File(app.cacheDir, "verified-releases")
-
     private val opened = AtomicBoolean(false)
     private val refreshLock = Mutex()
 
     private fun openSession() {
-        if (opened.compareAndSet(false, true)) scope.launch { refresh(activate = true) }
+        if (opened.compareAndSet(false, true)) scope.launch { refresh() }
     }
 
-    private suspend fun refresh(activate: Boolean, connection: ReleaseTransport = transport): Boolean = refreshLock.withLock {
+    private suspend fun refresh(connection: ReleaseTransport = transport): Boolean = refreshLock.withLock {
         val job = currentCoroutineContext()
-        val store = ReleaseStore(File(app.noBackupFilesDir, "release-content"), verifier, version)
-        val active = runCatching { store.open() }.getOrNull()
-        if (activate) showContent(active)
-        val pending = runCatching { store.readPending() }.getOrNull()
-        val revision = active?.highestRevision ?: 0
         try {
             job.ensureActive()
-            val envelope = connection.manifest(version, revision)
-            job.ensureActive()
-            val manifest = verifier.read(envelope, version) ?: return@withLock false
-            val apk = compatibleApk(manifest.apk)
-            updateOffer(apk, job::ensureActive)
-            val offered = manifest.content
-            when (decideBundle(active, pending, manifest)) {
-                ContentDecision.KEEP -> {
-                    if ((active?.protocol != 2 && pending?.protocol != 2) || manifest.protocol == 2) store.discardPending()
-                }
-                ContentDecision.CLEAR -> {
-                    val cleared = StoredRelease(offered?.revision ?: revision, envelope, emptyMap(), ReleaseResources(), offered, manifest.protocol)
-                    job.ensureActive()
-                    store.applyConfirmed(cleared, pending, activate)
-                    if (activate) showContent(cleared)
-                }
-                ContentDecision.PROMOTE -> {
-                    val confirmed = requireNotNull(offered)
-                    val source = pending?.takeIf { it.protocol == manifest.protocol && it.content == confirmed } ?: requireNotNull(active)
-                    val bytes = confirmed.files.associate { file -> file.path to requireNotNull(source.bytes[file.path]) }
-                    val resources = confirmed.verifyResources(bytes) ?: return@withLock false
-                    val promoted = StoredRelease(confirmed.revision, envelope, bytes, resources, confirmed, manifest.protocol)
-                    job.ensureActive()
-                    store.applyConfirmed(promoted, pending, activate)
-                    if (activate) showContent(promoted)
-                }
-                ContentDecision.STAGE -> {
-                    val next = requireNotNull(offered)
-                    val bytes = next.files.associate { file ->
-                        job.ensureActive()
-                        val cached = listOfNotNull(active, pending).firstOrNull { file in it.content?.files.orEmpty() }
-                        file.path to (cached?.bytes?.get(file.path) ?: connection.resource(file))
-                    }
-                    val resources = next.verifyResources(bytes) ?: return@withLock false
-                    job.ensureActive()
-                    store.stage(StoredRelease(next.revision, envelope, bytes, resources, next, manifest.protocol))
-                }
-            }
+            val manifest = verifier.read(connection.manifest(version), version) ?: return@withLock false
+            updateOffer(compatibleApk(manifest.apk), job::ensureActive)
             true
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (failure: Exception) {
+        } catch (_: Exception) {
             false
         }
+    }
+
+    private fun compatibleApk(apk: ReleaseApk?): ReleaseApk? {
+        if (apk == null || apk.signerSha256 == null) return apk
+        val installed = runCatching { installedSigners(app) }.getOrNull()
+        return apk.takeIf { installed == setOf(apk.signerSha256) }
     }
 
     private fun updateOffer(apk: ReleaseApk?, checkActive: () -> Unit) {
@@ -124,7 +83,7 @@ class ReleaseController private constructor(
                     verifyDownloadedFile(it, apk, checkActive) && verifyApkIdentity(app, apk, it)
                 } catch (cancelled: CancellationException) {
                     throw cancelled
-                } catch (failure: Exception) {
+                } catch (_: Exception) {
                     false
                 }
             }
@@ -134,19 +93,8 @@ class ReleaseController private constructor(
             failure = before.failure.takeIf { before.apk == apk && ready == null }))
     }
 
-    private fun showContent(release: StoredRelease?) {
-        mutable.update { it.copy(home = release?.notice, appearance = release?.resources?.appearance,
-            notice = release?.content?.takeIf { content -> content.mode == "notice" && content.files.isNotEmpty() }) }
-    }
-
-    private fun compatibleApk(apk: ReleaseApk?): ReleaseApk? {
-        if (apk == null || apk.signerSha256 == null) return apk
-        val installed = runCatching { installedSigners(app) }.getOrNull()
-        return apk.takeIf { installed == setOf(apk.signerSha256) }
-    }
-
     private fun confirmOffer(apk: ReleaseApk, connection: ReleaseTransport = transport): Boolean {
-        val manifest = requireNotNull(verifier.read(connection.manifest(version, 0), version))
+        val manifest = requireNotNull(verifier.read(connection.manifest(version), version))
         val latest = compatibleApk(manifest.apk)
         if (latest == apk) return true
         mutable.update { it.copy(apk = latest, ready = null) }
@@ -160,22 +108,12 @@ class ReleaseController private constructor(
     }
 
     fun startDownload(apk: ReleaseApk) {
-        if (reserveDownload(apk)) scope.launch { downloadReserved(apk, automatic = false) }
+        if (reserveDownload(apk)) scope.launch { downloadReserved(apk) }
     }
 
-    private suspend fun downloadReserved(apk: ReleaseApk, automatic: Boolean,
-                                         connection: ReleaseTransport = transport,
-                                         networkAllowed: () -> Boolean = { true }): Boolean {
+    private suspend fun downloadReserved(apk: ReleaseApk, connection: ReleaseTransport = transport): Boolean {
         val job = currentCoroutineContext()
-        var nextNetworkCheck = 0L
-        val checkActive = {
-            job.ensureActive()
-            val now = SystemClock.elapsedRealtime()
-            if (automatic && now >= nextNetworkCheck) {
-                check(networkAllowed())
-                nextNetworkCheck = now + 1_000
-            }
-        }
+        val checkActive = { job.ensureActive() }
         var ready: File? = null
         var failed = false
         try {
@@ -186,14 +124,8 @@ class ReleaseController private constructor(
             val partial = File(downloadFolder, "download.partial.apk")
             val result = File(downloadFolder, "free-claude-code-${apk.versionCode}.apk")
             try {
-                val progress: (Int) -> Unit = { percent ->
+                connection.download(apk, partial, checkActive) { percent ->
                     mutable.update { it.copy(progress = percent) }
-                }
-                val installed = File(app.applicationInfo.sourceDir)
-                if (!connection.downloadDelta(apk, installed, partial, checkActive, progress)) {
-                    checkActive()
-                    progress(0)
-                    connection.download(apk, partial, checkActive = checkActive, onPercent = progress)
                 }
                 checkActive()
                 check(verifyApkIdentity(app, apk, partial))
@@ -205,18 +137,18 @@ class ReleaseController private constructor(
             } finally {
                 partial.delete()
             }
-            return true
+            true
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (failure: Exception) {
+        } catch (_: Exception) {
             failed = true
-            return false
+            false
         } finally {
             mutable.update {
                 it.copy(
                     progress = null,
                     ready = ready.takeIf { _ -> it.apk == apk },
-                    failure = if (failed && !automatic) "Não foi possível confirmar, baixar e validar o APK. Tente novamente." else null,
+                    failure = if (failed) "Não foi possível confirmar, baixar e validar o APK. Tente novamente." else null,
                 )
             }
         }
@@ -244,9 +176,7 @@ class ReleaseController private constructor(
                             Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                             Uri.parse("package:${app.packageName}"),
                         ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                        mutable.update {
-                            it.copy(failure = "Se quiser instalar, autorize neste dispositivo e toque em Instalar novamente.")
-                        }
+                        mutable.update { it.copy(failure = "Se quiser instalar, autorize neste dispositivo e toque em Instalar novamente.") }
                     } else {
                         val uri = FileProvider.getUriForFile(app, "${app.packageName}.fileprovider", ready)
                         context.startActivity(Intent(Intent.ACTION_VIEW).apply {
@@ -255,7 +185,7 @@ class ReleaseController private constructor(
                         })
                     }
                 }
-            } catch (failure: Exception) {
+            } catch (_: Exception) {
                 mutable.update { it.copy(failure = "Não foi possível confirmar a atualização ou abrir o instalador. Tente novamente.") }
             } finally {
                 mutable.update { it.copy(installing = false) }
@@ -269,27 +199,19 @@ class ReleaseController private constructor(
         fun from(context: Context, endpoint: String, publicKey: String, version: Int): ReleaseController? =
             configured(context, endpoint, publicKey, version)?.also { it.openSession() }
 
-        suspend fun backgroundCheck(context: Context, endpoint: String, publicKey: String, version: Int,
-                                    network: Network, prefetchApk: Boolean,
-                                    networkAllowed: () -> Boolean): Boolean = withContext(Dispatchers.IO) {
-            val controller = configured(context, endpoint, publicKey, version) ?: return@withContext true
-            val connection = controller.transport.onNetwork(network)
-            if (!controller.refresh(activate = false, connection = connection)) return@withContext false
-            val apk = controller.state.value.apk
-            if (prefetchApk && networkAllowed() && apk != null && apk.signerSha256 != null && controller.reserveDownload(apk)) {
-                controller.downloadReserved(apk, automatic = true, connection = connection, networkAllowed = networkAllowed)
-            } else true
-        }
-
         private fun configured(context: Context, endpoint: String, publicKey: String, version: Int): ReleaseController? {
             if (endpoint.isBlank() || publicKey.isBlank() || version <= 0) return null
             current?.let { return it }
             return synchronized(this) {
                 current ?: run {
                     val origin = releaseEndpoint(endpoint) ?: return null
-                    val verifier = ReleaseVerifier(publicKey)
+                    val verifier = ReleaseVerifier(publicKey, origin)
                     if (!verifier.enabled) return null
-                    ReleaseController(context, ReleaseTransport(origin), verifier, version).also { current = it }
+                    val app = context.applicationContext
+                    // Remove cached data from the retired dynamic-content updater. This directory
+                    // belonged only to that updater; conversations and user settings live elsewhere.
+                    File(app.noBackupFilesDir, "release-content").deleteRecursively()
+                    ReleaseController(app, ReleaseTransport(origin), verifier, version).also { current = it }
                 }
             }
         }
