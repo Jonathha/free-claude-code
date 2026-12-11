@@ -1,12 +1,13 @@
 package com.example.fcc.update
 
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.InputStream
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import okhttp3.Response
 
 internal class ReleaseTransport(private val origin: HttpUrl) {
     private val client = OkHttpClient.Builder()
@@ -83,5 +84,16 @@ internal class ReleaseTransport(private val origin: HttpUrl) {
             }
         }
         error("redirect")
+    }
+}
+
+private fun InputStream.readBounded(maximum: Int): ByteArray {
+    val out = ByteArrayOutputStream()
+    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+    while (true) {
+        val count = read(buffer)
+        if (count < 0) return out.toByteArray()
+        require(count <= maximum - out.size())
+        out.write(buffer, 0, count)
     }
 }

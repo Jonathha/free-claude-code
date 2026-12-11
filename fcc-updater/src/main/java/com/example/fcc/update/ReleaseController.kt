@@ -116,7 +116,7 @@ class ReleaseController private constructor(
         val checkActive = { job.ensureActive() }
         var ready: File? = null
         var failed = false
-        try {
+        return try {
             checkActive()
             check(confirmOffer(apk, connection))
             checkActive()
