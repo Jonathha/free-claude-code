@@ -53,6 +53,8 @@ class VoiceDictationController(context: Context) {
                 )
                 return@post
             }
+            mainHandler.removeCallbacks(restartRunnable)
+            runCatching { recognizer?.cancel() }
             committedText = initialDraft.trimEnd()
             livePartialText = ""
             wantContinuous = true
@@ -71,6 +73,7 @@ class VoiceDictationController(context: Context) {
     fun stopListening() {
         mainHandler.post {
             wantContinuous = false
+            mainHandler.removeCallbacks(restartRunnable)
             val finalMerged = joinSegments(committedText, livePartialText)
             committedText = finalMerged
             livePartialText = ""
@@ -89,6 +92,7 @@ class VoiceDictationController(context: Context) {
         mainHandler.post {
             if (!wantContinuous && !_state.value.isListening) return@post
             wantContinuous = false
+            mainHandler.removeCallbacks(restartRunnable)
             committedText = currentText.trimEnd()
             livePartialText = ""
             runCatching { recognizer?.cancel() }
@@ -139,11 +143,11 @@ class VoiceDictationController(context: Context) {
 
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale("pt", "BR").toLanguageTag())
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2200L)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1600L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 4000L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 3000L)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 putExtra(
                     RecognizerIntent.EXTRA_ENABLE_FORMATTING,
@@ -211,7 +215,8 @@ class VoiceDictationController(context: Context) {
                         committedText = joinSegments(committedText, livePartialText)
                         livePartialText = ""
                     }
-                    scheduleRestart(140L)
+                    _state.value = _state.value.copy(liveText = committedText.ifEmpty { null })
+                    scheduleRestart(300L)
                 }
                 SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> {
                     if (busyRetryCount < 1) {
@@ -253,6 +258,7 @@ class VoiceDictationController(context: Context) {
         }
 
         override fun onResults(results: Bundle?) {
+            if (!wantContinuous) return
             val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
             val best = matches?.firstOrNull()?.trim().orEmpty()
             if (best.isNotEmpty()) {
