@@ -41,6 +41,15 @@ internal class ReleaseStore(
     fun discardPending() = pending.delete()
     fun stage(release: StoredRelease) = write(pending, release)
 
+    // Periodic jobs may prepare confirmed content but must not replace the
+    // active UI while the current foreground session is running.
+    fun applyConfirmed(release: StoredRelease, staged: StoredRelease?, activate: Boolean) {
+        if (activate) promote(release)
+        else if (staged == null || staged.content != release.content || staged.protocol != release.protocol) {
+            stage(release)
+        }
+    }
+
     private fun read(file: AtomicFile): StoredRelease? = runCatching {
         val obj = file.openRead().use { it.readBounded((ENVELOPE_BYTES + RESOURCE_BYTES) * 2 + 1024) }.jsonObject()
         val highest = obj.integer("highestRevision", 0, Int.MAX_VALUE.toLong()).toInt()

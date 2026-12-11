@@ -36,4 +36,5 @@ jobs:
           test -x "$sdkmanager"
           "$sdkmanager" --sdk_root="$ANDROID_HOME" --install 'platforms;android-36.1' 'ndk;27.2.12479018'
           gradle :fcc-updater:testDebugUnitTest --tests 'com.example.fcc.update.*' --stacktrace
+          gradle :app:testDebugUnitTest --tests 'com.example.fcc.update.ReleaseBackgroundJobTest' --stacktrace
           gradle :app:assembleDebug --stacktrace

@@ -20,8 +20,9 @@ Uma revisão menor não substitui uma maior já aplicada.
 
 O JobScheduler do Android agenda uma consulta periódica (janela de seis
 horas, sujeita às restrições do sistema), inclusive após reiniciar o aparelho.
-O trabalho requer conexão e, nas versões que suportam as restrições, bateria
-e armazenamento suficientes. A consulta periódica apenas prepara os recursos;
+A consulta de recursos aceita conexões tarifadas; a preparação de APKs usa
+um trabalho separado que requer rede não tarifada. Ambos respeitam bateria
+e armazenamento suficientes nas versões que suportam essas restrições. A consulta periódica apenas prepara os recursos;
 a primeira abertura de uma nova sessão continua confirmando e ativando o lote.
 Não há serviço permanente nem abertura automática da interface. O trabalho
 pode ser interrompido pelo Android, por exemplo após forçar a parada do app.

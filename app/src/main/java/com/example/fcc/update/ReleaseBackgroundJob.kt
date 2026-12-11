@@ -20,31 +20,30 @@ import java.util.concurrent.TimeUnit
 
 class ReleaseBackgroundJob : JobService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private var running: Job? = null
+    private val running = mutableMapOf<Int, Job>()
 
     override fun onStartJob(params: JobParameters): Boolean {
         if (BuildConfig.FCC_UPDATE_BASE_URL.isBlank() || BuildConfig.FCC_UPDATE_PUBLIC_KEY.isBlank()) return false
-        running?.cancel()
-        running = scope.launch {
+        running.remove(params.jobId)?.cancel()
+        running[params.jobId] = scope.launch {
             val success = try {
                 val network = getSystemService(ConnectivityManager::class.java)
                 ReleaseController.backgroundCheck(applicationContext, BuildConfig.FCC_UPDATE_BASE_URL,
                     BuildConfig.FCC_UPDATE_PUBLIC_KEY, BuildConfig.VERSION_CODE,
-                    prefetchApk = network != null && !network.isActiveNetworkMetered)
+                    prefetchApk = params.jobId == APK_JOB_ID && network != null && !network.isActiveNetworkMetered)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
                 false
             }
-            running = null
+            running.remove(params.jobId)
             jobFinished(params, !success)
         }
         return true
     }
 
     override fun onStopJob(params: JobParameters): Boolean {
-        running?.cancel()
-        running = null
+        running.remove(params.jobId)?.cancel()
         return true
     }
 
@@ -54,20 +53,30 @@ class ReleaseBackgroundJob : JobService() {
     }
 
     companion object {
-        internal const val JOB_ID = 0x46434355
-        internal fun schedule(context: Context) {
-            val scheduler = context.getSystemService(JobScheduler::class.java) ?: return
-            if (scheduler.getPendingJob(JOB_ID) != null) return
-            val info = JobInfo.Builder(JOB_ID, ComponentName(context, ReleaseBackgroundJob::class.java))
-                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+        internal const val RESOURCE_JOB_ID = 0x46434355
+        internal const val APK_JOB_ID = 0x46434356
+
+        internal fun jobInfo(context: Context, id: Int): JobInfo {
+            require(id == RESOURCE_JOB_ID || id == APK_JOB_ID)
+            val info = JobInfo.Builder(id, ComponentName(context, ReleaseBackgroundJob::class.java))
+                .setRequiredNetworkType(if (id == APK_JOB_ID) JobInfo.NETWORK_TYPE_UNMETERED else JobInfo.NETWORK_TYPE_ANY)
                 .setPeriodic(TimeUnit.HOURS.toMillis(6), TimeUnit.HOURS.toMillis(1))
                 .setPersisted(true)
             if (Build.VERSION.SDK_INT >= 26) {
                 info.setRequiresBatteryNotLow(true)
                 info.setRequiresStorageNotLow(true)
             }
+            return info.build()
+        }
+
+        internal fun schedule(context: Context) {
             // Scheduling failure must not prevent the chat or startup check.
-            runCatching { scheduler.schedule(info.build()) }
+            runCatching {
+                val scheduler = context.getSystemService(JobScheduler::class.java) ?: return
+                for (id in listOf(RESOURCE_JOB_ID, APK_JOB_ID)) {
+                    if (scheduler.getPendingJob(id) == null) scheduler.schedule(jobInfo(context, id))
+                }
+            }
         }
     }
 }

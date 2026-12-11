@@ -202,6 +202,36 @@ class ReleaseProtocolTest {
         } finally { directory.deleteRecursively() }
     }
 
+    @Test fun periodicCheckCannotActivatePreparedContentBeforeColdOpening() {
+        val directory = Files.createTempDirectory("fcc-background").toFile()
+        try {
+            val store = ReleaseStore(directory, verifier, 132)
+            val first = envelope(payload(), key)
+            val old = requireNotNull(verifier.read(first, 132, NOW)?.content)
+            val active = StoredRelease(8, first, mapOf(HOME_PATH to HOME), ReleaseResources(old.verifyHome(HOME)), old)
+            store.promote(active)
+            val fresh = envelope(payload(revision = 10), key)
+            val next = requireNotNull(verifier.read(fresh, 132, NOW)?.content)
+            val prepared = StoredRelease(10, fresh, mapOf(HOME_PATH to HOME), ReleaseResources(next.verifyHome(HOME)), next)
+            store.stage(prepared)
+            store.applyConfirmed(prepared, store.readPending(), activate = false)
+            assertEquals(8, store.open()?.highestRevision)
+            assertEquals(10, store.readPending()?.highestRevision)
+            // A later cold opening can promote only the freshly confirmed bundle.
+            store.applyConfirmed(prepared, store.readPending(), activate = true)
+            assertEquals(10, store.open()?.highestRevision)
+            assertNull(store.readPending())
+            val tombstone = envelope("""{"schema":1,"forVersionCode":132,"issuedAt":$NOW,"expiresAt":${NOW+300},"apk":null,"content":null}""", key)
+            val cleared = StoredRelease(10, tombstone, emptyMap(), ReleaseResources(), null)
+            store.applyConfirmed(cleared, null, activate = false)
+            assertNotNull(store.open()?.notice)
+            assertNull(store.readPending()?.notice)
+            store.applyConfirmed(cleared, store.readPending(), activate = true)
+            assertNull(store.open()?.notice)
+            assertEquals(10, store.open()?.highestRevision)
+        } finally { directory.deleteRecursively() }
+    }
+
     companion object {
         private const val NOW = 1_800_000_000L
         private val HOME = """{"schema":1,"title":"Novo no app","message":"Mais rápido.","tone":"info"}""".toByteArray()

@@ -78,12 +78,8 @@ class ReleaseController private constructor(
                 ContentDecision.CLEAR -> {
                     val cleared = StoredRelease(offered?.revision ?: revision, envelope, emptyMap(), ReleaseResources(), offered, manifest.protocol)
                     job.ensureActive()
-                    if (activate) {
-                        store.promote(cleared)
-                        showContent(cleared)
-                    } else if (pending == null || pending.content != cleared.content || pending.protocol != cleared.protocol) {
-                        store.stage(cleared)
-                    }
+                    store.applyConfirmed(cleared, pending, activate)
+                    if (activate) showContent(cleared)
                 }
                 ContentDecision.PROMOTE -> {
                     val confirmed = requireNotNull(offered)
@@ -92,12 +88,8 @@ class ReleaseController private constructor(
                     val resources = confirmed.verifyResources(bytes) ?: return@withLock false
                     val promoted = StoredRelease(confirmed.revision, envelope, bytes, resources, confirmed, manifest.protocol)
                     job.ensureActive()
-                    if (activate) {
-                        store.promote(promoted)
-                        showContent(promoted)
-                    } else if (pending == null || pending.content != confirmed || pending.protocol != manifest.protocol) {
-                        store.stage(promoted)
-                    }
+                    store.applyConfirmed(promoted, pending, activate)
+                    if (activate) showContent(promoted)
                 }
                 ContentDecision.STAGE -> {
                     val next = requireNotNull(offered)
