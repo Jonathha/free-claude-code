@@ -196,6 +196,11 @@ class ReleaseController private constructor(
     companion object {
         @Volatile private var current: ReleaseController? = null
 
+        internal fun onPresenceVerified() {
+            val controller = current ?: return
+            if (controller.opened.get()) controller.scope.launch { controller.refresh() }
+        }
+
         fun from(context: Context, endpoint: String, publicKey: String, version: Int): ReleaseController? =
             configured(context, endpoint, publicKey, version)?.also { it.openSession() }
 

@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.os.SystemClock
 import android.view.MotionEvent
 import com.example.fcc.diagnostics.DiagnosticLog
+import com.example.fcc.update.ReleasePresence
 import androidx.activity.OnBackPressedCallback
 import androidx.core.view.WindowCompat
 import com.example.fcc.setup.EnvironmentInstaller
@@ -18,6 +19,18 @@ class MainActivity : ComponentActivity() {
     private var setupScreen: SetupScreen? = null
     private var setupBack: OnBackPressedCallback? = null
     private var lastSlowTouchLogAt: Long? = null
+
+    override fun onStart() {
+        super.onStart()
+        if (!BuildConfig.DEBUG && BuildConfig.FCC_UPDATE_BASE_URL.isNotBlank()) {
+            ReleasePresence.start(applicationContext, BuildConfig.FCC_UPDATE_BASE_URL, BuildConfig.VERSION_CODE)
+        }
+    }
+
+    override fun onStop() {
+        ReleasePresence.stop()
+        super.onStop()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

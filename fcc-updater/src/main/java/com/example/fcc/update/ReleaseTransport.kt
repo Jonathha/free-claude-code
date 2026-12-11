@@ -43,7 +43,9 @@ internal class ReleaseTransport(private val origin: HttpUrl) {
 
     private fun getBounded(url: HttpUrl, maximum: Int, allowUnsupported: Boolean = false): ByteArray? {
         require(url.isCleanHttps() && url.host == origin.host)
-        val request = Request.Builder().url(url).header("Accept", "application/json").build()
+        val request = Request.Builder().url(url).header("Accept", "application/json").apply {
+            ReleasePresence.authorize(this, origin)
+        }.build()
         return client.newCall(request).execute().use { response ->
             if (allowUnsupported && response.code == 400) return@use null
             check(response.isSuccessful)
@@ -60,7 +62,9 @@ internal class ReleaseTransport(private val origin: HttpUrl) {
         var url = apk.url
         repeat(4) { hop ->
             checkActive()
-            val request = Request.Builder().url(url).header("Accept-Encoding", "identity").build()
+            val request = Request.Builder().url(url).header("Accept-Encoding", "identity").apply {
+                if (url.host == origin.host && url.port == origin.port) ReleasePresence.authorize(this, origin)
+            }.build()
             downloadClient.newCall(request).execute().use { response ->
                 if (response.code in setOf(301, 302, 303, 307, 308)) {
                     val next = requireNotNull(response.header("Location")?.let(url::resolve))

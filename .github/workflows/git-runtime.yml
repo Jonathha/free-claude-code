@@ -1,5 +1,7 @@
 name: Build downloadable Android Git runtime
 
+run-name: ${{ inputs.build_release && format('FCC release {0}', inputs.release_version_code) || 'FCC Android' }}
+
 on:
   workflow_dispatch:
     inputs:
@@ -227,7 +229,24 @@ jobs:
           done
           mkdir -p "$RUNNER_TEMP/fcc-release-upload"
           cp "$apk" "$RUNNER_TEMP/fcc-release-upload/free-claude-code.apk"
-          python3 -c 'import hashlib,json,os,pathlib; p=pathlib.Path(os.environ["RUNNER_TEMP"])/"fcc-release-upload"; a=p/"free-claude-code.apk"; (p/"build.json").write_text(json.dumps(dict(versionCode=int(os.environ["FCC_RELEASE_VERSION_CODE"]),versionName=os.environ["FCC_RELEASE_VERSION_NAME"],sha256=hashlib.sha256(a.read_bytes()).hexdigest(),size=a.stat().st_size,signerSha256=os.environ["EXPECTED_CERT"],commit=os.environ["GITHUB_SHA"]),indent=2)+"\n")'
+          python3 - <<'PYTHON'
+          import hashlib, json, os, pathlib
+          out = pathlib.Path(os.environ["RUNNER_TEMP"]) / "fcc-release-upload"
+          apk = out / "free-claude-code.apk"
+          if not 0 < apk.stat().st_size <= 250_000_000:
+              raise ValueError("Unsupported release size")
+          digest = hashlib.sha256()
+          parts = []
+          with apk.open("rb") as src:
+              while chunk := src.read(32 * 1024 * 1024):
+                  digest.update(chunk)
+                  parts.append(hashlib.sha256(chunk).hexdigest())
+          metadata = dict(versionCode=int(os.environ["FCC_RELEASE_VERSION_CODE"]),
+                          versionName=os.environ["FCC_RELEASE_VERSION_NAME"],
+                          sha256=digest.hexdigest(), parts=parts, size=apk.stat().st_size,
+                          signerSha256=os.environ["EXPECTED_CERT"], commit=os.environ["GITHUB_SHA"])
+          (out / "build.json").write_text(json.dumps(metadata, ensure_ascii=False, separators=(",", ":")))
+          PYTHON
           java tools/SignReleaseBuild.java "$KEYSTORE_PATH" \
             "$RUNNER_TEMP/fcc-release-upload/build.json" "$RUNNER_TEMP/fcc-release-upload/build-proof.json"
       - uses: actions/upload-artifact@v4
@@ -235,11 +254,20 @@ jobs:
           name: fcc-release-apk
           path: ${{ runner.temp }}/fcc-release-upload
           if-no-files-found: error
-      - name: Register signed build for direct APK updates
+      - name: Stage verified APK in FCC Releases
         env:
           FCC_UPDATE_BASE_URL: ${{ vars.FCC_UPDATE_BASE_URL }}
         run: |
           set -euo pipefail
           [[ "$FCC_UPDATE_BASE_URL" == https://fcc-releases.jogonesteterp.workers.dev ]]
-          curl --proto '=https' --max-time 20 --fail --silent --show-error \
+          dir="$RUNNER_TEMP/fcc-release-upload"
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          split -b 32M -d -a 1 "$dir/free-claude-code.apk" "$tmp/part"
+          for part in "$tmp"/part*; do
+            curl --proto '=https' --max-time 180 --retry 3 --fail --silent --show-error \
+              -H "X-Build-Proof: $(cat "$dir/build-proof.json")" --upload-file "$part" \
+              "$FCC_UPDATE_BASE_URL/api/internal/apk/part/${part: -1}"
+          done
+          curl --proto '=https' --retry 3 --max-time 20 --fail --silent --show-error \
             -H 'Content-Type: application/json' --data-binary "@$RUNNER_TEMP/fcc-release-upload/build-proof.json" "$FCC_UPDATE_BASE_URL/api/internal/apk/proof"
