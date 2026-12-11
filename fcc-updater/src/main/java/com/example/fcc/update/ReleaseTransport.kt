@@ -17,7 +17,10 @@ internal class ReleaseTransport(private val origin: HttpUrl, network: Network? =
         .apply {
             if (network != null) {
                 socketFactory(network.socketFactory)
-                dns { hostname -> network.getAllByName(hostname).toList() }
+                dns(object : okhttp3.Dns {
+                    override fun lookup(hostname: String): List<java.net.InetAddress> =
+                        network.getAllByName(hostname).toList()
+                })
             }
         }
         .build()
