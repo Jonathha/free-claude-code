@@ -21,11 +21,15 @@ internal const val ENVELOPE_BYTES = 48 * 1024
 internal const val HOME_BYTES = 16 * 1024
 internal const val APK_BYTES = 250_000_000L
 internal const val HOME_PATH = "updates/home.json"
+internal const val INTERFACE_PATH = "updates/interface.json"
+internal val RESOURCE_PATHS = setOf(HOME_PATH, INTERFACE_PATH)
+internal const val RESOURCE_BYTES = HOME_BYTES * 2
 private val hashFormat = Regex("[0-9a-f]{64}")
+private val commitFormat = Regex("[0-9a-f]{40}")
 private val base64UrlFormat = Regex("[A-Za-z0-9_-]+")
 private val safeSegment = Regex("[A-Za-z0-9_.-]{1,280}")
 
-internal data class ReleaseApk(
+data class ReleaseApk(
     val versionCode: Int,
     val versionName: String,
     val title: String,
@@ -36,16 +40,19 @@ internal data class ReleaseApk(
     val signerSha256: String? = null,
 )
 
-internal data class ReleaseHomeFile(val path: String, val url: String, val sha256: String, val size: Int)
-internal data class ReleaseContent(
+data class ReleaseFile(val path: String, val url: String, val sha256: String, val size: Int, val revision: Int, val commit: String? = null)
+data class ReleaseContent(
     val revision: Int,
     val mode: String,
     val title: String,
     val notes: String,
-    val file: ReleaseHomeFile,
+    val files: List<ReleaseFile>,
+    val withdrawn: Map<String, Int> = emptyMap(),
 )
-internal data class ReleaseManifest(val apk: ReleaseApk?, val content: ReleaseContent?)
-internal data class ReleaseHomeNotice(val title: String, val message: String, val tone: String)
+internal data class ReleaseManifest(val apk: ReleaseApk?, val content: ReleaseContent?, val protocol: Int)
+data class ReleaseHomeNotice(val title: String, val message: String, val tone: String)
+data class ReleaseInterface(val welcome: String, val spacingDp: Int)
+internal data class ReleaseResources(val home: ReleaseHomeNotice? = null, val appearance: ReleaseInterface? = null)
 
 internal class ReleaseVerifier(key: String) {
     private val pin = runCatching {
@@ -73,7 +80,7 @@ internal class ReleaseVerifier(key: String) {
         signature.update(bytes)
         require(signature.verify(raw.toDerEcdsa()))
         val body = bytes.jsonObject()
-        require(body.integer("schema", 1, 1) == 1L)
+        val protocol = body.integer("schema", 1, 2).toInt()
         require(body.positiveInt("forVersionCode") == installedVersion)
         val issued = body.integer("issuedAt", 1, Long.MAX_VALUE - 360)
         val expires = body.integer("expiresAt", issued + 1, issued + 360)
@@ -93,21 +100,46 @@ internal class ReleaseVerifier(key: String) {
             val revision = it.positiveInt("revision")
             val mode = it.string("mode", 12).also { m -> require(m == "silent" || m == "notice") }
             val files = it["files"] as? JsonArray ?: error("files")
-            val file = files.single() as? JsonObject ?: error("file")
-            require(file.string("path", 64) == HOME_PATH)
-            val url = file.string("url", 150)
-            require(url == "/api/v1/files/$revision/home.json")
-            ReleaseContent(
-                revision, mode, it.string("title", 100), it.string("notes", 2_000, allowBlank = true),
-                ReleaseHomeFile(HOME_PATH, url, file.digest("sha256"), file.integer("size", 1, HOME_BYTES.toLong()).toInt()),
-            )
+            require(if (protocol == 1) files.size == 1 else files.size <= RESOURCE_PATHS.size)
+            val parsed = files.map { element ->
+                val file = element as? JsonObject ?: error("file")
+                val path = file.string("path", 64)
+                require(path in RESOURCE_PATHS && (protocol == 2 || path == HOME_PATH))
+                val source = if (protocol == 2) file.positiveInt("revision") else revision
+                require(source <= revision)
+                val commit = if (protocol == 2) file.string("commit", 40).also { require(commitFormat.matches(it)) } else null
+                val url = file.string("url", 200)
+                val expected = if (commit != null)
+                    "https://raw.githubusercontent.com/Jonathha/free-claude-code/$commit/$path"
+                else "/api/v1/files/$source/${path.substringAfterLast('/')}"
+                require(url == expected)
+                ReleaseFile(path, url, file.digest("sha256"), file.integer("size", 1, HOME_BYTES.toLong()).toInt(), source, commit)
+            }.sortedBy { file -> file.path }
+            require(parsed.map { file -> file.path }.distinct().size == parsed.size)
+            val withdrawn = if (protocol == 2) {
+                val entries = it["withdrawn"] as? JsonArray ?: error("withdrawn")
+                require(entries.size + parsed.size <= RESOURCE_PATHS.size)
+                val retired = entries.map { entry ->
+                    val item = entry as? JsonObject ?: error("withdrawn")
+                    val path = item.string("path", 64)
+                    val source = item.positiveInt("revision")
+                    require(path in RESOURCE_PATHS && source <= revision)
+                    path to source
+                }
+                require(retired.map { pair -> pair.first }.distinct().size == retired.size)
+                require(retired.none { pair -> parsed.any { file -> file.path == pair.first } })
+                require((parsed.map { file -> file.revision } + retired.map { pair -> pair.second }).maxOrNull() == revision)
+                retired.toMap()
+            } else emptyMap()
+            ReleaseContent(revision, mode, it.string("title", 100), it.string("notes", 2_000, allowBlank = true), parsed, withdrawn)
         }
-        ReleaseManifest(apk, content)
+        ReleaseManifest(apk, content, protocol)
     }.getOrNull()
 }
 
 internal fun ReleaseContent.verifyHome(bytes: ByteArray): ReleaseHomeNotice? {
-    if (bytes.size != file.size || !secureEquals(sha256(bytes), file.sha256)) return null
+    val file = files.firstOrNull { it.path == HOME_PATH } ?: return null
+    if (!file.matches(bytes)) return null
     return runCatching {
         val obj = bytes.jsonObject()
         require(obj.keys.all { it in setOf("schema", "title", "message", "tone") })
@@ -122,6 +154,32 @@ internal fun ReleaseContent.verifyHome(bytes: ByteArray): ReleaseHomeNotice? {
         )
     }.getOrNull()
 }
+
+private fun ReleaseFile.matches(bytes: ByteArray): Boolean =
+    bytes.size == size && secureEquals(sha256(bytes), sha256)
+
+internal fun ReleaseContent.verifyResources(bytes: Map<String, ByteArray>): ReleaseResources? = runCatching {
+    require(bytes.keys == files.map { it.path }.toSet())
+    var home: ReleaseHomeNotice? = null
+    var appearance: ReleaseInterface? = null
+    for (file in files) {
+        val data = requireNotNull(bytes[file.path])
+        require(file.matches(data))
+        when (file.path) {
+            HOME_PATH -> home = requireNotNull(verifyHome(data))
+            INTERFACE_PATH -> {
+                val obj = data.jsonObject()
+                require(obj.keys == setOf("schema", "welcome", "spacingDp"))
+                require(obj.integer("schema", 1, 1) == 1L)
+                val welcome = obj.string("welcome", 80)
+                require(welcome.none { it == '\r' || it == '\n' })
+                appearance = ReleaseInterface(welcome, obj.integer("spacingDp", 12, 24).toInt())
+            }
+            else -> error("resource")
+        }
+    }
+    ReleaseResources(home, appearance)
+}.getOrNull()
 
 internal fun releaseEndpoint(value: String): HttpUrl? =
     value.toHttpUrlOrNull()?.takeIf { it.isCleanHttps() && it.encodedPath == "/" && it.query == null }
@@ -171,6 +229,7 @@ internal fun ByteArray.toDerEcdsa(): ByteArray {
 }
 
 internal fun ByteArray.jsonObject(): JsonObject {
+    require(size < 3 || this[0] != 0xef.toByte() || this[1] != 0xbb.toByte() || this[2] != 0xbf.toByte())
     val utf8 = Charsets.UTF_8.newDecoder()
         .onMalformedInput(CodingErrorAction.REPORT)
         .onUnmappableCharacter(CodingErrorAction.REPORT)

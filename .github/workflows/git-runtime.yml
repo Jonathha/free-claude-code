@@ -110,7 +110,8 @@ jobs:
           test -x "$sdkmanager"
           "$sdkmanager" --sdk_root="$ANDROID_HOME" --install 'platforms;android-36.1' 'ndk;27.2.12479018'
           if [[ "${{ inputs.run_updater_tests }}" == 'true' ]]; then
-            gradle :app:testDebugUnitTest --tests 'com.example.fcc.update.*' --stacktrace
+            gradle :fcc-updater:testDebugUnitTest --tests 'com.example.fcc.update.*' --stacktrace
+            gradle :app:testDebugUnitTest --tests 'com.example.fcc.update.ReleaseBackgroundJobTest' --stacktrace
           fi
           gradle :app:assembleDebug --stacktrace
           apk=app/build/outputs/apk/debug/app-debug.apk

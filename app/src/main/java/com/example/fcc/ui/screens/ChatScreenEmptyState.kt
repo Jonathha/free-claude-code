@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import com.example.fcc.model.FccConfig
 import com.example.fcc.ui.components.ConnectInitialTarget
 import com.example.fcc.update.ReleaseHomeCards
+import com.example.fcc.update.releaseInterface
 
 @Composable
 internal fun ColumnScope.ChatScreenEmptyState(
@@ -24,6 +25,7 @@ internal fun ColumnScope.ChatScreenEmptyState(
     onOpenAdvancedProviders: () -> Unit,
     onStarterPromptClick: (String) -> Unit,
 ) {
+    val appearance = releaseInterface()
     Box(
         modifier = Modifier
             .weight(1f)
@@ -34,9 +36,9 @@ internal fun ColumnScope.ChatScreenEmptyState(
         Column(
             modifier = Modifier.widthIn(max = 520.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy((appearance?.spacingDp ?: 16).dp),
         ) {
-            ChatEmptyWelcome()
+            ChatEmptyWelcome(appearance?.welcome ?: "Como posso ajudar?")
             ReleaseHomeCards()
             ChatEmptyModelChip(config = config, onOpenModelPicker = onOpenModelPicker)
             if (!hasAnyAccount) {
