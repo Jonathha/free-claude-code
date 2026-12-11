@@ -186,8 +186,14 @@ class ReleaseController private constructor(
             val partial = File(downloadFolder, "download.partial.apk")
             val result = File(downloadFolder, "free-claude-code-${apk.versionCode}.apk")
             try {
-                connection.download(apk, partial, checkActive = checkActive) { percent ->
+                val progress: (Int) -> Unit = { percent ->
                     mutable.update { it.copy(progress = percent) }
+                }
+                val installed = File(app.applicationInfo.sourceDir)
+                if (!connection.downloadDelta(apk, installed, partial, checkActive, progress)) {
+                    checkActive()
+                    progress(0)
+                    connection.download(apk, partial, checkActive = checkActive, onPercent = progress)
                 }
                 checkActive()
                 check(verifyApkIdentity(app, apk, partial))

@@ -44,6 +44,16 @@ verificada e armazenada como um lote antes de ativar, com reaproveitamento
 dos bytes já verificados. Clientes antigos mantêm o contrato 1. O módulo não
 interpreta código arbitrário nem altera permissões ou bibliotecas instaladas.
 
+A compilação de release gera também `free-claude-code.apk.blocks`. Publique esse
+arquivo ao lado do APK na mesma release do GitHub, preservando o nome. O cliente
+consulta o mapa opcional, reaproveita blocos idênticos do APK instalado e baixa
+somente os intervalos necessários do novo APK quando há reaproveitamento suficiente.
+O mapa não autoriza código: o SHA-256 integral do manifesto assinado e as verificações
+de pacote, versão e certificado continuam obrigatórios. Se faltar o mapa, a origem
+não aceitar intervalos ou a reconstrução não corresponder ao hash, o cliente usa o
+download normal. Isso cobre código Kotlin, Java, bibliotecas nativas e recursos
+sem modificar arquivos-fonte individualmente; o instalador Android aplica o pacote.
+
 O APK pode ser baixado após ação do usuário ou preparado em segundo plano
 quando a conexão não é tarifada e o manifesto informa o certificado autorizado.
 É validado por tamanho, SHA-256, pacote, versão e assinante; o download pronto
