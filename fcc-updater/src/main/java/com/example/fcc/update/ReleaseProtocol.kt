@@ -25,6 +25,7 @@ internal const val INTERFACE_PATH = "updates/interface.json"
 internal val RESOURCE_PATHS = setOf(HOME_PATH, INTERFACE_PATH)
 internal const val RESOURCE_BYTES = HOME_BYTES * 2
 private val hashFormat = Regex("[0-9a-f]{64}")
+private val commitFormat = Regex("[0-9a-f]{40}")
 private val base64UrlFormat = Regex("[A-Za-z0-9_-]+")
 private val safeSegment = Regex("[A-Za-z0-9_.-]{1,280}")
 
@@ -39,7 +40,7 @@ data class ReleaseApk(
     val signerSha256: String? = null,
 )
 
-data class ReleaseFile(val path: String, val url: String, val sha256: String, val size: Int, val revision: Int)
+data class ReleaseFile(val path: String, val url: String, val sha256: String, val size: Int, val revision: Int, val commit: String? = null)
 data class ReleaseContent(
     val revision: Int,
     val mode: String,
@@ -106,9 +107,13 @@ internal class ReleaseVerifier(key: String) {
                 require(path in RESOURCE_PATHS && (protocol == 2 || path == HOME_PATH))
                 val source = if (protocol == 2) file.positiveInt("revision") else revision
                 require(source <= revision)
-                val url = file.string("url", 150)
-                require(url == "/api/v1/files/$source/${path.substringAfterLast('/')}")
-                ReleaseFile(path, url, file.digest("sha256"), file.integer("size", 1, HOME_BYTES.toLong()).toInt(), source)
+                val commit = if (protocol == 2) file.string("commit", 40).also { require(commitFormat.matches(it)) } else null
+                val url = file.string("url", 200)
+                val expected = if (commit != null)
+                    "https://raw.githubusercontent.com/Jonathha/free-claude-code/$commit/$path"
+                else "/api/v1/files/$source/${path.substringAfterLast('/')}"
+                require(url == expected)
+                ReleaseFile(path, url, file.digest("sha256"), file.integer("size", 1, HOME_BYTES.toLong()).toInt(), source, commit)
             }.sortedBy { file -> file.path }
             require(parsed.map { file -> file.path }.distinct().size == parsed.size)
             val withdrawn = if (protocol == 2) {

@@ -5,6 +5,7 @@ import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
@@ -36,11 +37,17 @@ internal class ReleaseTransport(private val origin: HttpUrl, network: Network? =
 
     fun resource(file: ReleaseFile): ByteArray {
         require(file.path in RESOURCE_PATHS && file.size in 1..HOME_BYTES)
-        return getBounded(requireNotNull(origin.resolve(file.url)), file.size)
+        val url = if (file.commit == null) requireNotNull(origin.resolve(file.url))
+            else requireNotNull(file.url.toHttpUrlOrNull()).also {
+                require(it.toString() == file.url && it.host == "raw.githubusercontent.com" &&
+                    it.isCleanHttps() && it.encodedPath ==
+                    "/Jonathha/free-claude-code/${file.commit}/${file.path}")
+            }
+        return getBounded(url, file.size)
     }
 
     private fun getBounded(url: HttpUrl, maximum: Int): ByteArray {
-        require(url.host == origin.host && url.isCleanHttps())
+        require(url.isCleanHttps() && url.host in setOf(origin.host, "raw.githubusercontent.com"))
         val request = Request.Builder().url(url).header("Accept", "application/json").build()
         return client.newCall(request).execute().use { response ->
             check(response.isSuccessful)
