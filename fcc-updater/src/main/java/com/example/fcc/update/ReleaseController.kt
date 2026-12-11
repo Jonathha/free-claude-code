@@ -11,9 +11,15 @@ import android.provider.Settings
 import androidx.core.content.FileProvider
 import java.io.File
 import java.security.MessageDigest
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -43,19 +49,27 @@ class ReleaseController private constructor(
     val state = mutable.asStateFlow()
     private val downloadFolder = File(app.cacheDir, "verified-releases")
 
-    init { scope.launch { openAndCheck() } }
+    private val opened = AtomicBoolean(false)
+    private val refreshLock = Mutex()
 
-    private fun openAndCheck() {
+    private fun openSession() {
+        if (opened.compareAndSet(false, true)) scope.launch { refresh(activate = true) }
+    }
+
+    private suspend fun refresh(activate: Boolean): Boolean = refreshLock.withLock {
+        val job = currentCoroutineContext()
         val store = ReleaseStore(File(app.noBackupFilesDir, "release-content"), verifier, version)
         val active = runCatching { store.open() }.getOrNull()
-        showContent(active)
+        if (activate) showContent(active)
         val pending = runCatching { store.readPending() }.getOrNull()
         val revision = active?.highestRevision ?: 0
-        runCatching {
+        try {
+            job.ensureActive()
             val envelope = transport.manifest(version, revision)
-            val manifest = verifier.read(envelope, version) ?: return
+            job.ensureActive()
+            val manifest = verifier.read(envelope, version) ?: return@withLock false
             val apk = compatibleApk(manifest.apk)
-            mutable.update { it.copy(apk = apk) }
+            updateOffer(apk, job::ensureActive)
             val offered = manifest.content
             when (decideBundle(active, pending, manifest)) {
                 ContentDecision.KEEP -> {
@@ -63,29 +77,67 @@ class ReleaseController private constructor(
                 }
                 ContentDecision.CLEAR -> {
                     val cleared = StoredRelease(offered?.revision ?: revision, envelope, emptyMap(), ReleaseResources(), offered, manifest.protocol)
-                    store.promote(cleared)
-                    showContent(cleared)
+                    job.ensureActive()
+                    if (activate) {
+                        store.promote(cleared)
+                        showContent(cleared)
+                    } else if (pending == null || pending.content != cleared.content || pending.protocol != cleared.protocol) {
+                        store.stage(cleared)
+                    }
                 }
                 ContentDecision.PROMOTE -> {
                     val confirmed = requireNotNull(offered)
                     val source = pending?.takeIf { it.protocol == manifest.protocol && it.content == confirmed } ?: requireNotNull(active)
                     val bytes = confirmed.files.associate { file -> file.path to requireNotNull(source.bytes[file.path]) }
-                    val resources = confirmed.verifyResources(bytes) ?: return
+                    val resources = confirmed.verifyResources(bytes) ?: return@withLock false
                     val promoted = StoredRelease(confirmed.revision, envelope, bytes, resources, confirmed, manifest.protocol)
-                    store.promote(promoted)
-                    showContent(promoted)
+                    job.ensureActive()
+                    if (activate) {
+                        store.promote(promoted)
+                        showContent(promoted)
+                    } else if (pending == null || pending.content != confirmed || pending.protocol != manifest.protocol) {
+                        store.stage(promoted)
+                    }
                 }
                 ContentDecision.STAGE -> {
                     val next = requireNotNull(offered)
                     val bytes = next.files.associate { file ->
+                        job.ensureActive()
                         val cached = listOfNotNull(active, pending).firstOrNull { file in it.content?.files.orEmpty() }
                         file.path to (cached?.bytes?.get(file.path) ?: transport.resource(file))
                     }
-                    val resources = next.verifyResources(bytes) ?: return
+                    val resources = next.verifyResources(bytes) ?: return@withLock false
+                    job.ensureActive()
                     store.stage(StoredRelease(next.revision, envelope, bytes, resources, next, manifest.protocol))
                 }
             }
+            true
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            false
         }
+    }
+
+    private fun updateOffer(apk: ReleaseApk?, checkActive: () -> Unit) {
+        val before = mutable.value
+        if (before.progress != null || before.installing) return
+        val ready = if (apk == null) null else {
+            val candidate = File(downloadFolder, "free-claude-code-${apk.versionCode}.apk")
+            if (before.apk == apk && before.ready == candidate && candidate.isFile && candidate.length() == apk.size) candidate
+            else candidate.takeIf {
+                try {
+                    verifyDownloadedFile(it, apk, checkActive) && verifyApkIdentity(app, apk, it)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    false
+                }
+            }
+        }
+        checkActive()
+        mutable.compareAndSet(before, before.copy(apk = apk, ready = ready,
+            failure = before.failure.takeIf { before.apk == apk && ready == null }))
     }
 
     private fun showContent(release: StoredRelease?) {
@@ -107,32 +159,53 @@ class ReleaseController private constructor(
         return false
     }
 
-    fun startDownload(apk: ReleaseApk) {
+    private fun reserveDownload(apk: ReleaseApk): Boolean {
         val current = mutable.value
-        if (current.apk != apk || current.progress != null || current.ready != null || current.installing) return
-        if (!mutable.compareAndSet(current, current.copy(progress = 0, failure = null))) return
-        scope.launch {
-            val downloaded = runCatching {
-                check(confirmOffer(apk))
-                if (!downloadFolder.isDirectory) check(downloadFolder.mkdirs())
-                // Only the verified filename is ever exposed through the provider.
-                val partial = File(downloadFolder, "download.partial.apk")
-                val result = File(downloadFolder, "free-claude-code-${apk.versionCode}.apk")
-                try {
-                    transport.download(apk, partial) { percent -> mutable.update { it.copy(progress = percent) } }
-                    check(verifyApkIdentity(app, apk, partial))
-                    check(partial.renameTo(result))
-                    downloadFolder.listFiles()?.forEach { if (it != result) it.delete() }
-                    result
-                } finally {
-                    partial.delete()
+        if (current.apk != apk || current.progress != null || current.ready != null || current.installing) return false
+        return mutable.compareAndSet(current, current.copy(progress = 0, failure = null))
+    }
+
+    fun startDownload(apk: ReleaseApk) {
+        if (reserveDownload(apk)) scope.launch { downloadReserved(apk, automatic = false) }
+    }
+
+    private suspend fun downloadReserved(apk: ReleaseApk, automatic: Boolean): Boolean {
+        val job = currentCoroutineContext()
+        var ready: File? = null
+        var failed = false
+        try {
+            job.ensureActive()
+            check(confirmOffer(apk))
+            job.ensureActive()
+            if (!downloadFolder.isDirectory) check(downloadFolder.mkdirs())
+            val partial = File(downloadFolder, "download.partial.apk")
+            val result = File(downloadFolder, "free-claude-code-${apk.versionCode}.apk")
+            try {
+                transport.download(apk, partial, checkActive = job::ensureActive) { percent ->
+                    mutable.update { it.copy(progress = percent) }
                 }
+                job.ensureActive()
+                check(verifyApkIdentity(app, apk, partial))
+                check(confirmOffer(apk))
+                job.ensureActive()
+                check(partial.renameTo(result))
+                downloadFolder.listFiles()?.forEach { if (it != result) it.delete() }
+                ready = result
+            } finally {
+                partial.delete()
             }
+            return true
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            failed = true
+            return false
+        } finally {
             mutable.update {
                 it.copy(
                     progress = null,
-                    ready = downloaded.getOrNull(),
-                    failure = if (downloaded.isFailure) "Não foi possível confirmar, baixar e validar o APK. Tente novamente." else null,
+                    ready = ready.takeIf { _ -> it.apk == apk },
+                    failure = if (failed && !automatic) "Não foi possível confirmar, baixar e validar o APK. Tente novamente." else null,
                 )
             }
         }
@@ -182,7 +255,20 @@ class ReleaseController private constructor(
     companion object {
         @Volatile private var current: ReleaseController? = null
 
-        fun from(context: Context, endpoint: String, publicKey: String, version: Int): ReleaseController? {
+        fun from(context: Context, endpoint: String, publicKey: String, version: Int): ReleaseController? =
+            configured(context, endpoint, publicKey, version)?.also { it.openSession() }
+
+        suspend fun backgroundCheck(context: Context, endpoint: String, publicKey: String, version: Int,
+                                    prefetchApk: Boolean): Boolean = withContext(Dispatchers.IO) {
+            val controller = configured(context, endpoint, publicKey, version) ?: return@withContext true
+            if (!controller.refresh(activate = false)) return@withContext false
+            val apk = controller.state.value.apk
+            if (prefetchApk && apk != null && apk.signerSha256 != null && controller.reserveDownload(apk)) {
+                controller.downloadReserved(apk, automatic = true)
+            } else true
+        }
+
+        private fun configured(context: Context, endpoint: String, publicKey: String, version: Int): ReleaseController? {
             if (endpoint.isBlank() || publicKey.isBlank() || version <= 0) return null
             current?.let { return it }
             return synchronized(this) {
@@ -197,13 +283,14 @@ class ReleaseController private constructor(
     }
 }
 
-private fun verifyDownloadedFile(file: File, offered: ReleaseApk): Boolean {
+private fun verifyDownloadedFile(file: File, offered: ReleaseApk, checkActive: () -> Unit = {}): Boolean {
     if (!file.isFile || file.length() != offered.size) return false
     val digest = MessageDigest.getInstance("SHA-256")
     var count = 0L
     file.inputStream().buffered().use { stream ->
         val bytes = ByteArray(64 * 1024)
         while (true) {
+            checkActive()
             val read = stream.read(bytes)
             if (read < 0) break
             if (read > offered.size - count) return false

@@ -58,7 +58,10 @@ internal fun ReleaseUpdateHost(content: @Composable () -> Unit) {
     val context = LocalContext.current
     val application = context.applicationContext
     val controller by produceState<ReleaseController?>(null, application) {
-        value = withContext(Dispatchers.IO) { ReleaseController.from(application, BuildConfig.FCC_UPDATE_BASE_URL, BuildConfig.FCC_UPDATE_PUBLIC_KEY, BuildConfig.VERSION_CODE) }
+        value = withContext(Dispatchers.IO) {
+            ReleaseController.from(application, BuildConfig.FCC_UPDATE_BASE_URL, BuildConfig.FCC_UPDATE_PUBLIC_KEY, BuildConfig.VERSION_CODE)
+                ?.also { ReleaseBackgroundJob.schedule(application) }
+        }
     }
     val updater = controller
     val ui = updater?.state?.collectAsStateWithLifecycle()?.value ?: ReleaseUi()

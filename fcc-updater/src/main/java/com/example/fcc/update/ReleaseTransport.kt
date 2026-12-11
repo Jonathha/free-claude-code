@@ -41,10 +41,11 @@ internal class ReleaseTransport(private val origin: HttpUrl) {
         }
     }
 
-    fun download(apk: ReleaseApk, to: File, onPercent: (Int) -> Unit) {
+    fun download(apk: ReleaseApk, to: File, checkActive: () -> Unit = {}, onPercent: (Int) -> Unit) {
         var url = apk.url
         require(url.isApprovedApkUrl())
         repeat(4) { hop ->
+            checkActive()
             val request = Request.Builder().url(url).header("Accept-Encoding", "identity").build()
             forDownloads.newCall(request).execute().use { response ->
                 if (response.code in setOf(301, 302, 303, 307, 308)) {
@@ -63,6 +64,7 @@ internal class ReleaseTransport(private val origin: HttpUrl) {
                         to.outputStream().buffered().use { out ->
                             val buffer = ByteArray(64 * 1024)
                             while (true) {
+                                checkActive()
                                 val n = stream.read(buffer)
                                 if (n < 0) break
                                 require(n <= apk.size - received)
