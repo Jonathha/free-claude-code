@@ -59,7 +59,7 @@ class ReleaseController private constructor(
             val offered = manifest.content
             when (decideBundle(active, pending, manifest)) {
                 ContentDecision.KEEP -> {
-                    if (active?.protocol != 2 || manifest.protocol == 2) store.discardPending()
+                    if ((active?.protocol != 2 && pending?.protocol != 2) || manifest.protocol == 2) store.discardPending()
                 }
                 ContentDecision.CLEAR -> {
                     val cleared = StoredRelease(offered?.revision ?: revision, envelope, emptyMap(), ReleaseResources(), offered, manifest.protocol)
@@ -68,7 +68,7 @@ class ReleaseController private constructor(
                 }
                 ContentDecision.PROMOTE -> {
                     val confirmed = requireNotNull(offered)
-                    val source = pending?.takeIf { it.content == confirmed } ?: requireNotNull(active)
+                    val source = pending?.takeIf { it.protocol == manifest.protocol && it.content == confirmed } ?: requireNotNull(active)
                     val bytes = confirmed.files.associate { file -> file.path to requireNotNull(source.bytes[file.path]) }
                     val resources = confirmed.verifyResources(bytes) ?: return
                     val promoted = StoredRelease(confirmed.revision, envelope, bytes, resources, confirmed, manifest.protocol)
@@ -151,6 +151,7 @@ class ReleaseController private constructor(
                     mutable.update { it.copy(ready = null, failure = "O APK não passou na verificação. Baixe novamente.") }
                     return@launch
                 }
+                if (!confirmOffer(apk)) return@launch
                 withContext(Dispatchers.Main.immediate) {
                     val activity = context as? Activity
                     if (activity?.isFinishing == true || activity?.isDestroyed == true) return@withContext

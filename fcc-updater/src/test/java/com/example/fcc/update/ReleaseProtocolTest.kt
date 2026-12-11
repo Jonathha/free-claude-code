@@ -84,7 +84,7 @@ class ReleaseProtocolTest {
             assertNull(before)
             val first = envelope(payload(), key)
             val content = requireNotNull(verifier.read(first, 132, NOW)?.content)
-            store.stage(StoredRelease(8, first, HOME, content.verifyHome(HOME), content))
+            store.stage(StoredRelease(8, first, mapOf(HOME_PATH to HOME), ReleaseResources(content.verifyHome(HOME)), content))
             assertFalse(directory.resolve("active.json").exists())
             val reopened = ReleaseStore(directory, verifier, 132)
             assertNull(reopened.open()) // No fresh manifest: pending must not activate.
@@ -99,7 +99,7 @@ class ReleaseProtocolTest {
                 key,
             )
             assertNotNull(promoted?.notice)
-            reopened.promote(StoredRelease(8, tombstone, null, null, null))
+            reopened.promote(StoredRelease(8, tombstone, emptyMap(), ReleaseResources(), null))
             val cleared = ReleaseStore(directory, verifier, 132).open()
             assertNull(cleared?.notice)
             assertEquals(8, cleared?.highestRevision)
@@ -113,14 +113,14 @@ class ReleaseProtocolTest {
             val store = ReleaseStore(directory, verifier, 132)
             val first = envelope(payload(), key)
             val old = requireNotNull(verifier.read(first, 132, NOW)?.content)
-            store.promote(StoredRelease(8, first, HOME, old.verifyHome(HOME), old))
+            store.promote(StoredRelease(8, first, mapOf(HOME_PATH to HOME), ReleaseResources(old.verifyHome(HOME)), old))
             val fresh = envelope(payload(revision = 10), key)
             val next = requireNotNull(verifier.read(fresh, 132, NOW)?.content)
-            store.stage(StoredRelease(10, fresh, HOME, next.verifyHome(HOME), next))
+            store.stage(StoredRelease(10, fresh, mapOf(HOME_PATH to HOME), ReleaseResources(next.verifyHome(HOME)), next))
             assertEquals(8, ReleaseStore(directory, verifier, 132).open()?.highestRevision)
             assertEquals(10, store.readPending()?.highestRevision)
             val broken = HOME.copyOf().also { it[0] = 0x20 }
-            store.stage(StoredRelease(10, fresh, broken, null, next))
+            store.stage(StoredRelease(10, fresh, mapOf(HOME_PATH to broken), ReleaseResources(), next))
             assertNull(store.readPending())
             assertEquals(8, store.open()?.highestRevision)
             store.discardPending()
@@ -180,6 +180,14 @@ class ReleaseProtocolTest {
             assertEquals(ContentDecision.PROMOTE, decideBundle(active, null, removed))
             val legacy = requireNotNull(verifier.read(envelope(payload(), key), 132, NOW))
             assertEquals(ContentDecision.KEEP, decideBundle(active, null, legacy))
+            assertEquals(ContentDecision.KEEP, decideBundle(null, pending, legacy))
+            val downgraded = manifest.copy(content = bundle.copy(files = bundle.files.map {
+                if (it.path == HOME_PATH) it.copy(revision = 7, url = "/api/v1/files/7/home.json") else it
+            }))
+            assertEquals(ContentDecision.KEEP, decideBundle(active, null, downgraded))
+            val cleared = manifest.copy(content = bundle.copy(files = emptyList(), mode = "silent"))
+            assertEquals(ContentDecision.CLEAR, decideBundle(active, null, cleared))
+            assertEquals(ContentDecision.KEEP, decideBundle(active, null, manifest.copy(content = null)))
         } finally { directory.deleteRecursively() }
     }
 

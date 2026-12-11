@@ -208,6 +208,7 @@ internal fun ByteArray.toDerEcdsa(): ByteArray {
 }
 
 internal fun ByteArray.jsonObject(): JsonObject {
+    require(size < 3 || this[0] != 0xef.toByte() || this[1] != 0xbb.toByte() || this[2] != 0xbf.toByte())
     val utf8 = Charsets.UTF_8.newDecoder()
         .onMalformedInput(CodingErrorAction.REPORT)
         .onUnmappableCharacter(CodingErrorAction.REPORT)
