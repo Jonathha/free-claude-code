@@ -9,6 +9,15 @@ internal val DEEPSEEK_HOOK_PART_3 = """    var xhrSend = XMLHttpRequest.prototyp
     XMLHttpRequest.prototype.send = function() {
       var xhr = this;
       var url = xhr.__fccDsUrl || '';
+      var modeCheck = completionNeedsModeCheck(url);
+      if (modeCheck) {
+        var prepared = prepareCompletion(modeCheck, xhr.__fccDsMethod, arguments[0]);
+        if (prepared === null) {
+          xhr.abort();
+          return;
+        }
+        arguments[0] = prepared;
+      }
       var isCompletion = url.indexOf('/api/v0/chat/completion') !== -1 ||
                          url.indexOf('/api/v0/chat/continue') !== -1 ||
               url.indexOf('/api/v0/chat/edit_message') !== -1;

@@ -17,11 +17,17 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.example.fcc.FccRuntime
+import com.example.fcc.auth.attachInspectorHost
 import com.example.fcc.auth.attachVerificationHost
-import com.example.fcc.auth.detachVerificationHost
+import com.example.fcc.auth.detachVisibleHost
+import com.example.fcc.auth.reloadInspectorHost
 
 @Composable
-internal fun DeepSeekSessionWebView(modifier: Modifier) {
+internal fun DeepSeekSessionWebView(
+    modifier: Modifier,
+    inspector: Boolean = false,
+    reloadRequest: Int = 0,
+) {
     val context = LocalContext.current
     val bridge = remember(context) { FccRuntime.get(context).deepSeekWebBridge }
     var unavailable by remember { mutableStateOf(false) }
@@ -29,11 +35,21 @@ internal fun DeepSeekSessionWebView(modifier: Modifier) {
         AndroidView(
             factory = { ctx ->
                 FrameLayout(ctx).also { host ->
-                    unavailable = !bridge.attachVerificationHost(host) { unavailable = true }
+                    val onUnavailable = { unavailable = true }
+                    unavailable = if (inspector) !bridge.attachInspectorHost(host, onUnavailable)
+                    else !bridge.attachVerificationHost(host, onUnavailable)
+                    host.tag = reloadRequest
+                }
+            },
+            update = { host ->
+                if (inspector && host.tag != reloadRequest) {
+                    host.tag = reloadRequest
+                    unavailable = if (bridge.visibleHost === host) !bridge.reloadInspectorHost(host)
+                    else !bridge.attachInspectorHost(host) { unavailable = true }
                 }
             },
             onReset = null,
-            onRelease = { host -> bridge.detachVerificationHost(host) },
+            onRelease = { host -> bridge.detachVisibleHost(host) },
             modifier = Modifier.fillMaxSize(),
         )
         if (unavailable) {

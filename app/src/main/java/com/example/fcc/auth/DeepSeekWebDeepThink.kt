@@ -14,7 +14,7 @@ internal val DEEPSEEK_DEEP_THINK_JS = """
 
   function namedToggle(el) {
     return [el.getAttribute('aria-label'), el.getAttribute('title'), el.textContent].some(function(label) {
-      return /^deep\s*think$/i.test((label || '').trim());
+      return /^(deep\s*think|深度思考)$/i.test((label || '').trim());
     });
   }
   function visible(el) {

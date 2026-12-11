@@ -6,6 +6,9 @@ internal val DEEPSEEK_HOOK_PART_5 = """      }
   }
 
   window.__fccCancelPendingSend = function(reqId) {
+    if (window.__fccCompletionModeCheck && window.__fccCompletionModeCheck.reqId === reqId) {
+      window.__fccCompletionModeCheck = null;
+    }
     var pending = window.__fccPendingSend;
     if (pending && pending.reqId === reqId) pending.stop();
     if (window.__fccActiveReqId === reqId) window.__fccActiveReqId = null;

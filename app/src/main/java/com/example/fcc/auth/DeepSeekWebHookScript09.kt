@@ -23,7 +23,7 @@ internal val DEEPSEEK_HOOK_PART_9 = """      var deepThinkCheck = {};
             if (control.classList.contains('ds-toggle-button')) counts.legacy++;
             var labels = [control.getAttribute('aria-label'), control.getAttribute('title'), control.textContent];
             var isSearch = labels.some(function(label) {
-              return /^(search|web search|pesquisa|pesquisar|pesquisa web|busca|buscar|pesquisa na web|buscar na web|搜索|联网搜索)$/i
+              return /^(search|web search|pesquisa|pesquisar|pesquisa web|busca|buscar|pesquisa na web|buscar na web|搜索|联网搜索|智能搜索)$/i
                 .test((label || '').replace(/\s+/g, ' ').trim());
             });
             if (!isSearch) continue;
@@ -75,7 +75,8 @@ internal val DEEPSEEK_HOOK_PART_9 = """      var deepThinkCheck = {};
           }
           var searchState = typeof window.__fccEnsureSearchOff === 'function'
             ? window.__fccEnsureSearchOff(findComposerBox(ta)) : 'missing';
-          if (searchState !== 'off') {
+          var searchNeedsModeCheck = searchState === 'missing' || searchState === 'no-state';
+          if (searchState !== 'off' && !searchNeedsModeCheck) {
             if (expired) {
               reportSearchFailure(ta);
               fail('Não foi possível confirmar o modo Search desativado (' + searchState + ').');
@@ -84,7 +85,8 @@ internal val DEEPSEEK_HOOK_PART_9 = """      var deepThinkCheck = {};
           }
           var deepThinkState = typeof window.__fccEnsureDeepThink === 'function'
             ? window.__fccEnsureDeepThink(ta, deepThinkEnabled, deepThinkCheck, phase === 'send') : 'missing';
-          if (deepThinkState !== 'ready') {
+          var thinkingNeedsModeCheck = deepThinkState === 'missing' || deepThinkState === 'no-state';
+          if (deepThinkState !== 'ready' && !thinkingNeedsModeCheck) {
             if (expired) fail('Não foi possível confirmar o estado do DeepThink (' + deepThinkState + ').');
             return;
           }
@@ -116,7 +118,12 @@ internal val DEEPSEEK_HOOK_PART_9 = """      var deepThinkCheck = {};
             if (expired) fail('FCC_FILE: Tempo esgotado sem confirmação do conteúdo e do botão de envio.');
             return;
           }
-          if (file.id) {
+          if (searchNeedsModeCheck || thinkingNeedsModeCheck) {
+            window.__fccCompletionModeCheck = {
+              reqId: reqId, prompt: file.id ? null : ta.value, fileId: file.id,
+              deepThinkEnabled: deepThinkEnabled, finished: false
+            };
+          } else if (file.id) {
             if (!bridge.claimFileSubmission(reqId, file.id)) {
               fail('FCC_FILE: Não foi possível guardar a identidade do arquivo.');
               return;

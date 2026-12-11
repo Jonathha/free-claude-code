@@ -12,7 +12,7 @@ internal val DEEPSEEK_SEARCH_GUARD_JS = """(function() {
       if (!el.isConnected) continue;
       var labels = [el.getAttribute('aria-label'), el.getAttribute('title'), el.textContent];
       if (!labels.some(function(label) {
-        return /^(search|web search|pesquisa|pesquisar|pesquisa web|busca|buscar|pesquisa na web|buscar na web|搜索|联网搜索)$/i
+        return /^(search|web search|pesquisa|pesquisar|pesquisa web|busca|buscar|pesquisa na web|buscar na web|搜索|联网搜索|智能搜索)$/i
           .test((label || '').replace(/\s+/g, ' ').trim());
       })) continue;
       if (found) return 'ambiguous';

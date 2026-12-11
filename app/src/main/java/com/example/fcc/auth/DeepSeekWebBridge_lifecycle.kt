@@ -23,13 +23,18 @@ internal fun DeepSeekWebBridge.detachHostContainerImpl(host: ViewGroup) {
 internal fun DeepSeekWebBridge.warmUpImpl() {
         android.os.Handler(android.os.Looper.getMainLooper()).post {
             runCatching {
-                if (requestMutex.isLocked) return@runCatching
+                if (requestMutex.isLocked && visibleHost == null) return@runCatching
                 pageLoginRequired = false
                 pageReadyOk = false
                 val wv = ensureWebViewOnMain()
                 pageReadyDeferred?.complete(false)
                 pageReadyDeferred = CompletableDeferred()
-                wv.loadUrl(WebAccountAuthManager.DEEPSEEK_WEB_URL)
+                val url = wv.url
+                if (url != null && isDeepSeekWebOrigin(url) && !url.contains("sign_in") && !url.contains("/login")) {
+                    handleDeepSeekPageFinished(wv, url)
+                } else {
+                    wv.loadUrl(WebAccountAuthManager.DEEPSEEK_WEB_URL)
+                }
             }
         }
     }

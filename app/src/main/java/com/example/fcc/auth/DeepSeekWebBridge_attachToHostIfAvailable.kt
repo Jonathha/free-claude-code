@@ -5,7 +5,7 @@ import android.webkit.WebView
 import android.widget.FrameLayout
 
 internal fun DeepSeekWebBridge.attachToHostIfAvailable(wv: WebView) {
-        val visibleHost = verificationHost
+        val visibleHost = this.visibleHost
         val host = visibleHost ?: hostContainerRef?.get() ?: return
         if (wv.parent === host) return
         (wv.parent as? ViewGroup)?.let { prev ->
