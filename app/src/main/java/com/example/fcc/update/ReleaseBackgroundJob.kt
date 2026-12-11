@@ -7,6 +7,7 @@ import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
 import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Build
 import com.example.BuildConfig
 import kotlinx.coroutines.CancellationException
@@ -27,10 +28,14 @@ class ReleaseBackgroundJob : JobService() {
         running.remove(params.jobId)?.cancel()
         running[params.jobId] = scope.launch {
             val success = try {
-                val network = getSystemService(ConnectivityManager::class.java)
+                val manager = requireNotNull(getSystemService(ConnectivityManager::class.java))
+                val network = requireNotNull(if (Build.VERSION.SDK_INT >= 28) params.network else manager.activeNetwork)
                 ReleaseController.backgroundCheck(applicationContext, BuildConfig.FCC_UPDATE_BASE_URL,
-                    BuildConfig.FCC_UPDATE_PUBLIC_KEY, BuildConfig.VERSION_CODE,
-                    prefetchApk = params.jobId == APK_JOB_ID && network != null && !network.isActiveNetworkMetered)
+                    BuildConfig.FCC_UPDATE_PUBLIC_KEY, BuildConfig.VERSION_CODE, network,
+                    prefetchApk = params.jobId == APK_JOB_ID,
+                    networkAllowed = {
+                        manager.getNetworkCapabilities(network)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) == true
+                    })
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {

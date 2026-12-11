@@ -5,8 +5,10 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
+import android.net.Network
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import java.io.File
@@ -56,7 +58,7 @@ class ReleaseController private constructor(
         if (opened.compareAndSet(false, true)) scope.launch { refresh(activate = true) }
     }
 
-    private suspend fun refresh(activate: Boolean): Boolean = refreshLock.withLock {
+    private suspend fun refresh(activate: Boolean, connection: ReleaseTransport = transport): Boolean = refreshLock.withLock {
         val job = currentCoroutineContext()
         val store = ReleaseStore(File(app.noBackupFilesDir, "release-content"), verifier, version)
         val active = runCatching { store.open() }.getOrNull()
@@ -65,7 +67,7 @@ class ReleaseController private constructor(
         val revision = active?.highestRevision ?: 0
         try {
             job.ensureActive()
-            val envelope = transport.manifest(version, revision)
+            val envelope = connection.manifest(version, revision)
             job.ensureActive()
             val manifest = verifier.read(envelope, version) ?: return@withLock false
             val apk = compatibleApk(manifest.apk)
@@ -96,7 +98,7 @@ class ReleaseController private constructor(
                     val bytes = next.files.associate { file ->
                         job.ensureActive()
                         val cached = listOfNotNull(active, pending).firstOrNull { file in it.content?.files.orEmpty() }
-                        file.path to (cached?.bytes?.get(file.path) ?: transport.resource(file))
+                        file.path to (cached?.bytes?.get(file.path) ?: connection.resource(file))
                     }
                     val resources = next.verifyResources(bytes) ?: return@withLock false
                     job.ensureActive()
@@ -143,8 +145,8 @@ class ReleaseController private constructor(
         return apk.takeIf { installed == setOf(apk.signerSha256) }
     }
 
-    private fun confirmOffer(apk: ReleaseApk): Boolean {
-        val manifest = requireNotNull(verifier.read(transport.manifest(version, 0), version))
+    private fun confirmOffer(apk: ReleaseApk, connection: ReleaseTransport = transport): Boolean {
+        val manifest = requireNotNull(verifier.read(connection.manifest(version, 0), version))
         val latest = compatibleApk(manifest.apk)
         if (latest == apk) return true
         mutable.update { it.copy(apk = latest, ready = null) }
@@ -161,25 +163,36 @@ class ReleaseController private constructor(
         if (reserveDownload(apk)) scope.launch { downloadReserved(apk, automatic = false) }
     }
 
-    private suspend fun downloadReserved(apk: ReleaseApk, automatic: Boolean): Boolean {
+    private suspend fun downloadReserved(apk: ReleaseApk, automatic: Boolean,
+                                         connection: ReleaseTransport = transport,
+                                         networkAllowed: () -> Boolean = { true }): Boolean {
         val job = currentCoroutineContext()
+        var nextNetworkCheck = 0L
+        val checkActive = {
+            job.ensureActive()
+            val now = SystemClock.elapsedRealtime()
+            if (automatic && now >= nextNetworkCheck) {
+                check(networkAllowed())
+                nextNetworkCheck = now + 1_000
+            }
+        }
         var ready: File? = null
         var failed = false
         try {
-            job.ensureActive()
-            check(confirmOffer(apk))
-            job.ensureActive()
+            checkActive()
+            check(confirmOffer(apk, connection))
+            checkActive()
             if (!downloadFolder.isDirectory) check(downloadFolder.mkdirs())
             val partial = File(downloadFolder, "download.partial.apk")
             val result = File(downloadFolder, "free-claude-code-${apk.versionCode}.apk")
             try {
-                transport.download(apk, partial, checkActive = job::ensureActive) { percent ->
+                connection.download(apk, partial, checkActive = checkActive) { percent ->
                     mutable.update { it.copy(progress = percent) }
                 }
-                job.ensureActive()
+                checkActive()
                 check(verifyApkIdentity(app, apk, partial))
-                check(confirmOffer(apk))
-                job.ensureActive()
+                check(confirmOffer(apk, connection))
+                checkActive()
                 check(partial.renameTo(result))
                 downloadFolder.listFiles()?.forEach { if (it != result) it.delete() }
                 ready = result
@@ -251,12 +264,14 @@ class ReleaseController private constructor(
             configured(context, endpoint, publicKey, version)?.also { it.openSession() }
 
         suspend fun backgroundCheck(context: Context, endpoint: String, publicKey: String, version: Int,
-                                    prefetchApk: Boolean): Boolean = withContext(Dispatchers.IO) {
+                                    network: Network, prefetchApk: Boolean,
+                                    networkAllowed: () -> Boolean): Boolean = withContext(Dispatchers.IO) {
             val controller = configured(context, endpoint, publicKey, version) ?: return@withContext true
-            if (!controller.refresh(activate = false)) return@withContext false
+            val connection = controller.transport.onNetwork(network)
+            if (!controller.refresh(activate = false, connection = connection)) return@withContext false
             val apk = controller.state.value.apk
-            if (prefetchApk && apk != null && apk.signerSha256 != null && controller.reserveDownload(apk)) {
-                controller.downloadReserved(apk, automatic = true)
+            if (prefetchApk && networkAllowed() && apk != null && apk.signerSha256 != null && controller.reserveDownload(apk)) {
+                controller.downloadReserved(apk, automatic = true, connection = connection, networkAllowed = networkAllowed)
             } else true
         }
 
