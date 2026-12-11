@@ -227,7 +227,6 @@ jobs:
           done
           mkdir -p "$RUNNER_TEMP/fcc-release-upload"
           cp "$apk" "$RUNNER_TEMP/fcc-release-upload/free-claude-code.apk"
-          python3 tools/release-blockmap.py "$RUNNER_TEMP/fcc-release-upload/free-claude-code.apk"
           python3 -c 'import hashlib,json,os,pathlib; p=pathlib.Path(os.environ["RUNNER_TEMP"])/"fcc-release-upload"; a=p/"free-claude-code.apk"; (p/"build.json").write_text(json.dumps(dict(versionCode=int(os.environ["FCC_RELEASE_VERSION_CODE"]),versionName=os.environ["FCC_RELEASE_VERSION_NAME"],sha256=hashlib.sha256(a.read_bytes()).hexdigest(),size=a.stat().st_size,signerSha256=os.environ["EXPECTED_CERT"],commit=os.environ["GITHUB_SHA"]),indent=2)+"\n")'
       - uses: actions/upload-artifact@v4
         with:
