@@ -142,6 +142,7 @@ fun ChatSidebarDrawerContent(
             }
             SidebarConversationList(
                 filteredConversations, activeConversationId, dateFmt, onSelectConversation,
+                drawerOpen = drawerOpen,
                 menuId = if (drawerOpen) menuId else null,
                 onShowMenu = { menuId = it },
                 onDismissMenu = { menuId = null },

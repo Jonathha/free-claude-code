@@ -1,12 +1,9 @@
 package com.example.fcc.ui.components
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -28,7 +25,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,12 +58,7 @@ internal fun SidebarConversationRow(
     val colors = LocalFccColors.current
     val haptic = LocalHapticFeedback.current
     val interactions = remember { MutableInteractionSource() }
-    val pressed by interactions.collectIsPressedAsState()
-    val rowColor by animateColorAsState(
-        targetValue = if (isActive || menuOpen || pressed) colors.panelStrong else Color.Transparent,
-        animationSpec = tween(140),
-        label = "sidebar_conversation_highlight",
-    )
+    val rowColor = if (isActive || menuOpen) colors.panelStrong else Color.Transparent
     Box(modifier.fillMaxWidth()) {
         val menuWidth = minOf(208.dp, rowWidth)
         val menuOffset = DpOffset((rowWidth - menuWidth).coerceAtLeast(0.dp), 0.dp)

@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -28,6 +30,7 @@ internal fun ColumnScope.SidebarConversationList(
     activeConversationId: String?,
     dateFmt: SimpleDateFormat,
     onSelectConversation: (String) -> Unit,
+    drawerOpen: Boolean,
     menuId: String?,
     onShowMenu: (String) -> Unit,
     onDismissMenu: () -> Unit,
@@ -49,11 +52,16 @@ internal fun ColumnScope.SidebarConversationList(
             )
         }
     } else {
+        val listState = rememberLazyListState()
+        LaunchedEffect(drawerOpen) {
+            if (!drawerOpen) listState.scrollToItem(0)
+        }
         val placementAnimation = remember { spring<androidx.compose.ui.unit.IntOffset>(stiffness = 500f) }
         val removalAnimation = remember { tween<Float>(140) }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val rowWidth = (maxWidth - 20.dp).coerceAtLeast(0.dp)
             LazyColumn(
+                state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                 verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp),
