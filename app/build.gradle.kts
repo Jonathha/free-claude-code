@@ -76,6 +76,11 @@ android {
       signingConfig = signingConfigs.getByName("debugConfig")
     }
   }
+  lint {
+    // Direct APK distribution: keep the Play target requirement visible without blocking release.
+    warning += "ExpiredTargetSdkVersion"
+  }
+
   compileOptions {
     isCoreLibraryDesugaringEnabled = true
     sourceCompatibility = JavaVersion.VERSION_11
