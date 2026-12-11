@@ -8,14 +8,23 @@ internal val DEEPSEEK_SEARCH_GUARD_JS = """(function() {
     var nodes = scope.querySelectorAll(selector);
     var found = null;
     for (var i = 0; i < nodes.length; i++) {
-      var el = nodes[i], rect = el.getBoundingClientRect(), style = getComputedStyle(el);
-      if (rect.width <= 0 || rect.height <= 0 || style.visibility === 'hidden' || style.display === 'none') continue;
+      var el = nodes[i];
+      if (!el.isConnected || el.closest('[hidden], [aria-hidden="true"]')) continue;
+      var visible = true;
+      for (var parent = el; parent; parent = parent.parentElement) {
+        var style = getComputedStyle(parent);
+        if (style.visibility === 'hidden' || style.display === 'none') {
+          visible = false;
+          break;
+        }
+      }
+      if (!visible) continue;
       var labels = [el.getAttribute('aria-label'), el.getAttribute('title'), el.textContent];
       if (!labels.some(function(label) {
         return /^(search|web search|pesquisa|pesquisar|buscar|pesquisa na web|buscar na web|搜索|联网搜索)$/i
           .test((label || '').replace(/\s+/g, ' ').trim());
       })) continue;
-      if (found) return false;
+      if (found) return 'ambiguous';
       found = el;
     }
     return found;
@@ -26,6 +35,7 @@ internal val DEEPSEEK_SEARCH_GUARD_JS = """(function() {
       ? findSearchToggle(composer, legacySelector + ',button[aria-pressed],[role="button"][aria-pressed]')
       : null;
     if (button === null) button = findSearchToggle(document, legacySelector);
+    if (button === 'ambiguous') return 'ambiguous';
     if (!button) return 'missing';
     var pressed = button.getAttribute('aria-pressed');
     if (pressed === 'false') { clickedButton = null; return 'off'; }
