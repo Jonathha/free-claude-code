@@ -26,8 +26,8 @@ internal fun frameSummary(frames: Array<StackTraceElement>): String {
 
 internal fun diagnosticOrigin(frames: Array<StackTraceElement>): String? =
     frames.firstOrNull {
-        it.className.startsWith("com.example.fcc.") &&
-            !it.className.startsWith("com.example.fcc.diagnostics.") &&
+        it.className.startsWith("com.example.") &&
+            !it.className.startsWith("com.example.fcc.diagnostics.DiagnosticLog") &&
             !it.className.startsWith("com.example.fcc.proxy.ProxyLogBuffer")
     }?.diagnosticLocation()
 
@@ -80,9 +80,12 @@ private fun deepSeekDiagnosticCause(text: String): String? = when {
     "conteúdo ou botão de envio não confirmado" in text ||
         "campo ou o botão de envio" in text -> "Conteúdo ou botão de envio não confirmado"
     "modo search" in text && ("confirmar" in text || "reativado" in text) -> {
-        val state = Regex("""\((missing|pending|invalid|failed)\)""").find(text)?.groupValues?.get(1)
+        val state = Regex("""\((missing|pending|invalid|failed|ambiguous|hidden-on|no-state)\)""").find(text)?.groupValues?.get(1)
         "Modo Search não confirmado" + when (state) {
             "missing" -> " (controle ausente)"
+            "ambiguous" -> " (mais de um controle compatível)"
+            "hidden-on" -> " (controle oculto com Search ligado)"
+            "no-state" -> " (controle sem aria-pressed)"
             "pending" -> " (aguardando alteração)"
             "invalid" -> " (estado inválido)"
             "failed" -> " (falha no controle)"

@@ -54,7 +54,8 @@ internal object DiagnosticLog {
         val root = directory ?: return
         val at = System.currentTimeMillis()
         val thread = if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) "main" else "worker#${Thread.currentThread().id}"
-        val boundedDetail = ("thread=$thread | " + detail.take(4000)).take(4096)
+        val origin = diagnosticOrigin(Thread.currentThread().stackTrace)
+        val boundedDetail = ("thread=$thread" + origin?.let { " | origem=$it" }.orEmpty() + " | " + detail).take(4096)
         writer.execute(LogWrite(level != "INFO") {
             runCatching {
                 val lost = dropped.getAndSet(0)
@@ -97,10 +98,8 @@ internal object DiagnosticLog {
             val category = diagnosticCategory(message, tag)
             if (level == "INFO" && category == null) return
             val source = tag.take(64).filter { it.isLetterOrDigit() || it in "_-." }
-            val origin = diagnosticOrigin(Thread.currentThread().stackTrace)
             record(level, source.ifBlank { "Proxy" },
-                (category ?: "Aviso/falha registrada pelo componente") +
-                    origin?.let { " | origem=$it" }.orEmpty())
+                category ?: "Aviso/falha registrada pelo componente")
         }
     }
 }

@@ -4,13 +4,13 @@ package com.example.fcc.auth
 internal val DEEPSEEK_SEARCH_GUARD_JS = """(function() {
   if (typeof window.__fccEnsureSearchOff === 'function') return;
   var clickedButton = null;
-  function findSearchToggle(scope, selector) {
+  function findSearchToggle(scope, selector, includeHidden) {
     var nodes = scope.querySelectorAll(selector);
     var found = null;
     for (var i = 0; i < nodes.length; i++) {
       var el = nodes[i];
-      if (!el.isConnected || el.closest('[hidden], [aria-hidden="true"]')) continue;
-      var visible = true;
+      if (!el.isConnected) continue;
+      var visible = !el.closest('[hidden], [aria-hidden="true"]');
       for (var parent = el; parent; parent = parent.parentElement) {
         var style = getComputedStyle(parent);
         if (style.visibility === 'hidden' || style.display === 'none') {
@@ -18,10 +18,10 @@ internal val DEEPSEEK_SEARCH_GUARD_JS = """(function() {
           break;
         }
       }
-      if (!visible) continue;
+      if (!visible && !includeHidden) continue;
       var labels = [el.getAttribute('aria-label'), el.getAttribute('title'), el.textContent];
       if (!labels.some(function(label) {
-        return /^(search|web search|pesquisa|pesquisar|buscar|pesquisa na web|buscar na web|搜索|联网搜索)$/i
+        return /^(search|web search|pesquisa|pesquisar|pesquisa web|busca|buscar|pesquisa na web|buscar na web|搜索|联网搜索)$/i
           .test((label || '').replace(/\s+/g, ' ').trim());
       })) continue;
       if (found) return 'ambiguous';
@@ -35,6 +35,15 @@ internal val DEEPSEEK_SEARCH_GUARD_JS = """(function() {
       ? findSearchToggle(composer, legacySelector + ',button[aria-pressed],[role="button"][aria-pressed]')
       : null;
     if (button === null) button = findSearchToggle(document, legacySelector);
+    if (button === null && composer && composer !== document.body && composer !== document.documentElement) {
+      button = findSearchToggle(composer, '.ds-toggle-button,button,[role="button"]', true);
+      if (button && button !== 'ambiguous') {
+        var state = button.getAttribute('aria-pressed');
+        if (state === null) return 'no-state';
+        if (state === 'false') { clickedButton = null; return 'off'; }
+        return state === 'true' ? 'hidden-on' : 'invalid';
+      }
+    }
     if (button === 'ambiguous') return 'ambiguous';
     if (!button) return 'missing';
     var pressed = button.getAttribute('aria-pressed');
