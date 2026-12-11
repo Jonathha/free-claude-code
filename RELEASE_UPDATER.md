@@ -35,9 +35,11 @@ permanece no app. O protocolo 2 aceita lotes de recursos. O arquivo
 É texto e estilo de um cartão da tela inicial, não código, WebView, executável
 ou substituição de arquivo no APK. `updates/interface.json` configura a
 saudação e o espaçamento dos componentes nativos da tela inicial (12–24 dp).
-O servidor entrega o estado completo dos recursos: publicar apenas um mantém
-os outros; retirar a publicação ativa remove o recurso e mantém uma marca
-assinada de retirada para impedir que uma revisão antiga reapareça. Toda revisão é
+O servidor entrega apenas metadados assinados, incluindo o commit GitHub
+imutável de cada arquivo. O app baixa os recursos diretamente do repositório
+`Jonathha/free-claude-code`, verifica tamanho e SHA-256 e só então prepara o lote.
+Publicar apenas um mantém os outros; retirar a publicação ativa remove o recurso
+e mantém uma marca assinada de retirada para impedir que uma revisão antiga reapareça. Toda revisão é
 verificada e armazenada como um lote antes de ativar, com reaproveitamento
 dos bytes já verificados. Clientes antigos mantêm o contrato 1. O módulo não
 interpreta código arbitrário nem altera permissões ou bibliotecas instaladas.
