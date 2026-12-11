@@ -12,20 +12,23 @@ Uma sessão fria mostra a revisão ativa e consulta o Worker fora da thread
 principal, sem esperar para abrir o chat. Uma revisão pendente só é promovida
 depois de ser confirmada por um manifesto assinado atual; nunca é promovida
 offline, ao voltar do segundo plano ou girar a tela. Falha de rede ou de
-integridade mantém a última revisão ativa. Uma resposta assinada sem conteúdo
-remove a revisão ativa e descarta a pendente nessa consulta; uma revisão menor
-não substitui uma maior já aplicada.
+integridade mantém a última revisão ativa. No protocolo 1, uma resposta assinada sem conteúdo
+remove a revisão ativa e descarta a pendente nessa consulta. No protocolo 2,
+retiradas são expressas no lote assinado, preservando o número de revisão;
+uma resposta legada ou sem lote não apaga uma revisão v2 já aplicada.
+Uma revisão menor não substitui uma maior já aplicada.
 
 O módulo Android `:fcc-updater` reúne protocolo, verificação, transporte,
 armazenamento atômico e gerenciamento de atualizações; a interface Compose
 permanece no app. O protocolo 2 aceita lotes de recursos. O arquivo
-`updates/home.json` é com `schema: 1`,
+`updates/home.json` contém `schema: 1`,
 `title`, `message` e `tone` opcional (`neutral`, `info` ou `success`).
 É texto e estilo de um cartão da tela inicial, não código, WebView, executável
 ou substituição de arquivo no APK. `updates/interface.json` configura a
 saudação e o espaçamento dos componentes nativos da tela inicial (12–24 dp).
 O servidor entrega o estado completo dos recursos: publicar apenas um mantém
-os outros; retirar a publicação ativa remove o recurso. Toda revisão é
+os outros; retirar a publicação ativa remove o recurso e mantém uma marca
+assinada de retirada para impedir que uma revisão antiga reapareça. Toda revisão é
 verificada e armazenada como um lote antes de ativar, com reaproveitamento
 dos bytes já verificados. Clientes antigos mantêm o contrato 1. O módulo não
 interpreta código arbitrário nem altera permissões ou bibliotecas instaladas.

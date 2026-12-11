@@ -4,6 +4,7 @@ import android.util.AtomicFile
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import okio.ByteString.Companion.toByteString
@@ -17,10 +18,6 @@ internal data class StoredRelease(
     val protocol: Int = 1,
 ) {
     val notice: ReleaseHomeNotice? get() = resources.home
-
-    // Preserve the original single-file construction contract for legacy callers/tests.
-    constructor(highestRevision: Int, envelope: ByteArray, home: ByteArray?, notice: ReleaseHomeNotice?, content: ReleaseContent?) :
-        this(highestRevision, envelope, home?.let { mapOf(HOME_PATH to it) } ?: emptyMap(), ReleaseResources(notice), content)
 }
 
 internal class ReleaseStore(
@@ -51,6 +48,7 @@ internal class ReleaseStore(
         val manifest = requireNotNull(verifier.read(envelope, version, requireFresh = false))
         val content = manifest.content
         val raw = obj["resources"] as? JsonObject
+        require(!obj.containsKey("resources") || raw != null)
         val bytes = if (raw != null) {
             require(raw.keys.all { it in RESOURCE_PATHS })
             raw.keys.associateWith { path -> raw.string(path, HOME_BYTES * 2).decodeStrictBase64Url() }
@@ -68,7 +66,7 @@ internal class ReleaseStore(
     }.getOrNull()
 
     private fun write(file: AtomicFile, release: StoredRelease) {
-        val props = mutableMapOf(
+        val props = mutableMapOf<String, JsonElement>(
             "highestRevision" to JsonPrimitive(release.highestRevision),
             "envelope" to JsonPrimitive(release.verifiedManifest.toByteString().base64Url().trimEnd('=')),
         )
@@ -116,15 +114,37 @@ internal fun decideContent(
 internal fun decideBundle(active: StoredRelease?, pending: StoredRelease?, manifest: ReleaseManifest): ContentDecision {
     val known = active?.highestRevision ?: 0
     val available = manifest.content
-    if (active?.protocol == 2 && manifest.protocol != 2) return ContentDecision.KEEP
+    if ((active?.protocol == 2 || pending?.protocol == 2) && manifest.protocol != 2) return ContentDecision.KEEP
     if (manifest.protocol == 1) return decideContent(known, active?.content != null, pending != null,
         pending?.content != null && pending.content == available, available?.revision)
-    if (available == null) return if (active == null && pending != null) ContentDecision.CLEAR else ContentDecision.KEEP
+    // Version-targeted revisions include explicit tombstones, so an absent bundle
+    // after a protocol-2 publication is not a valid reset of the revision floor.
+    if (available == null) {
+        if (active?.protocol == 2) return ContentDecision.KEEP
+        return if (active?.content != null || pending != null) ContentDecision.CLEAR else ContentDecision.KEEP
+    }
     if (available.revision < known) return ContentDecision.KEEP
     if (active?.protocol == 2 && active.content == available) return ContentDecision.KEEP
-    if (pending?.protocol == 2 && pending.content == available) return ContentDecision.PROMOTE
-    if (available.files.isEmpty()) return ContentDecision.CLEAR
     val previous = active?.content?.files.orEmpty()
-    if (available.files.size < previous.size && available.files.all { it in previous }) return ContentDecision.PROMOTE
+    // Signed per-resource tombstones preserve the floor even after withdrawal.
+    val retired = active?.content?.withdrawn.orEmpty()
+    val nextFiles = available.files.associateBy { it.path }
+    for (old in previous) {
+        val next = nextFiles[old.path]
+        val removed = available.withdrawn[old.path]
+        if (next != null) {
+            if (next.revision < old.revision || next.revision == old.revision && next != old) return ContentDecision.KEEP
+        } else if (removed == null || removed < old.revision) return ContentDecision.KEEP
+    }
+    for ((path, floor) in retired) {
+        val next = nextFiles[path]
+        val removed = available.withdrawn[path]
+        if (next != null) {
+            if (next.revision <= floor) return ContentDecision.KEEP
+        } else if (removed == null || removed < floor) return ContentDecision.KEEP
+    }
+    if (available.files.isEmpty()) return ContentDecision.CLEAR
+    if (pending?.protocol == 2 && pending.content == available) return ContentDecision.PROMOTE
+    if (active != null && available.files.all { it in previous }) return ContentDecision.PROMOTE
     return ContentDecision.STAGE
 }
