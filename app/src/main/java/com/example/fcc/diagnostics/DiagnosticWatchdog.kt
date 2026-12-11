@@ -58,7 +58,7 @@ internal object DiagnosticWatchdog {
             reported = true
             DiagnosticLog.stall("Possível travamento: " +
                 elapsed + " ms | " + frameSummary(Looper.getMainLooper().thread.stackTrace))
-        } else if (!shortStallReported && !reported && elapsed >= 100 &&
+        } else if (!shortStallReported && !reported && elapsed >= 500 &&
             (lastShortStallAt?.let { now - it >= 2000 } ?: true)) {
             val frames = Looper.getMainLooper().thread.stackTrace
             if (foreground && pending.get()) {

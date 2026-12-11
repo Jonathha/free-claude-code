@@ -48,7 +48,7 @@ fun FccAppRoot(viewModel: FccViewModel = viewModel()) {
                     }
                 }
                 AndroidView(
-                    modifier = Modifier.size(1.dp).alpha(0f),
+                    modifier = Modifier.size(1.dp).alpha(0.01f),
                     factory = { ctx ->
                         FrameLayout(ctx).apply {
                             descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS

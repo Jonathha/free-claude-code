@@ -1,6 +1,58 @@
 package com.example.fcc.auth
 
 internal val DEEPSEEK_HOOK_PART_9 = """      var deepThinkCheck = {};
+      function reportSearchFailure(ta) {
+        try {
+          var composer = ta ? findComposerBox(ta) : null;
+          var textareas = document.querySelectorAll('textarea');
+          var visibleTextareas = 0;
+          for (var t = 0; t < textareas.length; t++) {
+            var bounds = textareas[t].getBoundingClientRect();
+            var textareaStyle = getComputedStyle(textareas[t]);
+            if (bounds.width > 0 && bounds.height > 0 &&
+                textareaStyle.display !== 'none' && textareaStyle.visibility !== 'hidden') visibleTextareas++;
+          }
+          var controls = document.querySelectorAll('button, [role="button"], [role="switch"]');
+          var counts = { scoped: 0, labelled: 0, outside: 0, off: 0, on: 0,
+            noState: 0, hidden: 0, checked: 0, pressedControls: 0, legacy: 0 };
+          for (var i = 0; i < controls.length && i < 200; i++) {
+            var control = controls[i];
+            var inComposer = !!composer && composer.contains(control);
+            if (inComposer) counts.scoped++;
+            if (control.hasAttribute('aria-pressed')) counts.pressedControls++;
+            if (control.classList.contains('ds-toggle-button')) counts.legacy++;
+            var labels = [control.getAttribute('aria-label'), control.getAttribute('title'), control.textContent];
+            var isSearch = labels.some(function(label) {
+              return /^(search|web search|pesquisa|pesquisar|pesquisa web|busca|buscar|pesquisa na web|buscar na web|搜索|联网搜索)$/i
+                .test((label || '').replace(/\s+/g, ' ').trim());
+            });
+            if (!isSearch) continue;
+            counts.labelled++;
+            if (!inComposer) counts.outside++;
+            var pressed = control.getAttribute('aria-pressed');
+            if (pressed === 'false') counts.off++;
+            else if (pressed === 'true') counts.on++;
+            else counts.noState++;
+            if (control.hasAttribute('aria-checked')) counts.checked++;
+            var hidden = !!control.closest('[hidden], [aria-hidden="true"]');
+            for (var parent = control; parent && !hidden; parent = parent.parentElement) {
+              var style = getComputedStyle(parent);
+              hidden = style.display === 'none' || style.visibility === 'hidden';
+            }
+            if (hidden) counts.hidden++;
+          }
+          var summary = 'phase=' + phase + ' ready=' + document.readyState +
+            ' visibility=' + document.visibilityState + ' body=' + !!document.body +
+            ' bodyChildren=' + (document.body ? document.body.childElementCount : 0) +
+            ' textareas=' + textareas.length + ' visibleTextareas=' + visibleTextareas +
+            ' controls=' + controls.length + ' scoped=' + counts.scoped +
+            ' pressedControls=' + counts.pressedControls + ' legacy=' + counts.legacy +
+            ' searchLabels=' + counts.labelled + ' outside=' + counts.outside +
+            ' off=' + counts.off + ' on=' + counts.on + ' noState=' + counts.noState +
+            ' hidden=' + counts.hidden + ' checked=' + counts.checked;
+          bridge.onSearchDiagnostic(reqId, summary);
+        } catch (ignored) {}
+      }
       function check(expired) {
         if (stopped) return;
         if (!bridge.isRequestActive(reqId)) { window.__fccCancelPendingSend(reqId); return; }
@@ -15,13 +67,19 @@ internal val DEEPSEEK_HOOK_PART_9 = """      var deepThinkCheck = {};
           }
           var ta = findComposerTextarea();
           if (!ta) {
-            if (expired) fail('DeepSeek Web: campo de mensagem ausente ou ambíguo.');
+            if (expired) {
+              reportSearchFailure(null);
+              fail('DeepSeek Web: campo de mensagem ausente ou ambíguo.');
+            }
             return;
           }
           var searchState = typeof window.__fccEnsureSearchOff === 'function'
             ? window.__fccEnsureSearchOff(findComposerBox(ta)) : 'missing';
           if (searchState !== 'off') {
-            if (expired) fail('Não foi possível confirmar o modo Search desativado (' + searchState + ').');
+            if (expired) {
+              reportSearchFailure(ta);
+              fail('Não foi possível confirmar o modo Search desativado (' + searchState + ').');
+            }
             return;
           }
           var deepThinkState = typeof window.__fccEnsureDeepThink === 'function'

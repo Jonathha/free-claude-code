@@ -99,4 +99,13 @@ object {
                 fun onDiag(reqId: String, message: String) {
                     logBuffer.info("DeepSeek-Web", "[$reqId] $message")
                 }
+
+                @JavascriptInterface
+                fun onSearchDiagnostic(reqId: String, summary: String) {
+                    if (!activeStreams.containsKey(reqId)) return
+                    if (summary.length > 320 || !summary.matches(Regex("[a-zA-Z0-9 =-]+"))) return
+                    com.example.fcc.diagnostics.DiagnosticLog.record(
+                        "WARN", "DeepSeek-Web", "Interface no timeout do envio | $summary"
+                    )
+                }
             }

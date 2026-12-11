@@ -4,21 +4,12 @@ package com.example.fcc.auth
 internal val DEEPSEEK_SEARCH_GUARD_JS = """(function() {
   if (typeof window.__fccEnsureSearchOff === 'function') return;
   var clickedButton = null;
-  function findSearchToggle(scope, selector, includeHidden) {
+  function findSearchToggle(scope, selector) {
     var nodes = scope.querySelectorAll(selector);
     var found = null;
     for (var i = 0; i < nodes.length; i++) {
       var el = nodes[i];
       if (!el.isConnected) continue;
-      var visible = !el.closest('[hidden], [aria-hidden="true"]');
-      for (var parent = el; parent; parent = parent.parentElement) {
-        var style = getComputedStyle(parent);
-        if (style.visibility === 'hidden' || style.display === 'none') {
-          visible = false;
-          break;
-        }
-      }
-      if (!visible && !includeHidden) continue;
       var labels = [el.getAttribute('aria-label'), el.getAttribute('title'), el.textContent];
       if (!labels.some(function(label) {
         return /^(search|web search|pesquisa|pesquisar|pesquisa web|busca|buscar|pesquisa na web|buscar na web|搜索|联网搜索)$/i
@@ -29,26 +20,28 @@ internal val DEEPSEEK_SEARCH_GUARD_JS = """(function() {
     }
     return found;
   }
-  window.__fccEnsureSearchOff = function(composer) {
-    var legacySelector = '.ds-toggle-button[aria-pressed]';
-    var button = composer
-      ? findSearchToggle(composer, legacySelector + ',button[aria-pressed],[role="button"][aria-pressed]')
-      : null;
-    if (button === null) button = findSearchToggle(document, legacySelector);
-    if (button === null && composer && composer !== document.body && composer !== document.documentElement) {
-      button = findSearchToggle(composer, '.ds-toggle-button,button,[role="button"]', true);
-      if (button && button !== 'ambiguous') {
-        var state = button.getAttribute('aria-pressed');
-        if (state === null) return 'no-state';
-        if (state === 'false') { clickedButton = null; return 'off'; }
-        return state === 'true' ? 'hidden-on' : 'invalid';
-      }
+  function isVisible(button) {
+    if (button.closest('[hidden], [aria-hidden="true"]')) return false;
+    for (var parent = button; parent; parent = parent.parentElement) {
+      var style = getComputedStyle(parent);
+      if (style.visibility === 'hidden' || style.display === 'none') return false;
     }
+    return true;
+  }
+  window.__fccEnsureSearchOff = function(composer) {
+    var button = null;
+    for (var scope = composer, depth = 0; scope && depth < 8; scope = scope.parentElement, depth++) {
+      button = findSearchToggle(scope, '.ds-toggle-button,button,[role="button"]');
+      if (button !== null) break;
+    }
+    if (button === null) button = findSearchToggle(document, '.ds-toggle-button[aria-pressed]');
     if (button === 'ambiguous') return 'ambiguous';
     if (!button) return 'missing';
     var pressed = button.getAttribute('aria-pressed');
+    if (pressed === null) return 'no-state';
     if (pressed === 'false') { clickedButton = null; return 'off'; }
     if (pressed !== 'true') return 'invalid';
+    if (!isVisible(button)) return 'hidden-on';
     if (clickedButton === button) return 'pending';
     clickedButton = button;
     try { button.click(); return 'pending'; }

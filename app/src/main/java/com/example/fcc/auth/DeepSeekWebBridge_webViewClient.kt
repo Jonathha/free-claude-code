@@ -11,6 +11,7 @@ internal fun DeepSeekWebBridge.createDeepSeekWebViewClient(): WebViewClient {
     val bridge = this
     return object : WebViewClient() {
         override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+            if (view === bridge.bgWebView) bridge.pageReadyOk = false
             if (isDeepSeekWebOrigin(url) && isDeepSeekWebOrigin(view?.url)) {
                 view?.evaluateJavascript(DEEPSEEK_BG_HOOK_JS, null)
             }
