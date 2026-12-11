@@ -27,7 +27,8 @@ permanece no app. O protocolo 2 aceita lotes de recursos. O arquivo
 ou substituição de arquivo no APK. `updates/interface.json` configura a
 saudação e o espaçamento dos componentes nativos da tela inicial (12–24 dp).
 O servidor entrega o estado completo dos recursos: publicar apenas um mantém
-os outros; retirar a publicação ativa remove o recurso. Toda revisão é
+os outros; retirar a publicação ativa remove o recurso e mantém uma marca
+assinada de retirada para impedir que uma revisão antiga reapareça. Toda revisão é
 verificada e armazenada como um lote antes de ativar, com reaproveitamento
 dos bytes já verificados. Clientes antigos mantêm o contrato 1. O módulo não
 interpreta código arbitrário nem altera permissões ou bibliotecas instaladas.

@@ -155,7 +155,7 @@ class ReleaseProtocolTest {
         val appearance = """{"schema":1,"welcome":"Olá","spacingDp":20}""".toByteArray()
         val json = payload().replace("\"schema\":1", "\"schema\":2")
             .replace("\"size\":${HOME.size},", "\"revision\":8,\"size\":${HOME.size},")
-            .replace("}]}}", """},{"path":"updates/interface.json","revision":7,"url":"/api/v1/files/7/interface.json","size":${appearance.size},"sha256":"${sha256(appearance)}"}]}}""")
+            .replace("}]}}", """},{"path":"updates/interface.json","revision":7,"url":"/api/v1/files/7/interface.json","size":${appearance.size},"sha256":"${sha256(appearance)}"}],"withdrawn":[]}}""")
         val manifest = requireNotNull(verifier.read(envelope(json, key), 132, NOW))
         val bundle = requireNotNull(manifest.content)
         val bytes = mapOf(HOME_PATH to HOME, INTERFACE_PATH to appearance)
@@ -176,7 +176,8 @@ class ReleaseProtocolTest {
             val active = requireNotNull(store.open())
             assertEquals(20, active.resources.appearance?.spacingDp)
             assertEquals(ContentDecision.KEEP, decideBundle(active, null, manifest))
-            val removed = manifest.copy(content = bundle.copy(files = bundle.files.filter { it.path == HOME_PATH }))
+            val removed = manifest.copy(content = bundle.copy(files = bundle.files.filter { it.path == HOME_PATH },
+                withdrawn = mapOf(INTERFACE_PATH to 7)))
             assertEquals(ContentDecision.PROMOTE, decideBundle(active, null, removed))
             val legacy = requireNotNull(verifier.read(envelope(payload(), key), 132, NOW))
             assertEquals(ContentDecision.KEEP, decideBundle(active, null, legacy))
@@ -185,8 +186,18 @@ class ReleaseProtocolTest {
                 if (it.path == HOME_PATH) it.copy(revision = 7, url = "/api/v1/files/7/home.json") else it
             }))
             assertEquals(ContentDecision.KEEP, decideBundle(active, null, downgraded))
-            val cleared = manifest.copy(content = bundle.copy(files = emptyList(), mode = "silent"))
+            val cleared = manifest.copy(content = bundle.copy(files = emptyList(), mode = "silent",
+                withdrawn = mapOf(HOME_PATH to 8, INTERFACE_PATH to 7)))
             assertEquals(ContentDecision.CLEAR, decideBundle(active, null, cleared))
+            val retired = active.copy(content = removed.content, bytes = mapOf(HOME_PATH to HOME))
+            assertEquals(ContentDecision.KEEP, decideBundle(retired, null, manifest))
+            assertEquals(ContentDecision.KEEP, decideBundle(active, null, manifest.copy(content = bundle.copy(
+                files = bundle.files.filter { it.path == HOME_PATH }))))
+            val newInterface = bundle.files.single { it.path == INTERFACE_PATH }.copy(
+                revision = 9, url = "/api/v1/files/9/interface.json")
+            val republished = manifest.copy(content = bundle.copy(revision = 9,
+                files = bundle.files.filter { it.path == HOME_PATH } + newInterface))
+            assertEquals(ContentDecision.STAGE, decideBundle(retired, null, republished))
             assertEquals(ContentDecision.KEEP, decideBundle(active, null, manifest.copy(content = null)))
         } finally { directory.deleteRecursively() }
     }

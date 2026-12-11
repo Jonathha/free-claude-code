@@ -46,6 +46,7 @@ data class ReleaseContent(
     val title: String,
     val notes: String,
     val files: List<ReleaseFile>,
+    val withdrawn: Map<String, Int> = emptyMap(),
 )
 internal data class ReleaseManifest(val apk: ReleaseApk?, val content: ReleaseContent?, val protocol: Int)
 data class ReleaseHomeNotice(val title: String, val message: String, val tone: String)
@@ -110,7 +111,22 @@ internal class ReleaseVerifier(key: String) {
                 ReleaseFile(path, url, file.digest("sha256"), file.integer("size", 1, HOME_BYTES.toLong()).toInt(), source)
             }.sortedBy { file -> file.path }
             require(parsed.map { file -> file.path }.distinct().size == parsed.size)
-            ReleaseContent(revision, mode, it.string("title", 100), it.string("notes", 2_000, allowBlank = true), parsed)
+            val withdrawn = if (protocol == 2) {
+                val entries = it["withdrawn"] as? JsonArray ?: error("withdrawn")
+                require(entries.size + parsed.size <= RESOURCE_PATHS.size)
+                val retired = entries.map { entry ->
+                    val item = entry as? JsonObject ?: error("withdrawn")
+                    val path = item.string("path", 64)
+                    val source = item.positiveInt("revision")
+                    require(path in RESOURCE_PATHS && source <= revision)
+                    path to source
+                }
+                require(retired.map { pair -> pair.first }.distinct().size == retired.size)
+                require(retired.none { pair -> parsed.any { file -> file.path == pair.first } })
+                require((parsed.map { file -> file.revision } + retired.map { pair -> pair.second }).maxOrNull() == revision)
+                retired.toMap()
+            } else emptyMap()
+            ReleaseContent(revision, mode, it.string("title", 100), it.string("notes", 2_000, allowBlank = true), parsed, withdrawn)
         }
         ReleaseManifest(apk, content, protocol)
     }.getOrNull()

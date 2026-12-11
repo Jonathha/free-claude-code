@@ -18,8 +18,7 @@ internal data class StoredRelease(
     val protocol: Int = 1,
 ) {
     val notice: ReleaseHomeNotice? get() = resources.home
-
- }
+}
 
 internal class ReleaseStore(
     private val directory: File,
@@ -127,14 +126,25 @@ internal fun decideBundle(active: StoredRelease?, pending: StoredRelease?, manif
     if (available.revision < known) return ContentDecision.KEEP
     if (active?.protocol == 2 && active.content == available) return ContentDecision.KEEP
     val previous = active?.content?.files.orEmpty()
-    // Each resource has its own source revision. A global revision can remain
-    // unchanged on withdrawal, but a previously seen source must not regress.
-    if (available.files.any { next ->
-        previous.any { old -> old.path == next.path &&
-            (next.revision < old.revision || next.revision == old.revision && next != old) }
-    }) return ContentDecision.KEEP
+    // Signed per-resource tombstones preserve the floor even after withdrawal.
+    val retired = active?.content?.withdrawn.orEmpty()
+    val nextFiles = available.files.associateBy { it.path }
+    for (old in previous) {
+        val next = nextFiles[old.path]
+        val removed = available.withdrawn[old.path]
+        if (next != null) {
+            if (next.revision < old.revision || next.revision == old.revision && next != old) return ContentDecision.KEEP
+        } else if (removed == null || removed < old.revision) return ContentDecision.KEEP
+    }
+    for ((path, floor) in retired) {
+        val next = nextFiles[path]
+        val removed = available.withdrawn[path]
+        if (next != null) {
+            if (next.revision <= floor) return ContentDecision.KEEP
+        } else if (removed == null || removed < floor) return ContentDecision.KEEP
+    }
     if (available.files.isEmpty()) return ContentDecision.CLEAR
     if (pending?.protocol == 2 && pending.content == available) return ContentDecision.PROMOTE
-    if (available.files.size < previous.size && available.files.all { it in previous }) return ContentDecision.PROMOTE
+    if (active != null && available.files.all { it in previous }) return ContentDecision.PROMOTE
     return ContentDecision.STAGE
 }
