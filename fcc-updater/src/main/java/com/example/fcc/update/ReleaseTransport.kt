@@ -1,5 +1,6 @@
 package com.example.fcc.update
 
+import android.net.Network
 import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
@@ -7,13 +8,21 @@ import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
-internal class ReleaseTransport(private val origin: HttpUrl) {
+internal class ReleaseTransport(private val origin: HttpUrl, network: Network? = null) {
     private val client = OkHttpClient.Builder()
         .followRedirects(false).followSslRedirects(false)
         .connectTimeout(8, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS)
         .callTimeout(22, TimeUnit.SECONDS)
+        .apply {
+            if (network != null) {
+                socketFactory(network.socketFactory)
+                dns { hostname -> network.getAllByName(hostname).toList() }
+            }
+        }
         .build()
     private val forDownloads = client.newBuilder().callTimeout(8, TimeUnit.MINUTES).build()
+
+    fun onNetwork(network: Network): ReleaseTransport = ReleaseTransport(origin, network)
 
     fun manifest(versionCode: Int, revision: Int): ByteArray {
         val url = origin.newBuilder()

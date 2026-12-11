@@ -35,7 +35,7 @@ class ReleaseBackgroundJobTest {
 
     @Test fun schedulingTwiceKeepsOnlyOneJobOfEachKind() {
         val context = RuntimeEnvironment.getApplication()
-        val scheduler = context.getSystemService(JobScheduler::class.java)
+        val scheduler = requireNotNull(context.getSystemService(JobScheduler::class.java))
         ReleaseBackgroundJob.schedule(context)
         ReleaseBackgroundJob.schedule(context)
         assertNotNull(scheduler.getPendingJob(ReleaseBackgroundJob.RESOURCE_JOB_ID))
