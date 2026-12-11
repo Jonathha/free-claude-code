@@ -96,6 +96,7 @@ private fun ReleaseUpdateDialog(
     onInstall: () -> Unit,
 ) {
     val apk = state.apk ?: return
+    val progress = state.progress
     AlertDialog(
         onDismissRequest = onClose,
         title = { Text(apk.title, modifier = Modifier.semantics { heading() }) },
@@ -106,9 +107,9 @@ private fun ReleaseUpdateDialog(
             ) {
                 Text("Versão ${apk.versionName}", style = MaterialTheme.typography.labelLarge)
                 if (apk.notes.isNotBlank()) Text(apk.notes, style = MaterialTheme.typography.bodyMedium)
-                if (state.progress != null) {
-                    LinearProgressIndicator(progress = { state.progress / 100f }, modifier = Modifier.fillMaxWidth())
-                    Text(if (state.progress < 99) "Baixando: ${state.progress}%" else "Verificando o APK…")
+                if (progress != null) {
+                    LinearProgressIndicator(progress = { progress / 100f }, modifier = Modifier.fillMaxWidth())
+                    Text(if (progress < 99) "Baixando: $progress%" else "Verificando o APK…")
                 } else if (state.installing) {
                     Text("Confirmando atualização…", modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                 } else if (state.ready != null) {
@@ -123,7 +124,7 @@ private fun ReleaseUpdateDialog(
         confirmButton = {
             if (state.ready != null) Button(onClick = onInstall, enabled = !state.installing) {
                 Text("Instalar")
-            } else Button(onClick = onDownload, enabled = state.progress == null && !state.installing) {
+            } else Button(onClick = onDownload, enabled = progress == null && !state.installing) {
                 Text("Baixar APK")
             }
         },
