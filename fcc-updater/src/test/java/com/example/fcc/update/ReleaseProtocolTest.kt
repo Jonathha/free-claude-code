@@ -153,9 +153,13 @@ class ReleaseProtocolTest {
 
     @Test fun versionTwoResourcesAreValidatedAsOneBatch() {
         val appearance = """{"schema":1,"welcome":"Olá","spacingDp":20}""".toByteArray()
+        val commit = "a".repeat(40)
+        val homeUrl = "https://raw.githubusercontent.com/Jonathha/free-claude-code/$commit/$HOME_PATH"
+        val interfaceUrl = "https://raw.githubusercontent.com/Jonathha/free-claude-code/$commit/$INTERFACE_PATH"
         val json = payload().replace("\"schema\":1", "\"schema\":2")
+            .replace("\"url\":\"/api/v1/files/8/home.json\"", "\"url\":\"$homeUrl\",\"commit\":\"$commit\"")
             .replace("\"size\":${HOME.size},", "\"revision\":8,\"size\":${HOME.size},")
-            .replace("}]}}", """},{"path":"updates/interface.json","revision":7,"url":"/api/v1/files/7/interface.json","size":${appearance.size},"sha256":"${sha256(appearance)}"}],"withdrawn":[]}}""")
+            .replace("}]}}", """},{"path":"updates/interface.json","revision":7,"commit":"$commit","url":"$interfaceUrl","size":${appearance.size},"sha256":"${sha256(appearance)}"}],"withdrawn":[]}}""")
         val manifest = requireNotNull(verifier.read(envelope(json, key), 132, NOW))
         val bundle = requireNotNull(manifest.content)
         val bytes = mapOf(HOME_PATH to HOME, INTERFACE_PATH to appearance)
@@ -165,6 +169,9 @@ class ReleaseProtocolTest {
         assertNull(bundle.verifyResources(mapOf(HOME_PATH to HOME)))
         assertNull(bundle.verifyResources(bytes + (INTERFACE_PATH to "bad".toByteArray())))
         assertNull(verifier.read(envelope(json.replace("updates/interface.json", "updates/home.json"), key), 132, NOW))
+        assertNull(verifier.read(envelope(json.replace("raw.githubusercontent.com", "example.com"), key), 132, NOW))
+        assertNull(verifier.read(envelope(json.replace(homeUrl, "https://raw.githubusercontent.com/Jonathha/other/$commit/$HOME_PATH"), key), 132, NOW))
+        assertNull(verifier.read(envelope(json.replace("\"commit\":\"$commit\"", "\"commit\":\"not-a-commit\""), key), 132, NOW))
         val directory = Files.createTempDirectory("fcc-bundle").toFile()
         try {
             val store = ReleaseStore(directory, verifier, 132)
@@ -183,7 +190,7 @@ class ReleaseProtocolTest {
             assertEquals(ContentDecision.KEEP, decideBundle(active, null, legacy))
             assertEquals(ContentDecision.KEEP, decideBundle(null, pending, legacy))
             val downgraded = manifest.copy(content = bundle.copy(files = bundle.files.map {
-                if (it.path == HOME_PATH) it.copy(revision = 7, url = "/api/v1/files/7/home.json") else it
+                if (it.path == HOME_PATH) it.copy(revision = 7) else it
             }))
             assertEquals(ContentDecision.KEEP, decideBundle(active, null, downgraded))
             val cleared = manifest.copy(content = bundle.copy(files = emptyList(), mode = "silent",
@@ -194,7 +201,7 @@ class ReleaseProtocolTest {
             assertEquals(ContentDecision.KEEP, decideBundle(active, null, manifest.copy(content = bundle.copy(
                 files = bundle.files.filter { it.path == HOME_PATH }))))
             val newInterface = bundle.files.single { it.path == INTERFACE_PATH }.copy(
-                revision = 9, url = "/api/v1/files/9/interface.json")
+                revision = 9)
             val republished = manifest.copy(content = bundle.copy(revision = 9,
                 files = bundle.files.filter { it.path == HOME_PATH } + newInterface))
             assertEquals(ContentDecision.STAGE, decideBundle(retired, null, republished))
