@@ -48,6 +48,8 @@ internal object PhoneOrientation {
 
     fun apply(activity: Activity) {
         if (!covers(activity)) return
+        // Android 8.0 rejects orientation requests on translucent activities.
+        if (Build.VERSION.SDK_INT == Build.VERSION_CODES.O && activity is MainActivity) return
         val wanted = requestedFor(smallestWidthDp(activity))
         if (activity.requestedOrientation != wanted) activity.requestedOrientation = wanted
     }
