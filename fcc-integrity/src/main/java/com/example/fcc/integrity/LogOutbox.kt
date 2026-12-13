@@ -7,6 +7,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.ScheduledExecutorService
 
 private const val MINUTE = 60_000L
+private const val WINDOW_MS = 5 * MINUTE
 private const val WEEK = 7 * 24 * 60 * MINUTE
 private const val BATCH = 20
 private const val MAX_FILES = 50
@@ -24,12 +25,56 @@ internal data class LogEvent(val at: Long, val level: String, val source: String
 internal data class StoredEvent(val uid: String, val event: LogEvent)
 internal data class Shipment(val file: File, val entries: List<StoredEvent>)
 
+internal class ForegroundClock(private val now: () -> Long) {
+    private var started: Long? = null
+    private var total = 0L
+
+    @Synchronized fun start() {
+        if (started == null) started = now()
+    }
+
+    @Synchronized fun stop() {
+        total = elapsed()
+        started = null
+    }
+
+    @Synchronized fun elapsed(): Long = total + (started?.let { now() - it } ?: 0L)
+}
+
 // Only the writer and the presence executor touch disk. The UI never acquires this lock.
-internal class LogOutbox(private val root: File) {
+internal class LogOutbox(private val root: File, private val foregroundTime: () -> Long) {
     private val segment = Regex("[0-9]{19}\\.log")
     private val pending = File(root, "sending")
     private val attempt = File(root, "attempt")
     private val window = File(root, "window")
+    private val windowWriting = File(root, "window-writing")
+    private var foregroundMark = foregroundTime()
+
+    private fun storeWindow(anchor: Long, credited: Long) {
+        windowWriting.writeText(credited.toString())
+        check(windowWriting.setLastModified(anchor))
+        check(windowWriting.renameTo(window))
+    }
+
+    private fun resetWindow(now: Long) {
+        storeWindow(now, 0)
+        foregroundMark = foregroundTime()
+    }
+
+    @Synchronized fun checkpointForeground(): Long {
+        val now = foregroundTime()
+        var credited = 0L
+        if (window.isFile) {
+            // The pre-upgrade window was an empty timestamp file.
+            val previous = if (window.length() in 1..6) {
+                window.readText().toLongOrNull()?.coerceIn(0, WINDOW_MS) ?: 0
+            } else 0
+            credited = (previous + (now - foregroundMark).coerceAtLeast(0)).coerceAtMost(WINDOW_MS)
+            if (credited != previous) storeWindow(window.lastModified(), credited)
+        }
+        foregroundMark = now
+        return credited
+    }
 
     private fun stamp(file: File, time: Long) {
         if (!file.exists()) check(file.createNewFile())
@@ -37,7 +82,8 @@ internal class LogOutbox(private val root: File) {
     }
 
     @Synchronized fun clear(): Boolean {
-        val files = segments() + listOf(pending, window, File(root, "writing"))
+        foregroundMark = foregroundTime()
+        val files = segments() + listOf(pending, window, windowWriting, File(root, "writing"))
         return files.map { !it.exists() || it.delete() }.all { it }
     }
 
@@ -61,7 +107,7 @@ internal class LogOutbox(private val root: File) {
         if (events.isEmpty()) return
         check(root.isDirectory || root.mkdirs())
         val files = segments().toMutableList()
-        if (files.isEmpty() && !pending.exists()) stamp(window, now)
+        if (files.isEmpty() && !pending.exists()) resetWindow(now)
         val limit = MAX_FILES - if (pending.exists()) 1 else 0
         var offset = 0
         var tail = files.lastOrNull()?.let { read(it, now) }.orEmpty()
@@ -102,10 +148,13 @@ internal class LogOutbox(private val root: File) {
             // Once a window opens, drain its backlog one heartbeat at a time. Rotation
             // must not postpone the first upload forever during sustained overload.
             val start = window.lastModified()
-            val draining = attempt.exists() && attempt.lastModified() >= start &&
+            val draining = window.isFile && attempt.exists() && attempt.lastModified() >= start &&
                 entries.first().event.at <= start
-            if (file != pending && !draining && now - start in 0 until 5 * MINUTE) return null
-            if (!draining) stamp(window, now)
+            if (file != pending && !draining) {
+                if (!window.isFile) resetWindow(now)
+                if (checkpointForeground() < WINDOW_MS) return null
+            }
+            if (!draining) resetWindow(now)
             // Seal before network I/O. New arrivals must never be removed with this batch.
             if (file != pending) check(file.renameTo(pending))
             stamp(attempt, now)

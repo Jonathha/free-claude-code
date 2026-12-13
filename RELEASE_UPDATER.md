@@ -46,9 +46,10 @@ Uma interrupção abrupta pode perder eventos ainda em memória. Falta de
 espaço, saturação ou rotação também podem causar descartes. O histórico
 detalhado local permanece separado da fila de transmissão.
 
-A janela começa na primeira gravação. Após cinco minutos, o app aproveita
-o próximo sinal de presença autorizado. Enquanto houver acúmulo, envia no
-máximo um lote por minuto. Com a tela do aplicativo fechada, o envio pausa.
+A janela começa na primeira gravação. Depois de acumular cinco minutos em
+primeiro plano, o app aproveita o próximo sinal de presença autorizado.
+Enquanto houver acúmulo, envia no máximo um lote por minuto. Com a tela do
+aplicativo fechada, o envio pausa.
 Cada evento tem um identificador estável para o Worker reconhecer reenvios.
 O app remove o lote confirmado, descarta registros com cerca de sete dias e
 rotaciona os lotes antigos ao atingir o limite. Apagar os logs locais também

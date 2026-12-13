@@ -1,6 +1,7 @@
 package com.example.fcc.integrity
 
 import android.os.Build
+import android.os.SystemClock
 import android.content.pm.PackageManager
 import android.content.pm.PackageInfo
 import java.io.IOException
@@ -39,9 +40,10 @@ object ReleasePresence {
         private set
     @Volatile private var writer: LogWriter? = null
     private var acceptsLogs = false
+    private val logForeground = ForegroundClock(SystemClock::elapsedRealtime)
 
     @Synchronized fun initializeLogs(context: Context) {
-        if (writer == null) writer = LogWriter(LogOutbox(File(context.noBackupFilesDir, "fcc-events-v1")))
+        if (writer == null) writer = LogWriter(LogOutbox(File(context.noBackupFilesDir, "fcc-events-v1"), logForeground::elapsed))
     }
 
     fun event(level: String, source: String, context: String) {
@@ -80,6 +82,7 @@ object ReleasePresence {
     @Synchronized
     fun start(context: Context, base: String, version: Int, verified: () -> Unit) {
         if (task != null) return
+        logForeground.start()
         task = executor.scheduleWithFixedDelay({
             if (System.currentTimeMillis() >= retryAfter) {
                 runCatching {
@@ -119,8 +122,12 @@ object ReleasePresence {
 
     @Synchronized
     fun stop() {
+        logForeground.stop()
         task?.cancel(false)
         task = null
+        writer?.outbox?.let { outbox ->
+            executor.execute { runCatching { outbox.checkpointForeground() } }
+        }
     }
 
     private fun identify(context: Context, base: String, version: Int): Identity {

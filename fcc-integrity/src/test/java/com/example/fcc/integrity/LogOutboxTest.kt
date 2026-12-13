@@ -12,13 +12,26 @@ import java.util.concurrent.TimeUnit
 class LogOutboxTest {
     @get:Rule val tmp = TemporaryFolder()
     private val start = 1_800_000_000_000L
+    private var simulatedForeground = 0L
+    private fun outbox() = LogOutbox(tmp.root) { simulatedForeground }
+
+    private fun LogOutbox.appendAt(events: List<LogEvent>, at: Long) {
+        simulatedForeground = at - start
+        append(events, at)
+    }
+
+    private fun LogOutbox.dueAt(at: Long): Shipment? {
+        simulatedForeground = at - start
+        return due(at)
+    }
+
     private fun events(count: Int) = List(count) { LogEvent(start + it, "INFO", "App", "main") }
 
     @Test fun burstWhileDiskIsBusyIsBoundedAndPrefersErrors() {
         val executor = ScheduledThreadPoolExecutor(1)
         val gate = CountDownLatch(1)
         val busy = CountDownLatch(1)
-        val writer = LogWriter(LogOutbox(tmp.root), executor)
+        val writer = LogWriter(outbox(), executor)
         try {
             executor.execute { busy.countDown(); gate.await() }
             assertTrue(busy.await(5, TimeUnit.SECONDS))
@@ -40,71 +53,98 @@ class LogOutboxTest {
     }
 
     @Test fun moreThan100SpreadAcrossHeartbeatsAndRestarts() {
-        LogOutbox(tmp.root).append(events(121), start)
-        assertNull(LogOutbox(tmp.root).due(start + 299999))
+        outbox().appendAt(events(121), start)
+        assertNull(outbox().dueAt(start + 299999))
         val received = mutableListOf<StoredEvent>()
         for (i in 0..6) {
-            val outbox = LogOutbox(tmp.root)
+            val outbox = outbox()
             val time = start + 300000 + i * 60000
-            val shipment = requireNotNull(outbox.due(time))
+            val shipment = requireNotNull(outbox.dueAt(time))
             assertEquals(if (i < 6) 20 else 1, shipment.entries.size)
             received.addAll(shipment.entries)
             outbox.acknowledge(shipment, shipment.entries.last().uid)
-            assertNull(LogOutbox(tmp.root).due(time + 59999))
+            assertNull(outbox().dueAt(time + 59999))
         }
         assertEquals(events(121), received.map { it.event })
         assertEquals(121, received.map { it.uid }.toSet().size)
-        assertNull(LogOutbox(tmp.root).due(start + 900000))
+        assertNull(outbox().dueAt(start + 900000))
     }
 
     @Test fun noAckOrWrongAckRetriesSameIdsWithoutLosingConcurrentArrivals() {
-        val outbox = LogOutbox(tmp.root)
-        outbox.append(events(3), start)
-        val first = requireNotNull(outbox.due(start + 300000))
-        outbox.append(events(5), start + 310000)
+        val outbox = outbox()
+        outbox.appendAt(events(3), start)
+        val first = requireNotNull(outbox.dueAt(start + 300000))
+        outbox.appendAt(events(5), start + 310000)
         outbox.acknowledge(first, "wrong")
-        val retry = requireNotNull(LogOutbox(tmp.root).due(start + 360000))
+        val retry = requireNotNull(outbox().dueAt(start + 360000))
         assertEquals(first, retry)
         outbox.acknowledge(retry, retry.entries.last().uid)
-        assertEquals(5, outbox.due(start + 420000)?.entries?.size)
+        assertEquals(5, outbox.dueAt(start + 420000)?.entries?.size)
     }
 
     @Test fun diskBoundWithInflightBatchAndExpiredEntries() {
-        val outbox = LogOutbox(tmp.root)
-        outbox.append(events(20), start)
-        val inflight = requireNotNull(outbox.due(start + 300000))
-        outbox.append(events(4000), start + 301000)
+        val outbox = outbox()
+        outbox.appendAt(events(20), start)
+        val inflight = requireNotNull(outbox.dueAt(start + 300000))
+        outbox.appendAt(events(4000), start + 301000)
         assertEquals(49, tmp.root.listFiles()!!.count { it.extension == "log" })
-        assertEquals(inflight, outbox.due(start + 360000))
-        assertNull(outbox.due(start + 8 * 86400000L))
+        assertEquals(inflight, outbox.dueAt(start + 360000))
+        assertNull(outbox.dueAt(start + 8 * 86400000L))
         assertEquals(listOf("attempt"), tmp.root.list()!!.toList())
     }
 
     @Test fun sustainedRotationCannotPostponeDeliveryAndClearRemovesPending() {
-        val outbox = LogOutbox(tmp.root)
-        outbox.append(events(2), start)
-        outbox.append(events(1100).map { it.copy(at = it.at + 240000) }, start + 240000)
-        assertNull(outbox.due(start + 299999))
-        assertEquals(20, outbox.due(start + 300000)?.entries?.size)
+        val outbox = outbox()
+        outbox.appendAt(events(2), start)
+        outbox.appendAt(events(1100).map { it.copy(at = it.at + 240000) }, start + 240000)
+        assertNull(outbox.dueAt(start + 299999))
+        assertEquals(20, outbox.dueAt(start + 300000)?.entries?.size)
         assertTrue(outbox.clear())
-        assertNull(outbox.due(start + 900000))
+        assertNull(outbox.dueAt(start + 900000))
     }
 
     @Test fun newWindowWaitsFiveMinutesAfterQueueIsEmpty() {
-        val outbox = LogOutbox(tmp.root)
-        outbox.append(events(1), start)
-        val first = requireNotNull(outbox.due(start + 300000))
+        val outbox = outbox()
+        outbox.appendAt(events(1), start)
+        val first = requireNotNull(outbox.dueAt(start + 300000))
         outbox.acknowledge(first, first.entries.last().uid)
-        outbox.append(listOf(LogEvent(start + 330000, "INFO", "App", "worker")), start + 330000)
-        assertNull(outbox.due(start + 629999))
-        assertNotNull(outbox.due(start + 630000))
+        outbox.appendAt(listOf(LogEvent(start + 330000, "INFO", "App", "worker")), start + 330000)
+        assertNull(outbox.dueAt(start + 629999))
+        assertNotNull(outbox.dueAt(start + 630000))
     }
 
     @Test fun damagedSegmentDoesNotPoisonLaterBatches() {
-        val outbox = LogOutbox(tmp.root)
-        outbox.append(events(21), start)
+        val outbox = outbox()
+        outbox.appendAt(events(21), start)
         File(tmp.root, "0000000000000000001.log").writeText("truncated|line")
-        assertEquals(1, outbox.due(start + 300020)?.entries?.size)
+        assertEquals(1, outbox.dueAt(start + 300020)?.entries?.size)
+    }
+
+    @Test fun firstBatchWaitsForAccumulatedForegroundAcrossStopsAndRestart() {
+        var elapsed = 0L
+        val before = ForegroundClock { elapsed }
+        val outbox = LogOutbox(tmp.root, before::elapsed)
+        before.start()
+        outbox.append(events(1), start)
+        elapsed = 60_000
+        before.stop()
+        outbox.checkpointForeground()
+        elapsed += 360_000
+        before.start()
+        assertNull(outbox.due(start + elapsed))
+        elapsed += 90_000
+        before.stop()
+        outbox.checkpointForeground()
+        elapsed += 360_000
+
+        val after = ForegroundClock { elapsed }
+        val restored = LogOutbox(tmp.root, after::elapsed)
+        after.start()
+        assertNull(restored.due(start + elapsed))
+        elapsed += 149_999
+        assertNull(restored.due(start + elapsed))
+        elapsed++
+        assertEquals(1, restored.due(start + elapsed)?.entries?.size)
     }
 
     @Test(expected = IllegalArgumentException::class)
