@@ -17,8 +17,9 @@ Configure no build oficial:
 
 O painel gera o código Android e usa o nome da OB como versionName. A
 Action compara o certificado do APK com o valor configurado, assina os
-metadados e envia as partes ao Worker no modo R2. No modo externo,
-a prova aguarda a validação do link no painel. A publicação é separada.
+metadados e envia as partes ao Worker para armazenamento privado no R2.
+Durante o release, nenhum APK é enviado aos artefatos do GitHub. A publicação
+pelo painel continua separada. Links externos já hospedados são aceitos pelo painel.
 
 O módulo `fcc-integrity` confere o certificado, calcula o hash local e
 assina a presença com Android Keystore. O Worker valida o atestado e aplica

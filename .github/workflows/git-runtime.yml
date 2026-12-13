@@ -21,7 +21,7 @@ on:
         description: Destino do APK
         type: choice
         default: r2
-        options: [r2, external]
+        options: [r2]
       release_version_code:
         description: Increasing internal number, required for a release APK
         type: number
@@ -155,6 +155,7 @@ jobs:
             adb shell am instrument -w -r -e class com.example.fcc.BundledGitRuntimeDeviceTest com.aistudio.freeclaudecode.qx7mwp.test/androidx.test.runner.AndroidJUnitRunner | tee instrumentation.log
             grep -F 'OK (1 test)' instrumentation.log
       - uses: actions/upload-artifact@v4
+        if: ${{ !inputs.build_release }}
         with:
           name: fcc-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
@@ -203,7 +204,7 @@ jobs:
           FCC_UPDATE_BASE_URL: ${{ vars.FCC_UPDATE_BASE_URL }}
           FCC_UPDATE_PUBLIC_KEY: ${{ vars.FCC_UPDATE_PUBLIC_KEY }}
           FCC_RELEASE_VERSION_CODE: ${{ inputs.release_version_code }}
-          FCC_DELIVERY: ${{ inputs.delivery }}
+          FCC_DELIVERY: r2
           FCC_RELEASE_VERSION_NAME: ${{ inputs.release_version_name }}
           FCC_RELEASE_KEYSTORE_BASE64: ${{ secrets.FCC_RELEASE_KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.FCC_RELEASE_STORE_PASSWORD }}
@@ -255,14 +256,8 @@ jobs:
           PYTHON
           java tools/SignReleaseBuild.java "$KEYSTORE_PATH" \
             "$RUNNER_TEMP/fcc-release-upload/build.json" "$RUNNER_TEMP/fcc-release-upload/build-proof.json"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: fcc-release-apk
-          path: ${{ runner.temp }}/fcc-release-upload
-          if-no-files-found: error
       - name: Stage verified APK in FCC Releases
         env:
-          DELIVERY: ${{ inputs.delivery }}
           FCC_UPDATE_BASE_URL: ${{ vars.FCC_UPDATE_BASE_URL }}
         run: |
           set -euo pipefail
@@ -270,13 +265,18 @@ jobs:
           dir="$RUNNER_TEMP/fcc-release-upload"
           tmp="$(mktemp -d)"
           trap 'rm -rf "$tmp"' EXIT
-          if [[ "$DELIVERY" == r2 ]]; then
-            split -b 32M -d -a 1 "$dir/free-claude-code.apk" "$tmp/part"
-            for part in "$tmp"/part*; do
-              curl --proto '=https' --max-time 180 --retry 3 --fail-with-body --silent --show-error \
-                -H "X-Build-Proof: $(cat "$dir/build-proof.json")" --upload-file "$part" \
-                "$FCC_UPDATE_BASE_URL/api/internal/apk/part/${part: -1}"
-            done
-          fi
-          curl --proto '=https' --retry 3 --max-time 20 --fail-with-body --silent --show-error \
-            -H 'Content-Type: application/json' --data-binary "@$RUNNER_TEMP/fcc-release-upload/build-proof.json" "$FCC_UPDATE_BASE_URL/api/internal/apk/proof"
+          split -b 32M -d -a 1 "$dir/free-claude-code.apk" "$tmp/part"
+          for part in "$tmp"/part*; do
+            status=$(curl -o "$tmp/receipt.json" -w "%{http_code}" --proto '=https' --max-time 180 --retry 3 --fail-with-body --silent --show-error \
+              -H "X-Build-Proof: $(cat "$dir/build-proof.json")" --upload-file "$part" \
+              "$FCC_UPDATE_BASE_URL/api/internal/apk/part/${part: -1}")
+            [[ "$status" == 200 ]]
+            jq -e --argjson index "${part: -1}" '.received == $index' "$tmp/receipt.json" >/dev/null
+          done
+          status=$(curl -o "$tmp/receipt.json" -w "%{http_code}" --proto '=https' --retry 3 --max-time 20 --fail-with-body --silent --show-error \
+            -H 'Content-Type: application/json' --data-binary "@$RUNNER_TEMP/fcc-release-upload/build-proof.json" "$FCC_UPDATE_BASE_URL/api/internal/apk/proof")
+          [[ "$status" == 201 ]]
+          jq -e '.registered == true' "$tmp/receipt.json" >/dev/null
+      - name: Remove temporary release files
+        if: always()
+        run: rm -rf -- "$RUNNER_TEMP/fcc-release-upload" app/build/outputs/apk/release
