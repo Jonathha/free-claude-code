@@ -36,12 +36,12 @@ object LocalTerminalWiring {
                     if (!linux.installed) throw TerminalLinuxMissing()
                     TerminalLaunch(
                         linux.prootLaunchPath,
-                        app.filesDir.absolutePath,
+                        linux.home.absolutePath,
                         linux.prootCommand(listOf("/bin/bash", "-l")),
                         linux.prootEnvironment().map { (key, value) ->
                             "$key=$value"
                         },
-                        linux.prootIsConfined,
+                        linux.requiresNativeSandbox || linux.prootIsConfined,
                     )
                 },
                 clipboard = KitTerminalTextClipboard(app),

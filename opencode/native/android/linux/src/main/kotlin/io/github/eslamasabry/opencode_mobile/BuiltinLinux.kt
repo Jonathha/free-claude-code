@@ -109,7 +109,7 @@ class BuiltinLinux(private val context: Context) {
 
     // Enrollment and the requirement to use the native launcher are separate.
     val prootIsConfined: Boolean
-        get() = protectedProot || markerPresent() || (kernelProbe.isInitialized() && kernelProbe.value)
+        get() = protectedProot || markerPresent()
 
     val requiresNativeSandbox: Boolean
         get() = context.applicationContext is LocalExecutionHost
@@ -473,7 +473,7 @@ class BuiltinLinux(private val context: Context) {
             .start()
             .also {
                 processes.add(it)
-                processConfinement[it] = prootIsConfined
+                processConfinement[it] = requiresNativeSandbox || prootIsConfined
                 orphanReaper.soon()
             }
     }
@@ -848,7 +848,7 @@ class BuiltinLinux(private val context: Context) {
             installerLaunchId = nonce
             pruneExitedProcesses()
             processes.add(launched)
-            processConfinement[launched] = prootIsConfined
+            processConfinement[launched] = requiresNativeSandbox || prootIsConfined
             exactRoot = pidOf(launched)?.let { kernelIdentity(it) }
             check(exactRoot != null && processUid(exactRoot!!.pid) == AndroidProcess.myUid()) {
                 componentUpdateFailure
@@ -1498,7 +1498,7 @@ class BuiltinLinux(private val context: Context) {
         agentWorkAdmissions.entries.removeAll { !it.key.isAlive }
         workGeneration?.let { agentWorkAdmissions[process] = it }
         authOtherOwners.register(process, privateOutput)
-        processConfinement[process] = prootIsConfined
+        processConfinement[process] = requiresNativeSandbox || prootIsConfined
         orphanReaper.soon()
     }
 
@@ -1991,6 +1991,18 @@ class BuiltinLinux(private val context: Context) {
         requireLocalBoundary()
         PhoneEngineNative.verifyBundle(context, "libaiteam_sandbox.so")
         val tmp = prootTmpDir()
+        // Only the three fixed app-private roots may become writable. In particular
+        // do not follow a replaced directory into another part of FCC storage.
+        fun verifyDirectory(directory: File, parent: File, name: String) {
+            val expected = File(parent.canonicalFile, name)
+            check(directory.isDirectory && directory.canonicalFile == expected &&
+                OsConstants.S_ISDIR(Os.lstat(directory.absolutePath).st_mode)) {
+                "Invalid Linux storage directory"
+            }
+        }
+        verifyDirectory(home, context.filesDir, "linux")
+        verifyDirectory(projectStorage.projects, context.filesDir, "projects")
+        verifyDirectory(tmp, context.noBackupFilesDir, "proot-tmp")
         val policy =
             listOf(
                 "$nativeDir/libaiteam_sandbox.so",
@@ -4238,7 +4250,7 @@ class BuiltinLinux(private val context: Context) {
                 .start()
         pruneExitedProcesses()
         processes.add(process)
-        processConfinement[process] = prootIsConfined
+        processConfinement[process] = requiresNativeSandbox || prootIsConfined
         val gateState = NativeRuntimeGate()
         try {
             val launchedIdentity = readServerIdentity(process, nonce, prepared)

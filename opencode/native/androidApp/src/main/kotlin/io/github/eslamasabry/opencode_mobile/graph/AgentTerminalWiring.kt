@@ -72,13 +72,13 @@ class LinuxTerminalBridge(
                 val compat = signIn != null && linux.serverCompat()
                 NativeTerminalProgram(
                     linux.prootLaunchPath,
-                    app.filesDir.absolutePath,
+                    linux.home.absolutePath,
                     argv,
                     linux.prootEnvironment(compat).map { (key, value) ->
                         "$key=$value"
                     },
                     owner,
-                    linux.prootIsConfined,
+                    linux.requiresNativeSandbox || linux.prootIsConfined,
                     signIn?.second,
                     { pid, exited -> BuiltinLinux.stopPidTree(pid, exited) },
                 )
