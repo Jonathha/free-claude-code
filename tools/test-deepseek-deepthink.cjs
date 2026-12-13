@@ -102,7 +102,8 @@ function sendFixture(initial) {
   } };
   class Textarea {
     constructor() { this.value = ''; this.isConnected = true; this.parentElement = wrapper; }
-    dispatchEvent() {}
+    focus() {}
+    dispatchEvent() { return true; }
     getBoundingClientRect() { return { width: 12, height: 12 }; }
     set value(value) { this.current = value; }
     get value() { return this.current; }
@@ -114,6 +115,8 @@ function sendFixture(initial) {
       claimSubmission(id) { if (id !== active) return false; claimed++; return true; },
     } };
   const context = { window, location: { origin: 'https://chat.deepseek.com', pathname: '/' },
+    DataTransfer: class { setData() {} }, ClipboardEvent: class {},
+    setInterval() { return 1; }, clearInterval() {},
     localStorage: { getItem: () => 'mock-session' }, Event: class {}, InputEvent: class {},
     document: { body, documentElement: {}, querySelectorAll: sel => sel === 'textarea' ? [ta] : [],
       addEventListener() {}, removeEventListener() {} },
@@ -128,12 +131,13 @@ function sendFixture(initial) {
   vm.createContext(context);
   vm.runInContext(script, context);
   window.__fccEnsureSearchOff = () => 'off';
-  vm.runInContext(hooks, context);
+  const transport = fs.readFileSync(path.join(auth, 'DeepSeekWebFileTransport.kt'), 'utf8').split('"""')[1];
+  vm.runInContext(transport + hooks, context);
   function flush(maxDelay) {
     const entry = [...callbacks].find(([, timer]) => timer.delay <= maxDelay);
     if (entry) { callbacks.delete(entry[0]); entry[1].fn(); }
   }
-  return { window, ta, deep, search, errors, flush, observe: () => observer(),
+  return { window, location: context.location, ta, deep, search, errors, flush, observe: () => observer(),
     get sent() { return sent; }, get claimed() { return claimed; }, cancel() { active = ''; } };
 }
 
@@ -160,7 +164,7 @@ test('assembled send does not send after mode drift or cancellation', () => {
   f.deep.setPressed('false');
   f.flush(50);
   assert.equal(f.sent + f.claimed + f.deep.clicks, 0);
-  f.flush(2500);
+  f.flush(60000);
   assert.match(f.errors[0][1], /DeepThink.*mismatch/);
 
   const cancelled = sendFixture('false');
@@ -171,4 +175,22 @@ test('assembled send does not send after mode drift or cancellation', () => {
   cancelled.flush(50);
   assert.equal(cancelled.ta.value, '');
   assert.equal(cancelled.sent + cancelled.claimed, 0);
+});
+
+test('continuation only sends in the exact chat, even if navigation changes after filling', () => {
+  const original = sendFixture('true');
+  original.location.pathname = '/a/chat/s/original/';
+  original.window.__fccSendPrompt('req', 'continue', 'original', true);
+  original.flush(50);
+  assert.equal(original.sent, 1);
+  assert.equal(original.claimed, 1);
+
+  const moved = sendFixture('true');
+  moved.location.pathname = '/a/chat/s/original';
+  moved.window.__fccSendPrompt('req', 'continue', 'original', true);
+  assert.equal(moved.ta.value, 'continue');
+  moved.location.pathname = '/a/chat/s/other';
+  moved.flush(50);
+  assert.equal(moved.sent + moved.claimed, 0);
+  assert.match(moved.errors[0][1], /chat remoto mudou/);
 });

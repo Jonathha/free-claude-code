@@ -35,6 +35,7 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun ColumnScope.ChatScreenMessageList(
     messages: List<ChatUiMessage>,
+    conversationId: String?,
     listState: LazyListState,
     speechController: ChatSpeechController,
     onOpenConnect: (ConnectInitialTarget) -> Unit,
@@ -121,6 +122,8 @@ internal fun ColumnScope.ChatScreenMessageList(
                 } else {
                     AssistantChatBubble(
                         message = msg,
+                        deepSeekScope = if (msg.isError) messages.asReversed().asSequence().dropWhile { it.id != msg.id }
+                            .firstOrNull { it.editScope != null }?.editScope ?: conversationId else null,
                         isSpeaking = speechController.speakingMessageId == msg.id,
                         onToggleSpeech = { speechController.toggle(msg.id, msg.text) },
                         onConnectAccount = { onOpenConnect(ConnectInitialTarget.CHOOSE) },

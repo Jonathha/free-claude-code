@@ -46,12 +46,7 @@ internal fun DeepSeekWebView(
     modifier: Modifier,
     onProgress: (Int) -> Unit,
     onSessionReady: (token: String, label: String) -> Unit,
-    manualVerification: Boolean = false,
 ) {
-    if (manualVerification) {
-        DeepSeekSessionWebView(modifier)
-        return
-    }
     val colors = LocalFccColors.current
     val context = LocalContext.current
     val bridge = remember(context) { FccRuntime.get(context).deepSeekWebBridge }

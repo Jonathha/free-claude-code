@@ -169,7 +169,7 @@ class DeepSeekProviderPromptTest {
         assertTrue(unknown.text.contains(com.example.fcc.agent.DEEPSEEK_AGENT_EFFORT_GUIDE))
         assertTrue(unknown.text.contains(com.example.fcc.agent.AGENT_RESEARCH_HEADER))
         assertTrue(unknown.text.contains("Podem existir várias etapas consecutivas sem ferramentas"))
-        assertTrue(unknown.text.contains("poucos blocos são adequados quando bastam"))
+        assertTrue(unknown.text.contains("Uma tarefa simples pode exigir poucas etapas"))
         assertTrue(unknown.text.contains("Médio: desenvolva quantas etapas forem necessárias"))
         assertTrue(unknown.text.contains("Alto: aprofunde cada aspecto importante mais do que no Médio"))
 

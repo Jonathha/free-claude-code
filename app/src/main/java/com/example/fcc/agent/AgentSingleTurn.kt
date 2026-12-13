@@ -93,6 +93,9 @@ internal suspend fun AgentOrchestratorEngine.runSingleAgentTurn(
         }
         return TurnStep.Failed(error)
     }
+    // The provider has answered the repair request even if its second frame is invalid.
+    // Save the request prefix only. An unexecuted tool_use must never enter the transcript.
+    if (deepSeekToolFormatRepair) state.checkpoint(conversation)
     state.research.collectNative(turnOutcome.nativeResearch)
     appendAssistantTurn(conversation, turnOutcome)
     if (turnOutcome.stopReason == DEEPSEEK_TOOL_FORMAT_REJECTED) return TurnStep.RepairDeepSeekToolFormat

@@ -190,6 +190,7 @@ fun ChatScreen(
             } else {
                 ChatScreenMessageList(
                     messages = messages,
+                    conversationId = conversationId,
                     listState = listState,
                     speechController = speechController,
                     onOpenConnect = onOpenConnect,

@@ -20,7 +20,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.fcc.ui.ChatUiMessage
-import com.example.fcc.ui.components.DeepSeekWebView
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.platform.LocalContext
+import com.example.fcc.FccRuntime
+import com.example.fcc.auth.DEEPSEEK_UNCONFIRMED_SESSION_PREFIX
+import com.example.fcc.auth.DeepSeekChatLocation
+import com.example.fcc.auth.openRecoveryChat
+import com.example.fcc.ui.components.DeepSeekSessionWebView
 import com.example.fcc.ui.components.WebConnectDialogFrame
 import com.example.ui.theme.LocalFccColors
 
@@ -42,19 +48,22 @@ internal fun isWebAccountConnectionError(error: String): Boolean {
 @Composable
 internal fun AssistantErrorSection(
     message: ChatUiMessage,
+    deepSeekScope: String?,
     onConnectAccount: () -> Unit,
 ) {
     val colors = LocalFccColors.current
     val error = message.streamErrorDetail ?: message.text
-    val deepSeekVerification = (isProviderChallenge(error) && message.modelLabel.contains("deepseek", ignoreCase = true)) ||
-        error.contains("Continuidade do DeepSeek Web não confirmada", ignoreCase = true)
+    val recovery = error.contains(DEEPSEEK_UNCONFIRMED_SESSION_PREFIX, ignoreCase = true)
+    val deepSeekVerification = if (recovery) deepSeekScope != null && message.modelLabel.isNotBlank()
+        else isProviderChallenge(error) && message.modelLabel.contains("deepseek", ignoreCase = true)
     var showVerification by remember(message.id) { mutableStateOf(false) }
 
     if (showVerification) {
         WebConnectDialogFrame(isFullWeb = true, onDismiss = { showVerification = false }) {
             Column(Modifier.fillMaxSize()) {
                 Text(
-                    "Conclua a verificação na página oficial do DeepSeek, se solicitada. Fechar esta tela não confirma a verificação nem reenvia mensagens.",
+                    if (recovery) "Confira a conversa original no DeepSeek. Abrir esta página não reenvia mensagens."
+                    else "Conclua a verificação na página oficial do DeepSeek, se solicitada. Fechar esta tela não confirma a verificação nem reenvia mensagens.",
                     modifier = Modifier.padding(12.dp),
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.textStrong,
@@ -63,12 +72,21 @@ internal fun AssistantErrorSection(
                     onClick = { showVerification = false },
                     modifier = Modifier.padding(horizontal = 12.dp).heightIn(min = 44.dp),
                 ) { Text("Voltar à conversa") }
-                DeepSeekWebView(
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                    onProgress = {},
-                    onSessionReady = { _, _ -> },
-                    manualVerification = true,
-                )
+                val page = Modifier.weight(1f).fillMaxWidth()
+                if (recovery) {
+                    val context = LocalContext.current
+                    val result by produceState<Result<DeepSeekChatLocation>?>(null, deepSeekScope, message.id) {
+                        val bridge = FccRuntime.get(context).deepSeekWebBridge
+                        val location = deepSeekScope?.let { bridge.openRecoveryChat(it, message.modelLabel) }
+                        value = if (location != null) Result.success(location) else Result.failure(IllegalStateException())
+                    }
+                    val location = result?.getOrNull()
+                    when {
+                        result == null -> Text("Abrindo a conversa original…", modifier = page)
+                        location == null -> Text("Não foi possível confirmar a conversa original desta conta.", modifier = page)
+                        else -> DeepSeekSessionWebView(page, expectedChat = location)
+                    }
+                } else DeepSeekSessionWebView(page)
             }
         }
     }

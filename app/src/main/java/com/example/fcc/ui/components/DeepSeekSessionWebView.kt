@@ -17,6 +17,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.example.fcc.FccRuntime
+import com.example.fcc.auth.DeepSeekChatLocation
 import com.example.fcc.auth.attachInspectorHost
 import com.example.fcc.auth.attachVerificationHost
 import com.example.fcc.auth.detachVisibleHost
@@ -27,6 +28,7 @@ internal fun DeepSeekSessionWebView(
     modifier: Modifier,
     inspector: Boolean = false,
     reloadRequest: Int = 0,
+    expectedChat: DeepSeekChatLocation? = null,
 ) {
     val context = LocalContext.current
     val bridge = remember(context) { FccRuntime.get(context).deepSeekWebBridge }
@@ -37,7 +39,7 @@ internal fun DeepSeekSessionWebView(
                 FrameLayout(ctx).also { host ->
                     val onUnavailable = { unavailable = true }
                     unavailable = if (inspector) !bridge.attachInspectorHost(host, onUnavailable)
-                    else !bridge.attachVerificationHost(host, onUnavailable)
+                    else !bridge.attachVerificationHost(host, onUnavailable, expectedChat)
                     host.tag = reloadRequest
                 }
             },

@@ -1,5 +1,6 @@
 package com.example.fcc.auth
 
+import com.example.fcc.agent.DEEPSEEK_TOOL_FORMAT_REPAIR_PROMPT
 import java.security.MessageDigest
 
 internal typealias DeepSeekTurn = Pair<String, String>
@@ -26,6 +27,9 @@ internal object DeepSeekWebFingerprint {
             .digest(text.toByteArray(Charsets.UTF_8))
             .joinToString("") { "%02x".format(it) }
 
+    fun append(previous: String, role: String, text: String): String =
+        sha256Hex("$previous|$role|${text.length}:$text")
+
     /**
      * Hash encadeado: índice i = hash do system + os i primeiros turnos.
      * Tamanho da lista = turns.size + 1.
@@ -35,17 +39,33 @@ internal object DeepSeekWebFingerprint {
         var h = sha256Hex("sys:${system.length}:$system")
         out += h
         for ((role, text) in turns) {
-            h = sha256Hex("$h|$role|${text.length}:$text")
+            h = append(h, role, text)
             out += h
         }
         return out
     }
 }
 
-private val DEEPSEEK_CHAT_ID_REGEX = Regex("""/a/chat/s/([^/?#\s]+)""")
+private val DEEPSEEK_CHAT_PATH = Regex("""/a/chat/s/([A-Za-z0-9_-]{1,128})/?""")
 
-internal fun deepSeekChatIdFromUrl(url: String?): String? =
-    url?.let { DEEPSEEK_CHAT_ID_REGEX.find(it)?.groupValues?.get(1) }
+internal fun deepSeekChatIdFromUrl(url: String?): String? {
+    val uri = url?.let { runCatching { java.net.URI(it) }.getOrNull() } ?: return null
+    if (!uri.scheme.equals("https", true) || !uri.host.equals("chat.deepseek.com", true) ||
+        uri.rawUserInfo != null || uri.port !in listOf(-1, 443)) return null
+    return DEEPSEEK_CHAT_PATH.matchEntire(uri.rawPath.orEmpty())?.groupValues?.get(1)
+}
+
+internal data class DeepSeekChatLocation(val chatId: String, val accountKey: String)
+
+internal fun deepSeekChatLocation(
+    accountKey: String, confirmed: DeepSeekWebChatSessions.Entry?, observed: DeepSeekObservedSubmission?,
+): DeepSeekChatLocation? {
+    if (confirmed != null && (confirmed.accountKey != accountKey ||
+            (observed != null && (confirmed.systemKey != observed.systemKey ||
+                (observed.chatId != null && observed.chatId != confirmed.chatId))))) return null
+    val id = observed?.chatId ?: confirmed?.chatId ?: return null
+    return if (id.matches(Regex("[A-Za-z0-9_-]{1,128}"))) DeepSeekChatLocation(id, accountKey) else null
+}
 
 internal fun deepSeekChatUrl(baseUrl: String, chatId: String): String =
     baseUrl.trimEnd('/') + "/a/chat/s/" + chatId
@@ -158,6 +178,24 @@ internal class DeepSeekWebChatSessions(
         if (start >= turns.size) return null
         return Continuation(entry.chatId, turns.subList(start, turns.size).toList(), entry.investigationSeen,
             entry.customizationApplied, entry.effortGuideSeen, entry.instructionHashes, key)
+    }
+
+    // Older builds omitted the internal repair from the saved transcript. Only restore it
+    // if inserting that exact turn reproduces the last confirmed request for this scope.
+    fun fromMissingRepair(
+        entry: Entry, hashes: List<String>, turns: List<DeepSeekTurn>, run: DeepSeekWebLocalRun,
+        previous: DeepSeekWebMessageLink, systemKey: String,
+    ): Continuation? {
+        if (run.isEdit || run.previousUnconfirmedDeepSeek || run.firstRequestStarted ||
+            entry.systemKey != systemKey || previous.chatId != entry.chatId ||
+            previous.modelId != entry.modelId || previous.accountKey != entry.accountKey ||
+            previous.userTextHash != DeepSeekWebFingerprint.sha256Hex(run.previousUserText ?: return null) ||
+            turns.size < 2 || hashes.size != turns.size + 1 || turns.last() != ("user" to run.userText)) return null
+        val index = turns.lastIndex
+        val repaired = DeepSeekWebFingerprint.append(hashes[index], "user", DEEPSEEK_TOOL_FORMAT_REPAIR_PROMPT)
+        if (entry.confirmedKey != repaired) return null
+        return Continuation(entry.chatId, listOf(turns.last()), entry.investigationSeen, entry.customizationApplied,
+            entry.effortGuideSeen, entry.instructionHashes, repaired)
     }
 
     @Synchronized

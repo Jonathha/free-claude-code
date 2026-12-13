@@ -197,6 +197,9 @@ internal fun planDeepSeekWebFollowUp(
         if (updated[header] != hash) blocks += block
         updated[header] = hash
     }
+    if (terminal != null && com.example.fcc.agent.isDeepSeekToolFormatRepair(request)) {
+        blocks += terminal.repairNotice()
+    }
     return DeepSeekFollowUpPlan(
         buildDeepSeekWebFollowUp(newTurns, instructionBlocks = blocks, includeProgressReminder = false),
         updated.toMap(),

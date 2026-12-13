@@ -133,6 +133,7 @@ internal class ChatSpeechController(context: Context) {
 @Composable
 internal fun AssistantChatBubble(
     message: ChatUiMessage,
+    deepSeekScope: String?,
     isSpeaking: Boolean,
     onToggleSpeech: () -> Unit,
     onConnectAccount: () -> Unit,
@@ -186,7 +187,7 @@ internal fun AssistantChatBubble(
                     AssistantTimelineSection(message = message, onOpenSummary = onOpenSummary)
                 }
             }
-            AssistantErrorSection(message = message, onConnectAccount = onConnectAccount)
+            AssistantErrorSection(message = message, deepSeekScope = deepSeekScope, onConnectAccount = onConnectAccount)
         } else {
             val waitingFirstToken = message.isStreaming &&
                 message.text.isEmpty() &&

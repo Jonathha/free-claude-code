@@ -167,6 +167,10 @@ internal suspend fun DeepSeekWebBridge.dispatchImpl(
             if (!allowFresh && anchorKey != null && latest != null && latest.confirmedKey == anchorKey && taken?.matchedKey != anchorKey) {
                 taken = chatSessions.fromConfirmed(latest, hashes, turns)
             }
+            if (firstLocalRequest && localRun != null && !allowFresh && observed == null && confirmedKey == null &&
+                latest != null && priorLink != null && anchorKey != null && taken?.matchedKey != anchorKey) {
+                taken = chatSessions.fromMissingRepair(latest, hashes, turns, localRun, priorLink, systemKey) ?: taken
+            }
             // A completed local transcript can differ from the wire prefix (e.g. ephemeral
             // memory records were removed). Recover only a new user turn after an exact
             // remote history match, with the same confirmed scope, account and context.

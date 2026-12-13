@@ -22,10 +22,13 @@ internal class DeepSeekWebTerminal private constructor(
     private val closingWithId = "</fcc-terminal:$requestId>"
 
     private val hasReadFile = extraSchemas.any { it["name"]?.jsonPrimitiveOrNull()?.contentOrNull == "read_file" }
+    private val hasWriteFile = extraSchemas.any { it["name"]?.jsonPrimitiveOrNull()?.contentOrNull == "write_file" }
     private val hasWebSearch = extraSchemas.any { it["name"]?.jsonPrimitiveOrNull()?.contentOrNull == "web_search" }
     private val hasResearch = hasWebSearch || toolSchema != null ||
         extraSchemas.any { it["name"]?.jsonPrimitiveOrNull()?.contentOrNull == "fetch_url" }
     private val readFileExample = "$opening{\"tool\":\"read_file\",\"arguments\":{\"path\":\"arquivo.txt\"}}$closing"
+    private val fileRule = if (hasWriteFile)
+        """Para write_file, use {"tool":"write_file","arguments":{"path":"...","content":"..."}}. Em content, escape aspas (\") e quebras de linha (\n) do código, inclusive HTML.""" else ""
     private val extraInstructions = if (extraSchemas.isEmpty()) "" else
         "Outras ferramentas: " +
             (if (hasReadFile) "emita uma única linha $readFileExample. " else "use $opening e $closing com um objeto JSON contendo tool e arguments. ") +
@@ -43,6 +46,7 @@ internal class DeepSeekWebTerminal private constructor(
         Não procure credenciais, não contorne permissões nem bloqueios do aplicativo.
         ${toolSchema?.let { "Esquema do terminal realmente disponível: $it" }.orEmpty()}
         $extraInstructions
+        $fileRule
         ${if (hasResearch && !initialResearchCuePresent) com.example.fcc.agent.RESEARCH_CITATION_INSTRUCTION else ""}
     """.trimIndent()
 
@@ -61,6 +65,17 @@ internal class DeepSeekWebTerminal private constructor(
             "não reutilize identificadores de turnos anteriores."
     }
 
+    // A repair gets a new request ID. Show its exact envelope even when the schemas are unchanged.
+    fun repairNotice(): String = buildString {
+        appendLine("Retorne somente a chamada corrigida em uma única linha, sem comentário, Markdown ou DSML.")
+        if (toolSchema != null) appendLine("""Para $NAME, use $opening{"command":"..."}$closing.""")
+        if (extraSchemas.isNotEmpty()) {
+            appendLine("""Para as demais ferramentas, use $opening{"tool":"...","arguments":{}}$closing.""")
+            if (hasWriteFile) appendLine(fileRule)
+        }
+        append("Substitua os exemplos pelos dados originais da chamada rejeitada. Preserve o conteúdo e use apenas o marcador deste turno.")
+    }
+
     private val memorySchemas = extraSchemas.filter {
         it["name"]?.jsonPrimitiveOrNull()?.contentOrNull in PROJECT_MEMORY_TOOLS
     }
@@ -68,7 +83,7 @@ internal class DeepSeekWebTerminal private constructor(
     val followUpNotice = """
         ${if (toolSchema != null) "Se precisar do terminal, emita uma única linha $opening{\"command\":\"pwd\"}$closing com JSON válido." else "O shell continua indisponível."}
         Use outra ferramenta apenas se precisar de dados adicionais; conclua com os resultados reais.
-        ${if (extraSchemas.isEmpty()) "" else if (hasReadFile) "Outras ferramentas: $readFileExample. Use o esquema já informado." else "Outras ferramentas: use o marcador atual e os esquemas informados."}
+        ${if (extraSchemas.isEmpty()) "" else if (hasReadFile) "Outras ferramentas: $readFileExample. Use o esquema já informado." else "Outras ferramentas: use $opening e $closing com os campos tool e arguments dos esquemas informados."}
         ${if (memorySchemas.isEmpty()) "" else "Esquemas de memória disponíveis neste turno: ${JsonArray(memorySchemas)}"}
         ${extraSchemas.firstOrNull { it["name"]?.jsonPrimitiveOrNull()?.contentOrNull == com.example.fcc.agent.CONVERSATION_TITLE_TOOL }?.let { "Comando de título disponível: $it" }.orEmpty()}
         ${if (hasWebSearch) com.example.fcc.agent.buildAgentInitialResearchCue() else if (hasResearch) com.example.fcc.agent.RESEARCH_CITATION_INSTRUCTION else ""}
