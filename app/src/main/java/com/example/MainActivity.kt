@@ -29,7 +29,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
-        ReleasePresence.stop()
+        if (!isChangingConfigurations) ReleasePresence.stop()
         super.onStop()
     }
 

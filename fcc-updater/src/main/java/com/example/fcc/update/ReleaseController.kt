@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import com.example.fcc.integrity.installedSigners
+import com.example.fcc.integrity.officialUpdateSigner
 import com.example.fcc.integrity.verifyApkIdentity
 import android.net.Uri
 import android.os.Build
@@ -60,19 +61,21 @@ class ReleaseController private constructor(
 
     // One foreground observer. Resuming the Activity does not reset the retry deadline.
     suspend fun watch() = withContext(Dispatchers.IO) {
+        var foreground = true
         var manual = false
         while (true) {
             currentCoroutineContext().ensureActive()
             val wait = refreshLock.withLock {
                 val signed = ReleasePresence.canSign()
                 val now = SystemClock.elapsedRealtime()
-                if (schedule.due(now, signed, manual)) {
+                if (schedule.due(now, signed, manual, foreground)) {
                     val ui = mutable.value
                     if (ui.progress != null || ui.installing) return@withLock 60_000L
                     refresh(signed)
                 }
                 schedule.remaining(SystemClock.elapsedRealtime())
             }
+            foreground = false
             manual = withTimeoutOrNull(wait) { wakeup.receive() } ?: false
         }
     }
@@ -104,9 +107,9 @@ class ReleaseController private constructor(
     }
 
     private fun compatibleApk(apk: ReleaseApk?): ReleaseApk? {
-        if (apk == null || apk.signerSha256 == null) return apk
-        val installed = runCatching { installedSigners(app) }.getOrNull()
-        return apk.takeIf { installed == setOf(apk.signerSha256) }
+        if (apk == null) return null
+        val installed = runCatching { installedSigners(app) }.getOrNull() ?: return null
+        return apk.takeIf { officialUpdateSigner(apk.signerSha256, installed) }
     }
 
     private fun updateOffer(apk: ReleaseApk?, checkActive: () -> Unit) {

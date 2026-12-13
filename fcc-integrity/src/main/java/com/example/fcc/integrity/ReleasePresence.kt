@@ -33,7 +33,7 @@ import org.json.JSONObject
 enum class Authorization { UNKNOWN, ACTIVE, RETIRED, SUSPENDED, BLOCKED, UNVERIFIED, OFFLINE, UNAVAILABLE, INVALID_SIGNER }
 
 object ReleasePresence {
-    private const val signer = "2bdf3cb5b885ba1ea7f8c03b72f621c90db0802aab76519d33d2ab06389a18c9"
+    const val OFFICIAL_SIGNER = "2bdf3cb5b885ba1ea7f8c03b72f621c90db0802aab76519d33d2ab06389a18c9"
     @Volatile var state = Authorization.UNKNOWN
         private set
     @Volatile var ob: String? = null
@@ -62,7 +62,7 @@ object ReleasePresence {
         val pkg = context.packageManager.getPackageInfo(context.packageName, flags)
         val certs = if (Build.VERSION.SDK_INT >= 28) pkg.signingInfo?.apkContentsSigners else pkg.signatures
         ob = pkg.versionName
-        return pkg.versionCode == version && certs?.singleOrNull()?.let { sha256(it.toByteArray()) } == signer
+        return pkg.versionCode == version && certs?.singleOrNull()?.let { sha256(it.toByteArray()) } == OFFICIAL_SIGNER
     }
 
     private const val alias = "fcc.presence.v1"
@@ -78,13 +78,14 @@ object ReleasePresence {
     private var identity: Identity? = null
     @Volatile private var registered: Identity? = null
     private var retryAfter = 0L
+    private var lastStamp = 0L
 
     @Synchronized
     fun start(context: Context, base: String, version: Int, verified: () -> Unit) {
         if (task != null) return
         logForeground.start()
         task = executor.scheduleWithFixedDelay({
-            if (System.currentTimeMillis() >= retryAfter) {
+            if (state == Authorization.OFFLINE || System.currentTimeMillis() >= retryAfter) {
                 runCatching {
                     if (identity == null && !trusted(context, version)) {
                         state = Authorization.INVALID_SIGNER
@@ -122,11 +123,14 @@ object ReleasePresence {
 
     @Synchronized
     fun stop() {
+        if (task == null) return
         logForeground.stop()
         task?.cancel(false)
         task = null
-        writer?.outbox?.let { outbox ->
-            executor.execute { runCatching { outbox.checkpointForeground() } }
+        // Serialize the exit behind any pending registration and before the next start.
+        executor.execute {
+            runCatching { writer?.outbox?.checkpointForeground() }
+            registered?.let { current -> runCatching { send(current, false, online = false) } }
         }
     }
 
@@ -172,15 +176,16 @@ object ReleasePresence {
         return encode(signer.sign())
     }
 
-    private fun send(current: Identity, attest: Boolean, shipment: Shipment? = null): Int {
-        val time = System.currentTimeMillis()
+    private fun send(current: Identity, attest: Boolean, shipment: Shipment? = null, online: Boolean = true): Int {
+        val time = maxOf(System.currentTimeMillis(), lastStamp + 1)
+        lastStamp = time
         val events = JSONArray()
         shipment?.entries?.forEach { (uid, e) ->
             events.put(JSONObject().put("uid", uid).put("level", e.level).put("source", e.source)
                 .put("context", e.context).put("at", e.at))
         }
         val report = JSONObject().put("model", Build.MODEL.take(64)).put("android", Build.VERSION.SDK_INT)
-            .put("events", events).toString()
+            .put("online", online).put("events", events).toString()
         val json = JSONObject().put("report", report).put("id", current.id).put("time", time)
             .put("code", current.code).put("hash", current.hash)
             .put("signature", sign("fcc-presence-v2:${current.binding}:$time:${sha256(report.toByteArray())}"))
@@ -193,7 +198,7 @@ object ReleasePresence {
         val request = Request.Builder().url(url)
             .post(json.toString().toRequestBody("application/json".toMediaType())).build()
         return client.newCall(request).execute().use { response ->
-            if (response.code == 200) {
+            if (online && response.code == 200) {
                 val result = JSONObject(response.peekBody(1024).string())
                 check(result.getBoolean("ok"))
                 state = when (result.getString("state")) {
@@ -252,9 +257,15 @@ fun verifyApkIdentity(context: Context, versionCode: Int, versionName: String, s
     val candidate = manager.getPackageArchiveInfo(file.absolutePath, flags) ?: return false
     fun PackageInfo.code(): Long = if (Build.VERSION.SDK_INT >= 28) longVersionCode else versionCode.toLong()
     val existingSigners = installed.releaseSigners()
-    return candidate.packageName == installed.packageName &&
-        candidate.code() == versionCode.toLong() && candidate.code() > installed.code() &&
-        candidate.versionName == versionName &&
-        existingSigners.isNotEmpty() && existingSigners == candidate.releaseSigners() &&
-        (signerSha256 == null || existingSigners == setOf(signerSha256))
+    fun PackageInfo.identity() = ApkIdentity(packageName, code(), versionName, releaseSigners())
+    return candidate.identity().matchesUpdate(installed.identity(), versionCode, versionName, signerSha256)
 }
+
+internal data class ApkIdentity(val pkg: String, val code: Long, val name: String?, val signers: Set<String>) {
+    fun matchesUpdate(installed: ApkIdentity, offeredCode: Int, offeredName: String, signer: String?): Boolean =
+        pkg == installed.pkg && code == offeredCode.toLong() && code > installed.code && name == offeredName &&
+            officialUpdateSigner(signer, installed.signers) && signers == installed.signers
+}
+
+fun officialUpdateSigner(signer: String?, installed: Set<String>) =
+    signer == ReleasePresence.OFFICIAL_SIGNER && installed == setOf(signer)

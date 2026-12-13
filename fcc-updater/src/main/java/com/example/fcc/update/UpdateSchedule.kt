@@ -7,8 +7,8 @@ internal class UpdateSchedule {
     private var verified = false
     private var failures = 0
 
-    fun due(now: Long, signed: Boolean, manual: Boolean = false) =
-        now >= notBefore && (manual || now >= next || signed != verified)
+    fun due(now: Long, signed: Boolean, manual: Boolean = false, foreground: Boolean = false) =
+        now >= notBefore && (manual || (foreground && failures == 0) || now >= next || signed != verified)
 
     fun remaining(now: Long) = (next - now).coerceAtLeast(1L)
 

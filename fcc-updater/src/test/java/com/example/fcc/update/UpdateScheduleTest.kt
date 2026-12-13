@@ -4,6 +4,15 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class UpdateScheduleTest {
+    @Test fun foregroundRefreshesSuccessfulCheckButKeepsFailureDeadline() {
+        val timer = UpdateSchedule()
+        timer.success(0, false)
+        assertTrue(timer.due(100, false, foreground = true))
+        timer.failure(200, false, 120)
+        assertFalse(timer.due(300, false, foreground = true))
+        assertTrue(timer.due(120200, false, foreground = true))
+    }
+
     @Test fun recheckOnVerifiedPresenceAndAfterExpiry() {
         val timer = UpdateSchedule()
         assertTrue(timer.due(0, false))
