@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import com.example.fcc.config.PreparedImageAttachment
 import com.example.fcc.ui.ChatUiMessage
 import com.example.fcc.ui.components.ComposerEditHeader
@@ -32,8 +33,30 @@ internal fun ChatScreenComposer(
     onConfirmEdit: (String, String) -> Unit = { _, _ -> },
     modelEffortLabel: String = "",
     onBeforeSend: () -> Boolean = { true },
+    externalDraft: String? = null,
+    externalDraftChanged: ((String) -> Unit)? = null,
+    externalSend: (suspend (String) -> Boolean)? = null,
 ) {
-    var draft by rememberSaveable { mutableStateOf("") }
+    var draft by rememberSaveable { mutableStateOf(externalDraft.orEmpty()) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var admitting by androidx.compose.runtime.remember { mutableStateOf(false) }
+    fun submitDraft() {
+        if (admitting || !onBeforeSend()) return
+        val prompt = draft
+        if (externalSend == null) {
+            draft = ""
+            onSend(prompt)
+            return
+        }
+        admitting = true
+        scope.launch {
+            try {
+                if (externalSend(prompt) && draft == prompt) draft = ""
+            } finally {
+                admitting = false
+            }
+        }
+    }
     var editDraft by rememberSaveable(editingMessage?.id) { mutableStateOf(editingMessage?.text.orEmpty()) }
     val editing = editingMessage != null
     val editHeader: (@Composable () -> Unit)? = if (editing) {
@@ -52,6 +75,7 @@ internal fun ChatScreenComposer(
             } else {
                 if (isVoiceListening && text != externalVoiceText) onManualDraftEditDuringVoice(text)
                 draft = text
+                externalDraftChanged?.invoke(text)
             }
         },
         pendingAttachment = if (editing) null else pendingAttachment,
@@ -75,11 +99,7 @@ internal fun ChatScreenComposer(
             ignoreLateVoiceText = true
             if (isVoiceListening) onManualDraftEditDuringVoice(draft)
             if ((draft.isNotBlank() || pendingAttachment != null) && !isStreaming && !isPreparingImage) {
-                if (onBeforeSend()) {
-                    val prompt = draft
-                    draft = ""
-                    onSend(prompt)
-                }
+                submitDraft()
             }
         },
         onPickImage = onPickImage,
@@ -90,11 +110,7 @@ internal fun ChatScreenComposer(
                     onConfirmEdit(editingMessage.id, editDraft)
                 }
             } else if ((draft.isNotBlank() || pendingAttachment != null) && !isStreaming && !isPreparingImage) {
-                if (onBeforeSend()) {
-                    val prompt = draft
-                    draft = ""
-                    onSend(prompt)
-                }
+                submitDraft()
             }
         },
         onStop = onStop,

@@ -179,7 +179,7 @@ if (openCodeReview) {
 }
 
 dependencies {
-  if (openCodeReview) debugImplementation("com.example.fcc:opencode:5b3fd174")
+  if (openCodeReview) add("debugImplementation", "com.example.fcc:opencode:5b3fd174")
   implementation(project(":fcc-updater"))
   implementation(platform(libs.androidx.compose.bom))
   // implementation(platform(libs.firebase.bom))

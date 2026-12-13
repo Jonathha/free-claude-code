@@ -132,6 +132,11 @@ fun ChatScreen(
     onBeforeSend: () -> Boolean = { true },
     externalModelLabel: String? = null,
     externalAttachmentPicker: (() -> Unit)? = null,
+    externalDraft: String? = null,
+    externalDraftChanged: ((String) -> Unit)? = null,
+    externalSend: (suspend (String) -> Boolean)? = null,
+    externalFiles: List<String> = emptyList(),
+    removeExternalFile: ((Int) -> Unit)? = null,
 ) {
     val colors = LocalFccColors.current
     val context = LocalContext.current
@@ -234,7 +239,15 @@ fun ChatScreen(
             }
         }
 
+        externalFiles.forEachIndexed { index, name ->
+            OutlinedButton(onClick = { removeExternalFile?.invoke(index) }) {
+                Text("Remover • $name", maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
         ChatScreenComposer(
+            externalDraft = externalDraft,
+            externalDraftChanged = externalDraftChanged,
+            externalSend = externalSend,
             externalVoiceText = externalVoiceText,
             onManualDraftEditDuringVoice = onManualDraftEditDuringVoice,
             pendingAttachment = pendingAttachment,

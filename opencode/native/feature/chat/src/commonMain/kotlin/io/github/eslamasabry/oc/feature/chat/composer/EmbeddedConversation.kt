@@ -34,7 +34,10 @@ public class EmbeddedSession(
     public val canSend: Boolean,
     public val modelLabel: String?,
     public val send: suspend (String) -> Boolean,
-    public val removeLast: () -> Unit,
+    public val draft: String,
+    public val draftChanged: (String) -> Unit,
+    public val attachments: List<String>,
+    public val remove: (Int) -> Unit,
     public val attach: () -> Unit,
     public val stop: () -> Unit,
     public val picker: @Composable (Boolean, () -> Unit) -> Unit,
@@ -85,10 +88,10 @@ internal fun EmbeddedConversation(chat: ChatUi, chrome: ComposerChrome, render: 
                 current.available && !current.sending && !current.pickingFile && !chrome.busy() &&
                     !chrome.requestWaiting() && vm.send(text).also { if (it) chrome.onSent() }
             },
-            removeLast = {
-                val index = vm.state.value.draft.attachments.lastIndex
-                if (index >= 0) vm.removeAttachment(index)
-            },
+            draft = state.draft.text,
+            draftChanged = vm::draftChanged,
+            attachments = state.draft.attachments.map { it.filename },
+            remove = vm::removeAttachment,
             attach = vm::attachFile,
             stop = { if (chrome.busy() && !chrome.stopping()) chrome.onStop() },
             picker = { visible, dismiss ->

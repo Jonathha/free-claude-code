@@ -26,7 +26,7 @@ import kotlinx.coroutines.launch
 internal class OpenCodeHost : OcApplication(), OpenCodeEntry {
     override fun onCreate() {
         super.onCreate()
-        DiagnosticLog.install(this)
+        if (isMainProcess()) DiagnosticLog.install(this)
     }
 
     override fun onDiagnostic(level: String, source: String) {
@@ -50,7 +50,13 @@ internal class OpenCodeHost : OcApplication(), OpenCodeEntry {
             val notices = remember { SnackbarHostState() }
             val voice = rememberVoiceBinding(scope, notices)
             var source by remember { mutableStateOf(false) }
-            var models by remember { mutableStateOf(false) }
+            var models by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+            LaunchedEffect(activity) {
+                if (activity?.intent?.getBooleanExtra("fcc.models", false) == true) {
+                    activity.intent.removeExtra("fcc.models")
+                    models = true
+                }
+            }
             var preview by remember { mutableStateOf<PreviewArtifactRecord?>(null) }
             val key = "oc:${session.profile.length}:${session.profile}:${session.session}"
             val messages = remember(session.messages, session.busy) {
@@ -73,7 +79,14 @@ internal class OpenCodeHost : OcApplication(), OpenCodeEntry {
                 ChatScreen(
                     config = config, messages = messages, conversationId = key,
                     pendingAttachment = null, isPreparingImage = false, isStreaming = session.busy,
-                    onAttachImageUri = { session.attach() }, onRemovePendingImage = session.removeLast,
+                    onAttachImageUri = { session.attach() }, onRemovePendingImage = { if (session.attachments.isNotEmpty()) session.remove(session.attachments.lastIndex) },
+                    externalFiles = session.attachments, removeExternalFile = session.remove,
+                    externalDraft = session.draft, externalDraftChanged = session.draftChanged,
+                    externalSend = { text ->
+                        val accepted = session.send(text)
+                        if (!accepted) scope.launch { notices.showSnackbar("O OpenCode não aceitou a mensagem.") }
+                        accepted
+                    },
                     externalAttachmentPicker = session.attach,
                     externalModelLabel = session.modelLabel ?: "OpenCode",
                     onSendMessage = ::submit, onStopStreaming = session.stop,

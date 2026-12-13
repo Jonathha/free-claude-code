@@ -6,7 +6,7 @@ import sys
 import xml.etree.ElementTree as ET
 
 SOURCE = "5b3fd1743dac63ec0aabeee1e91d3ee03946cd9c"
-CHECKPOINT = "0ae988c"
+CHECKPOINT = "0ae988ce57bbde74837893a75ac75367f7c2d0e8"
 base = Path(__file__).resolve().parents[1]
 native = base / "opencode/native"
 origin = Path(sys.argv[1]).resolve()
