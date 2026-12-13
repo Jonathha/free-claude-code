@@ -13,6 +13,16 @@ import kotlinx.coroutines.launch
 
 @Composable
 internal fun AppSidebar(config: FccConfig, viewModel: FccViewModel, ui: AppUiState) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val openCode = context.applicationContext as? OpenCodeEntry
+    val settings = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        when (result.resultCode) {
+            android.app.Activity.RESULT_FIRST_USER -> ui.openSettings()
+            android.app.Activity.RESULT_OK -> ui.showQuickModelPicker = true
+        }
+    }
     val serverState by viewModel.serverState.collectAsStateWithLifecycle()
     val conversations by viewModel.conversations.collectAsStateWithLifecycle()
     val activeConversationId by viewModel.activeConversationId.collectAsStateWithLifecycle()
@@ -41,7 +51,8 @@ internal fun AppSidebar(config: FccConfig, viewModel: FccViewModel, ui: AppUiSta
         onOpenSettings = {
             ui.scope.launch {
                 ui.drawerState.close()
-                ui.openSettings()
+                if (openCode == null) ui.openSettings()
+                else settings.launch(openCode.destination(context).putExtra("fcc.settings", true))
             }
         },
     )

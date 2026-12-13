@@ -47,7 +47,26 @@ import io.github.eslamasabry.opencode_mobile.graph.PlatformAccessors
  * backup) and 6–7 (migration runner, prefs warm-up) are P5's and slice 1's; the preview flavour
  * never migrates.
  */
-class OcApplication : Application(), GraphOwner {
+open class OcApplication : Application(), GraphOwner {
+    open val conversationContent: (@androidx.compose.runtime.Composable (io.github.eslamasabry.oc.feature.chat.composer.EmbeddedSession) -> Unit)? = null
+
+    protected open fun onDiagnostic(level: String, source: String) = Unit
+    private val persistentDiagnostics = object : io.github.eslamasabry.oc.core.common.LogSink {
+        override fun write(entry: io.github.eslamasabry.oc.core.common.LogEntry) {
+            // Do not persist arbitrary message bodies, command output, file names or dynamic tags.
+            if (entry.severity == Severity.Warn || entry.severity == Severity.Error) {
+                val category = when {
+                    entry.tag.contains("Linux", true) -> "Linux"
+                    entry.tag.contains("Install", true) -> "Install"
+                    entry.tag.contains("Server", true) -> "Server"
+                    entry.tag.contains("Session", true) -> "Session"
+                    else -> "Runtime"
+                }
+                onDiagnostic(entry.severity.name.uppercase(), category)
+            }
+        }
+    }
+
     private lateinit var buildInfo: AppBuildInfo
     private lateinit var redactor: Redactor
     private lateinit var reporting: Reporting
@@ -85,7 +104,7 @@ class OcApplication : Application(), GraphOwner {
                 // B-190: the app's own log ring for "Send a problem report".
                 appLogSinks(
                     debuggable = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0,
-                    base = listOf(DiagnosticsLogSink, io.github.eslamasabry.opencode_mobile.telemetry.TelemetryRingSink),
+                    base = listOf(persistentDiagnostics, DiagnosticsLogSink, io.github.eslamasabry.opencode_mobile.telemetry.TelemetryRingSink),
                     logcat = LogcatLogSink(),
                     asked = ::logTagAsked,
                 ),

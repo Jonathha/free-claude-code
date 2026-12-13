@@ -772,6 +772,16 @@ public fun ChatScreen(
             }
     androidx.compose.runtime.SideEffect { slashCommands.value = slashRows }
 
+    // Keep server requests and failed/loading states in their original handlers.
+    val embedded = io.github.eslamasabry.oc.feature.chat.composer.LocalEmbeddedConversation.current
+    if (embedded != null && state.phase == ChatPhase.Live && composerHost is
+        io.github.eslamasabry.oc.feature.chat.composer.BasicComposerHost &&
+        requests.card == null && !formWaiting && !chrome.requestWaiting() && !demoMode
+    ) {
+        io.github.eslamasabry.oc.feature.chat.composer.EmbeddedConversation(state, chrome, embedded)
+        return
+    }
+
     // The frame, its sibling menu and its confirmation share one modal layer. KitScreen
     // reuses this ancestor rather than creating a host scoped only to its own content.
     KitPromptLiftHost {

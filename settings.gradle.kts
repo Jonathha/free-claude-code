@@ -25,3 +25,12 @@ rootProject.name = "Free Claude Code"
 include(":app")
 include(":fcc-updater")
 include(":fcc-integrity")
+
+// Keep OC's convention plugins and version catalog in their original build.
+if (providers.gradleProperty("fccOpenCodeReview").orNull == "true") {
+  includeBuild("opencode/native") {
+    dependencySubstitution {
+      substitute(module("com.example.fcc:opencode")).using(project(":androidApp"))
+    }
+  }
+}

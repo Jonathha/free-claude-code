@@ -130,6 +130,8 @@ fun ChatScreen(
     conversationId: String? = null,
     onEditMessage: ((String, String) -> Boolean)? = null,
     onBeforeSend: () -> Boolean = { true },
+    externalModelLabel: String? = null,
+    externalAttachmentPicker: (() -> Unit)? = null,
 ) {
     val colors = LocalFccColors.current
     val context = LocalContext.current
@@ -174,7 +176,7 @@ fun ChatScreen(
             if (messages.isEmpty()) {
                 ChatScreenEmptyState(
                     config = config,
-                    hasAnyAccount = hasAnyAccount,
+                    hasAnyAccount = externalModelLabel != null || hasAnyAccount,
                     onOpenModelPicker = onOpenModelPicker,
                     onOpenConnect = onOpenConnect,
                     onOpenAdvancedProviders = onOpenAdvancedProviders,
@@ -241,7 +243,7 @@ fun ChatScreen(
             isVoiceListening = isVoiceListening,
             voiceLevel = voiceLevel,
             onToggleVoice = onToggleVoice,
-            onPickImage = {
+            onPickImage = externalAttachmentPicker ?: {
                 imagePickerLauncher.launch(
                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                 )
@@ -250,8 +252,8 @@ fun ChatScreen(
             onSend = { prompt -> onSendMessage(prompt) },
             onBeforeSend = onBeforeSend,
             onStop = onStopStreaming,
-            modelLabel = if (config.model.startsWith("deepseek_web/")) "DeepSeek" else pickerModelName(config.model),
-            modelEffortLabel = pickerEffortLabel(config.reasoningPolicy),
+            modelLabel = externalModelLabel ?: if (config.model.startsWith("deepseek_web/")) "DeepSeek" else pickerModelName(config.model),
+            modelEffortLabel = if (externalModelLabel != null) "" else pickerEffortLabel(config.reasoningPolicy),
             onOpenModelPicker = onOpenModelPicker,
             editingMessage = editingMessage,
             onCancelEdit = { editingMessageId = null },

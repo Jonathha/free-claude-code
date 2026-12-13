@@ -1,0 +1,102 @@
+package com.example
+
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.fcc.FccRuntime
+import com.example.fcc.agent.PreviewArtifactRecord
+import com.example.fcc.diagnostics.DiagnosticLog
+import com.example.fcc.model.ThemeMode
+import com.example.fcc.ui.ChatUiMessage
+import com.example.fcc.ui.components.PreviewSheetDialog
+import com.example.fcc.ui.screens.ChatScreen
+import com.example.ui.theme.FccTheme
+import io.github.eslamasabry.oc.feature.chat.composer.EmbeddedSession
+import io.github.eslamasabry.opencode_mobile.OcApplication
+import kotlinx.coroutines.launch
+
+internal class OpenCodeHost : OcApplication(), OpenCodeEntry {
+    override fun onCreate() {
+        super.onCreate()
+        DiagnosticLog.install(this)
+    }
+
+    override fun onDiagnostic(level: String, source: String) {
+        DiagnosticLog.record(level, "OpenCode", source)
+    }
+
+    override fun destination(context: Context) =
+        Intent(context, io.github.eslamasabry.opencode_mobile.MainActivity::class.java)
+
+    override val conversationContent: @Composable (EmbeddedSession) -> Unit = { session ->
+        val store = FccRuntime.get(this).configStore
+        val config by store.config.collectAsStateWithLifecycle()
+        val dark = when (config.themeMode) {
+            ThemeMode.DARK -> true
+            ThemeMode.LIGHT -> false
+            ThemeMode.SYSTEM -> androidx.compose.foundation.isSystemInDarkTheme()
+        }
+        FccTheme(darkTheme = dark) {
+            val activity = androidx.activity.compose.LocalActivity.current
+            val scope = rememberCoroutineScope()
+            val notices = remember { SnackbarHostState() }
+            val voice = rememberVoiceBinding(scope, notices)
+            var source by remember { mutableStateOf(false) }
+            var models by remember { mutableStateOf(false) }
+            var preview by remember { mutableStateOf<PreviewArtifactRecord?>(null) }
+            val key = "oc:${session.profile.length}:${session.profile}:${session.session}"
+            val messages = remember(session.messages, session.busy) {
+                session.messages.mapIndexed { index, row ->
+                    val role = if (row.user) "user" else "assistant"
+                    ChatUiMessage(
+                        id = "$key:${row.turn}:$role", role = role, text = row.text,
+                        thinking = row.thinking, isError = row.failed,
+                        modelLabel = row.model.orEmpty(),
+                        isStreaming = !row.user && session.busy && index == session.messages.lastIndex,
+                    )
+                }
+            }
+            fun submit(text: String) {
+                scope.launch {
+                    if (!session.send(text)) notices.showSnackbar("O OpenCode não aceitou a mensagem.")
+                }
+            }
+            Box(Modifier.fillMaxSize()) {
+                ChatScreen(
+                    config = config, messages = messages, conversationId = key,
+                    pendingAttachment = null, isPreparingImage = false, isStreaming = session.busy,
+                    onAttachImageUri = { session.attach() }, onRemovePendingImage = session.removeLast,
+                    externalAttachmentPicker = session.attach,
+                    externalModelLabel = session.modelLabel ?: "OpenCode",
+                    onSendMessage = ::submit, onStopStreaming = session.stop,
+                    onBeforeSend = { session.canSend },
+                    onOpenConnect = { models = true }, onOpenAdvancedProviders = { models = true },
+                    onOpenModelPicker = { source = true }, onOpenPreview = { preview = it },
+                    externalVoiceText = voice.liveText, isVoiceListening = voice.isListening,
+                    voiceLevel = voice.voiceLevel, onToggleVoice = voice.onToggle,
+                    onManualDraftEditDuringVoice = voice.onManualEdit,
+                )
+                SnackbarHost(notices, Modifier.align(Alignment.TopCenter))
+            }
+            if (source) ModelSourceDialog(
+                onDismiss = { source = false },
+                application = {
+                    source = false
+                    activity?.setResult(Activity.RESULT_OK)
+                    activity?.finish()
+                },
+                openCode = { source = false; models = true },
+            )
+            session.picker(models) { models = false }
+            preview?.let { PreviewSheetDialog(it, { preview = null }, ::submit) }
+        }
+    }
+}

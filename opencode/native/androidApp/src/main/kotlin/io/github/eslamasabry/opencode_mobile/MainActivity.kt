@@ -90,6 +90,12 @@ class MainActivity : ComponentActivity() {
                 }
                 if (!appearanceKnown) LaunchGround()
                 if (appearanceKnown) CompositionLocalProvider(
+                    io.github.eslamasabry.oc.feature.chat.composer.LocalEmbeddedConversation provides
+                        (application as OcApplication).conversationContent,
+                    io.github.eslamasabry.oc.feature.settings.ui.LocalApplicationSettings provides {
+                        setResult(RESULT_FIRST_USER)
+                        finish()
+                    },
                     LocalKitSecureWindow provides secureWindow,
                     LocalKitTerminalSlot provides AndroidKitTerminalSlot,
                     LocalTerminalLinkHost provides (graph as TerminalLinksGraph).terminalLinkHost,
@@ -126,6 +132,9 @@ class MainActivity : ComponentActivity() {
                                     LastRoute.reopen(lastRoute, navigator.top.value, ChatsRoute.Home)
                                 )
                                 lastRoute = emptyList()
+                                if (savedInstanceState == null && intent.getBooleanExtra("fcc.settings", false)) {
+                                    navigator.open(io.github.eslamasabry.oc.ui.routes.SettingsRoute.Home)
+                                }
                                 // B-619: a recreated window that came back on Conversations alone gets the
                                 // welcome back while nothing is saved, as a fresh start would.
                                 if (savedInstanceState != null) settings.firstRunStarter.resume()

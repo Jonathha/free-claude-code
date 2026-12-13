@@ -275,6 +275,7 @@ class BuiltinLinux(private val context: Context) {
      * unpack, not the download.
      */
     fun install(image: Image = imageForDevice(), progress: InstallProgress) {
+        requireLocalBoundary()
         synchronized(this) {
             check(!installingRuntime) { "A runtime installation is already running" }
             projectStorage.prepare()
@@ -1079,7 +1080,19 @@ class BuiltinLinux(private val context: Context) {
 
     /** proot's own path: the program a terminal session (LocalTerminal.kt) starts. */
     val prootPath: String
-        get() = "$nativeDir/libproot.so"
+        get() {
+            requireLocalBoundary()
+            return "$nativeDir/libproot.so"
+        }
+
+    // FCC's administrative HTTP routes can accept loopback alone. The upstream
+    // sandbox handles filesystem access but not TCP. Fail before download or exec.
+    private fun requireLocalBoundary() {
+        check(android.os.Process.is64Bit() && Build.SUPPORTED_64_BIT_ABIS.any {
+            it == "arm64-v8a" || it == "x86_64"
+        }) { "OpenCode local requer ARM64 ou x86_64." }
+        error("OpenCode local indisponível enquanto o isolamento dos serviços do FCC está pendente.")
+    }
 
     /**
      * Makes /root/projects/<name> as a new git project from the app, without running anything
@@ -1115,6 +1128,7 @@ class BuiltinLinux(private val context: Context) {
         agentUser: Boolean = false,
         compat: Boolean = false,
     ): List<String> {
+        requireLocalBoundary()
         prepareGuestForProot()
         val agentRoot =
             if (agentUser)

@@ -16,10 +16,19 @@ fun javaBuildString(value: String): String {
   return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 }
 
+// Only the review source set consumes the API 26 library. Keep the shipping variants unchanged.
+val openCodeReview = providers.gradleProperty("fccOpenCodeReview").orNull == "true"
+
 android {
+  if (openCodeReview) {
+    sourceSets.getByName("debug") {
+      java.srcDir("src/opencode/java")
+      manifest.srcFile("src/opencode/AndroidManifest.xml")
+    }
+  }
   namespace = "com.example"
   ndkVersion = "27.2.12479018"
-  compileSdk { version = release(36) { minorApiLevel = 1 } }
+  compileSdk { version = release(if (openCodeReview) 37 else 36) { minorApiLevel = 1 } }
 
   defaultConfig {
     ndk {
@@ -83,8 +92,8 @@ android {
 
   compileOptions {
     isCoreLibraryDesugaringEnabled = true
-    sourceCompatibility = JavaVersion.VERSION_11
-    targetCompatibility = JavaVersion.VERSION_11
+    sourceCompatibility = if (openCodeReview) JavaVersion.VERSION_17 else JavaVersion.VERSION_11
+    targetCompatibility = if (openCodeReview) JavaVersion.VERSION_17 else JavaVersion.VERSION_11
   }
   buildFeatures {
     compose = true
@@ -163,7 +172,14 @@ googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.W
 
 // Some unused dependencies are commented out below instead of being removed.
 // This makes it easy to add them back in the future if needed.
+if (openCodeReview) {
+  androidComponents.beforeVariants(androidComponents.selector().withBuildType("debug")) {
+    it.minSdk = 26
+  }
+}
+
 dependencies {
+  if (openCodeReview) debugImplementation("com.example.fcc:opencode:5b3fd174")
   implementation(project(":fcc-updater"))
   implementation(platform(libs.androidx.compose.bom))
   // implementation(platform(libs.firebase.bom))

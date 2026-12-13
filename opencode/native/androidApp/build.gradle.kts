@@ -1,3 +1,6 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile
+
 plugins {
     id("oc.android.library")
     alias(libs.plugins.compose.compiler)
@@ -28,7 +31,10 @@ android {
     }
 }
 
+tasks.withType<KotlinJvmCompile>().configureEach { compilerOptions.jvmTarget.set(JvmTarget.JVM_17) }
+
 dependencies {
+    api(project(":feature:chat"))
     // One line per shipped module (plan 03 §20.1: the coordinator adds each at merge). Metro merges
     // every
     // contribution on this classpath into AndroidAppGraph.
@@ -45,7 +51,7 @@ dependencies {
             ":ui:kit",
             ":ui:shell",
             ":feature:chats",
-            ":feature:chat",
+
             ":feature:chat-composer",
             ":feature:servers",
             ":feature:setupassistant",

@@ -306,6 +306,7 @@ private fun ColumnScope.HubBody(
         val large =
             LocalDensity.current.fontScale * 10 >= // F: lib/ui/screens/settings_screen.dart:290
                 18 // F: lib/ui/screens/settings_screen.dart:290
+        val applicationSettings = LocalApplicationSettings.current
         KitRowGroup(leadingTiles = true) {
             hub.groups.forEach { group ->
                 KitRow(
@@ -327,6 +328,15 @@ private fun ColumnScope.HubBody(
                             actions.onOpen(SettingsPage.Group(group))
                         }
                     },
+                )
+            }
+            if (applicationSettings != null) {
+                KitRow(
+                    title = "Free Claude Code",
+                    modifier = Modifier.heightIn(min = HUB_ROW_HEIGHT.dp).testTag("settings-fcc"),
+                    leading = if (large) null else KitRowLeading.Glyph(KitIcons.phone),
+                    trailing = if (large) KitRowTrailing.None else KitRowTrailing.Chevron,
+                    onClick = applicationSettings,
                 )
             }
         }
@@ -639,3 +649,5 @@ private fun otherConversationsHint(
         OtherConversationsMode.EdgeLight -> Res.string.dockModeEdgeLightHint
         OtherConversationsMode.Hidden -> Res.string.dockModeHiddenHint
     }
+
+public val LocalApplicationSettings = androidx.compose.runtime.staticCompositionLocalOf<(() -> Unit)?> { null }
