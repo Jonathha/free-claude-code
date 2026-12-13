@@ -1,5 +1,6 @@
 package com.example.fcc.update
 
+import com.example.fcc.integrity.ReleasePresence
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
@@ -13,15 +14,18 @@ import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
-internal class ReleaseTransport(private val origin: HttpUrl) {
-    private val client = OkHttpClient.Builder()
+internal class ManifestUnavailable(val retrySeconds: Long) : java.io.IOException()
+internal class DownloadLimit(val seconds: Long) : java.io.IOException()
+
+internal class ReleaseTransport(private val origin: HttpUrl,
+    private val client: OkHttpClient = OkHttpClient.Builder()
         .followRedirects(false)
         .followSslRedirects(false)
         .connectTimeout(8, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .callTimeout(15, TimeUnit.MINUTES)
         .build()
-
+) {
     private val publicDownloads by lazy {
         client.newBuilder().proxy(Proxy.NO_PROXY).dns(object : Dns {
             override fun lookup(hostname: String): List<InetAddress> =
@@ -48,6 +52,9 @@ internal class ReleaseTransport(private val origin: HttpUrl) {
         }.build()
         return client.newCall(request).execute().use { response ->
             if (allowUnsupported && response.code == 400) return@use null
+            if (response.code == 429 || response.code >= 500) {
+                throw ManifestUnavailable(response.header("Retry-After")?.toLongOrNull()?.coerceIn(1, 86400) ?: 0)
+            }
             check(response.isSuccessful)
             val body = requireNotNull(response.body)
             require(body.contentLength() <= maximum)
@@ -59,11 +66,17 @@ internal class ReleaseTransport(private val origin: HttpUrl) {
         require(if (apk.directDownload) apk.url.isPublicApkSource() && apk.signerSha256 != null
             else apk.url.isCleanHttps() && apk.url.isApprovedApkUrl(origin, apk.versionCode))
         val downloadClient = if (apk.directDownload) publicDownloads else client
+        val ticket = File(to.path + ".ticket")
+        val previous = to.length().takeIf { it in 1 until apk.size } ?: 0L
         var url = apk.url
         repeat(4) { hop ->
             checkActive()
             val request = Request.Builder().url(url).header("Accept-Encoding", "identity").apply {
-                if (url.host == origin.host && url.port == origin.port) ReleasePresence.authorize(this, origin)
+                if (previous > 0) header("Range", "bytes=$previous-")
+                if (url.host == origin.host && url.port == origin.port) {
+                    ReleasePresence.authorize(this, origin)
+                    if (previous > 0 && ticket.isFile) header("X-FCC-Transfer", ticket.readText())
+                }
             }.build()
             downloadClient.newCall(request).execute().use { response ->
                 if (response.code in setOf(301, 302, 303, 307, 308)) {
@@ -72,19 +85,39 @@ internal class ReleaseTransport(private val origin: HttpUrl) {
                         else url.host == "github.com" && next.isApprovedApkRedirect())
                     url = next
                 } else {
-                    check(response.code == 200)
+                    if (response.code == 429) throw DownloadLimit(response.header("Retry-After")?.toLongOrNull()?.coerceIn(1, 86400) ?: 60)
+                    if (response.code >= 500) throw java.io.IOException("Servidor indisponível")
+                    val offset = if (response.code == 206) {
+                        require(previous > 0 && response.header("Content-Range") == "bytes $previous-${apk.size - 1}/${apk.size}")
+                        previous
+                    } else {
+                        check(response.code == 200)
+                        0L
+                    }
+                    if (url.host == origin.host && url.port == origin.port) {
+                        response.header("X-FCC-Transfer")?.takeIf { it.matches(Regex("[a-f0-9-]{36}")) }?.let { ticket.writeText(it) }
+                    }
                     val type = response.header("Content-Type")?.substringBefore(';')?.trim().orEmpty()
                     require(!type.startsWith("text/", ignoreCase = true) &&
                         !type.equals("application/json", ignoreCase = true) &&
                         !type.equals("application/xhtml+xml", ignoreCase = true))
                     val body = requireNotNull(response.body)
                     val declared = body.contentLength()
-                    require(declared == -1L || declared == apk.size)
+                    require(declared == -1L || declared == apk.size - offset)
                     val digest = MessageDigest.getInstance("SHA-256")
-                    var received = 0L
+                    if (offset > 0) to.inputStream().use { prefix ->
+                        val block = ByteArray(65536)
+                        while (true) {
+                            checkActive()
+                            val count = prefix.read(block)
+                            if (count < 0) break
+                            digest.update(block, 0, count)
+                        }
+                    }
+                    var received = offset
                     var percent = 0
                     body.byteStream().use { stream ->
-                        to.outputStream().buffered().use { out ->
+                        java.io.FileOutputStream(to, offset > 0).buffered().use { out ->
                             val buffer = ByteArray(64 * 1024)
                             while (true) {
                                 checkActive()
@@ -102,7 +135,9 @@ internal class ReleaseTransport(private val origin: HttpUrl) {
                             }
                         }
                     }
-                    require(received == apk.size && secureEquals(digest.digest().hex(), apk.sha256))
+                    if (received != apk.size) throw java.io.EOFException()
+                    require(secureEquals(digest.digest().hex(), apk.sha256))
+                    ticket.delete()
                     return
                 }
             }

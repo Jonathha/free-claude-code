@@ -4,7 +4,8 @@ import android.os.Bundle
 import android.os.SystemClock
 import android.view.MotionEvent
 import com.example.fcc.diagnostics.DiagnosticLog
-import com.example.fcc.update.ReleasePresence
+import com.example.fcc.integrity.ReleasePresence
+import com.example.fcc.update.ReleaseController
 import androidx.activity.OnBackPressedCallback
 import androidx.core.view.WindowCompat
 import com.example.fcc.setup.EnvironmentInstaller
@@ -23,7 +24,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         if (!BuildConfig.DEBUG && BuildConfig.FCC_UPDATE_BASE_URL.isNotBlank()) {
-            ReleasePresence.start(applicationContext, BuildConfig.FCC_UPDATE_BASE_URL, BuildConfig.VERSION_CODE)
+            ReleasePresence.start(applicationContext, BuildConfig.FCC_UPDATE_BASE_URL, BuildConfig.VERSION_CODE) { ReleaseController.onPresenceVerified() }
         }
     }
 

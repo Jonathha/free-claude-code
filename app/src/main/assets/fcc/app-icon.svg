@@ -1,14 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
-  <g fill="none" stroke="#f97316" stroke-linecap="round" stroke-linejoin="round" stroke-width="56">
-    <path d="M220 300h170c24 0 38 9 52 28l130 162c12 15 22 22 46 22h48"/>
-    <path d="M220 512h446"/>
-    <path d="M220 724h170c24 0 38-9 52-28l130-162c12-15 22-22 46-22h48"/>
-  </g>
-  <g fill="#f97316">
-    <circle cx="220" cy="300" r="62"/>
-    <circle cx="220" cy="512" r="62"/>
-    <circle cx="220" cy="724" r="62"/>
-  </g>
-  <rect x="648" y="390" width="244" height="244" rx="54" fill="#080b12" stroke="#f97316" stroke-width="56"/>
-  <path d="m742 454 58 58-58 58" fill="none" stroke="#f8fafc" stroke-linecap="round" stroke-linejoin="round" stroke-width="48"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1152" height="1152" viewBox="0 0 1152 1152">
+    <defs>
+        <linearGradient id="mint" gradientUnits="userSpaceOnUse" x1="588" y1="239" x2="713" y2="1048">
+            <stop stop-color="#BAEBD3"/>
+            <stop offset=".5" stop-color="#9BCBAF"/>
+            <stop offset="1" stop-color="#84BA9E"/>
+        </linearGradient>
+    </defs>
+    <rect width="1152" height="1152" rx="120" fill="#161616"/>
+    <g transform="translate(-64 -92)">
+        <path fill="url(#mint)" d="M 830 235 C 704 235 509 335 394 463 C 309 558 248 699 248 798 C 248 870 269 897 315 906 C 369 916 335 980 450 1022 C 560 1062 790 1050 903 982 C 988 931 1007 863 988 753 C 978 696 995 675 1023 593 C 1054 502 993 484 842 480 C 774 478 823 372 868 290 C 892 245 869 235 830 235 Z"/>
+        <path fill="#161616" d="M 760 644 C 649 644 544 674 497 723 C 446 776 439 865 474 934 C 507 997 577 1018 719 1003 C 880 986 955 933 944 812 C 933 702 884 644 760 644 Z"/>
+        <path fill="#F7F6F1" d="M 611 767 C 638 764 664 797 670 842 C 676 886 659 925 631 928 C 604 931 578 898 572 853 C 566 809 583 770 611 767 Z M 818 746 C 842 743 865 776 870 819 C 875 862 860 898 836 901 C 812 904 789 871 784 828 C 779 785 794 749 818 746 Z"/>
+    </g>
 </svg>

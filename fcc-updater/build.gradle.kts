@@ -14,6 +14,7 @@ android {
 }
 
 dependencies {
+  api(project(":fcc-integrity"))
   api(libs.okhttp)
   api(libs.kotlinx.coroutines.core)
   implementation(libs.kotlinx.coroutines.android)

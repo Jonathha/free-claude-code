@@ -24,3 +24,4 @@ rootProject.name = "Free Claude Code"
 
 include(":app")
 include(":fcc-updater")
+include(":fcc-integrity")

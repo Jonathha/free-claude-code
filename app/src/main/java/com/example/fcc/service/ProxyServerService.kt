@@ -124,7 +124,7 @@ class ProxyServerService : Service() {
         )
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(getString(R.string.proxy_notif_title))
             .setContentText("http://127.0.0.1:${cfg.port} • ${cfg.model}")
             .setContentIntent(openIntent)

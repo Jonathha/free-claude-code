@@ -31,6 +31,9 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.BuildConfig
 import kotlinx.coroutines.Dispatchers
@@ -38,7 +41,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 
 private data class UpdateSurface(
-    val apkName: String?,
+    val checkFailure: String?,
+    val retry: (() -> Unit)?,
+    val ready: Boolean,
     val apkCode: Int?,
     val openDetails: () -> Unit,
 )
@@ -60,12 +65,19 @@ internal fun ReleaseUpdateHost(content: @Composable () -> Unit) {
         }
     }
     val updater = controller
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(updater, lifecycle) {
+        if (updater != null) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { updater.watch() }
+    }
     val ui = updater?.state?.collectAsStateWithLifecycle()?.value ?: ReleaseUi()
     var details by rememberSaveable { mutableStateOf(false) }
     val open = remember<() -> Unit> { { details = true } }
     val apk = ui.apk
     CompositionLocalProvider(
-        LocalUpdateSurface provides UpdateSurface(ui.apk?.versionName, ui.apk?.versionCode, open),
+        LocalUpdateSurface provides UpdateSurface(
+            ui.checkFailure, if (ui.retryAllowed && updater != null) updater::retryCheck else null,
+            ui.ready != null, ui.apk?.versionCode, open,
+        ),
         content = content,
     )
     if (details && updater != null && apk != null) {
@@ -77,14 +89,22 @@ internal fun ReleaseUpdateHost(content: @Composable () -> Unit) {
 @Composable
 internal fun OfferReleaseUpdate(snackbar: SnackbarHostState, streaming: StateFlow<Boolean>) {
     val surface = LocalUpdateSurface.current ?: return
-    val key = surface.apkCode?.let { "apk:$it" } ?: return
+    val error = surface.checkFailure.takeIf { surface.apkCode == null }
+    val key = surface.apkCode?.let { "apk:$it:${surface.ready}" } ?: error ?: return
     val isStreaming by streaming.collectAsStateWithLifecycle()
     var shown by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(key, isStreaming, snackbar) {
         if (key == shown || isStreaming) return@LaunchedEffect
-        val result = snackbar.showSnackbar("Nova versão disponível", actionLabel = "Ver", withDismissAction = true)
+        val result = snackbar.showSnackbar(
+            error ?: if (surface.ready) "Atualização pronta para instalar" else "Nova versão disponível",
+            actionLabel = if (error == null) "Ver" else surface.retry?.let { "Tentar novamente" },
+            withDismissAction = true,
+            duration = androidx.compose.material3.SnackbarDuration.Long,
+        )
         shown = key
-        if (result == SnackbarResult.ActionPerformed) surface.openDetails()
+        if (result == SnackbarResult.ActionPerformed) {
+            if (error != null) surface.retry?.invoke() else surface.openDetails()
+        }
     }
 }
 

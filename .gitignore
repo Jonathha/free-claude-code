@@ -16,3 +16,6 @@
 local.properties
 .env
 debug.keystore
+
+/fcc-integrity/build/
+/fcc-updater/build/

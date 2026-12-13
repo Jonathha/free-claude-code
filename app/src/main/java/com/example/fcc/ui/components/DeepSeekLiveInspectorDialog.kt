@@ -46,7 +46,9 @@ import com.example.fcc.diagnostics.DiagnosticLog
 import com.example.ui.theme.LocalFccColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.withContext
 
 @Composable
@@ -58,12 +60,15 @@ internal fun DeepSeekLiveInspectorDialog(onDismiss: () -> Unit) {
     var showLogsTab by remember { mutableStateOf(false) }
     var reloadRequest by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(Unit) {
-        while (isActive) {
-            logs = withContext(Dispatchers.IO) {
-                DiagnosticLog.snapshot().filter { it.contains(" DeepSeek-Web — ") }.take(300)
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            DiagnosticLog.changes.collect {
+                logs = withContext(Dispatchers.IO) {
+                    DiagnosticLog.snapshot().filter { it.contains(" DeepSeek-Web — ") }.take(300)
+                }
+                delay(1000)
             }
-            delay(1000)
         }
     }
 

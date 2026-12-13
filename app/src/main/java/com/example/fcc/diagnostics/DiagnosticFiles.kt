@@ -56,9 +56,19 @@ internal object DiagnosticFiles {
 
     fun read(root: File): List<String> {
         val files = listOf(File(root, "events.previous.log"), File(root, "events.log")) + fatalFiles(root).take(6)
-        return files.flatMap { file ->
-            runCatching { if (file.length() <= MAX_BYTES + MAX_LINE * 4) file.readLines() else emptyList() }
-                .getOrDefault(emptyList())
-        }.sorted().takeLast(500).asReversed()
+        // Bound live memory even when rotated files contain thousands of short records.
+        val recent = java.util.PriorityQueue<String>(500)
+        files.forEach { file ->
+            runCatching {
+                if (file.length() in 1..(MAX_BYTES + MAX_LINE * 4)) file.forEachLine { line ->
+                    if (recent.size < 500) recent.add(line)
+                    else if (line > recent.element()) {
+                        recent.poll()
+                        recent.add(line)
+                    }
+                }
+            }
+        }
+        return recent.sortedDescending()
     }
 }

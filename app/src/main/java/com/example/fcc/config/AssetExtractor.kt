@@ -39,15 +39,15 @@ class AssetExtractor(private val context: Context) {
             }.getOrNull()
             if (bundled != null) return bundled
         }
-        val local = if (clean == "app-icon.svg") {
-            File(fccHomeDir, "app-icon.svg")
-        } else {
-            File(adminStaticDir, clean)
+        if (clean == "app-icon.svg") {
+            // The extracted asset may still contain the previous launcher artwork.
+            return runCatching { context.assets.open("fcc/app-icon.svg").use { it.readBytes() } }.getOrNull()
         }
+        val local = File(adminStaticDir, clean)
         if (local.isFile) {
             return runCatching { local.readBytes() }.getOrNull()
         }
-        val assetPath = if (clean == "app-icon.svg") "fcc/app-icon.svg" else "fcc/admin_static/$clean"
+        val assetPath = "fcc/admin_static/$clean"
         return runCatching {
             context.assets.open(assetPath).use { it.readBytes() }
         }.getOrNull()

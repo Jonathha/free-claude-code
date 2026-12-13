@@ -17,6 +17,11 @@ on:
         description: Build a release APK with the protected signing key (main only)
         type: boolean
         default: false
+      delivery:
+        description: Destino do APK
+        type: choice
+        default: r2
+        options: [r2, external]
       release_version_code:
         description: Increasing internal number, required for a release APK
         type: number
@@ -112,8 +117,7 @@ jobs:
           test -x "$sdkmanager"
           "$sdkmanager" --sdk_root="$ANDROID_HOME" --install 'platforms;android-36.1' 'ndk;27.2.12479018'
           if [[ "${{ inputs.run_updater_tests }}" == 'true' ]]; then
-            gradle :fcc-updater:testDebugUnitTest --tests 'com.example.fcc.update.*' --stacktrace
-            gradle :app:testDebugUnitTest --tests 'com.example.fcc.update.ReleaseBackgroundJobTest' --stacktrace
+            gradle :fcc-integrity:testDebugUnitTest :fcc-updater:testDebugUnitTest --tests 'com.example.fcc.update.*' --stacktrace
           fi
           gradle :app:assembleDebug --stacktrace
           apk=app/build/outputs/apk/debug/app-debug.apk
@@ -164,7 +168,7 @@ jobs:
 
   release_apk:
     if: ${{ inputs.build_release && github.ref == 'refs/heads/main' }}
-    needs: build
+    needs: [build, apk]
     runs-on: ubuntu-24.04
     environment: release
     permissions:
@@ -199,6 +203,7 @@ jobs:
           FCC_UPDATE_BASE_URL: ${{ vars.FCC_UPDATE_BASE_URL }}
           FCC_UPDATE_PUBLIC_KEY: ${{ vars.FCC_UPDATE_PUBLIC_KEY }}
           FCC_RELEASE_VERSION_CODE: ${{ inputs.release_version_code }}
+          FCC_DELIVERY: ${{ inputs.delivery }}
           FCC_RELEASE_VERSION_NAME: ${{ inputs.release_version_name }}
           FCC_RELEASE_KEYSTORE_BASE64: ${{ secrets.FCC_RELEASE_KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.FCC_RELEASE_STORE_PASSWORD }}
@@ -241,7 +246,8 @@ jobs:
               while chunk := src.read(32 * 1024 * 1024):
                   digest.update(chunk)
                   parts.append(hashlib.sha256(chunk).hexdigest())
-          metadata = dict(versionCode=int(os.environ["FCC_RELEASE_VERSION_CODE"]),
+          import time
+          metadata = dict(delivery=os.environ["FCC_DELIVERY"], builtAt=int(time.time()), versionCode=int(os.environ["FCC_RELEASE_VERSION_CODE"]),
                           versionName=os.environ["FCC_RELEASE_VERSION_NAME"],
                           sha256=digest.hexdigest(), parts=parts, size=apk.stat().st_size,
                           signerSha256=os.environ["EXPECTED_CERT"], commit=os.environ["GITHUB_SHA"])
@@ -256,6 +262,7 @@ jobs:
           if-no-files-found: error
       - name: Stage verified APK in FCC Releases
         env:
+          DELIVERY: ${{ inputs.delivery }}
           FCC_UPDATE_BASE_URL: ${{ vars.FCC_UPDATE_BASE_URL }}
         run: |
           set -euo pipefail
@@ -263,11 +270,13 @@ jobs:
           dir="$RUNNER_TEMP/fcc-release-upload"
           tmp="$(mktemp -d)"
           trap 'rm -rf "$tmp"' EXIT
-          split -b 32M -d -a 1 "$dir/free-claude-code.apk" "$tmp/part"
-          for part in "$tmp"/part*; do
-            curl --proto '=https' --max-time 180 --retry 3 --fail --silent --show-error \
-              -H "X-Build-Proof: $(cat "$dir/build-proof.json")" --upload-file "$part" \
-              "$FCC_UPDATE_BASE_URL/api/internal/apk/part/${part: -1}"
-          done
-          curl --proto '=https' --retry 3 --max-time 20 --fail --silent --show-error \
+          if [[ "$DELIVERY" == r2 ]]; then
+            split -b 32M -d -a 1 "$dir/free-claude-code.apk" "$tmp/part"
+            for part in "$tmp"/part*; do
+              curl --proto '=https' --max-time 180 --retry 3 --fail-with-body --silent --show-error \
+                -H "X-Build-Proof: $(cat "$dir/build-proof.json")" --upload-file "$part" \
+                "$FCC_UPDATE_BASE_URL/api/internal/apk/part/${part: -1}"
+            done
+          fi
+          curl --proto '=https' --retry 3 --max-time 20 --fail-with-body --silent --show-error \
             -H 'Content-Type: application/json' --data-binary "@$RUNNER_TEMP/fcc-release-upload/build-proof.json" "$FCC_UPDATE_BASE_URL/api/internal/apk/proof"

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="960" android:viewportHeight="960">
+    <group android:translateX="-160" android:translateY="-160">
+        <path android:fillColor="#FFFFFF" android:fillType="evenOdd"
+            android:pathData="M 830 235 C 704 235 509 335 394 463 C 309 558 248 699 248 798 C 248 870 269 897 315 906 C 369 916 335 980 450 1022 C 560 1062 790 1050 903 982 C 988 931 1007 863 988 753 C 978 696 995 675 1023 593 C 1054 502 993 484 842 480 C 774 478 823 372 868 290 C 892 245 869 235 830 235 Z M 760 644 C 649 644 544 674 497 723 C 446 776 439 865 474 934 C 507 997 577 1018 719 1003 C 880 986 955 933 944 812 C 933 702 884 644 760 644 Z M 611 767 C 638 764 664 797 670 842 C 676 886 659 925 631 928 C 604 931 578 898 572 853 C 566 809 583 770 611 767 Z M 818 746 C 842 743 865 776 870 819 C 875 862 860 898 836 901 C 812 904 789 871 784 828 C 779 785 794 749 818 746 Z" />
+    </group>
+</vector>

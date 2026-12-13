@@ -3,14 +3,17 @@ package com.example.fcc.update
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageInfo
-import android.content.pm.PackageManager
+import com.example.fcc.integrity.installedSigners
+import com.example.fcc.integrity.verifyApkIdentity
 import android.net.Uri
 import android.os.Build
 import androidx.core.content.FileProvider
 import java.io.File
 import java.security.MessageDigest
-import java.util.concurrent.atomic.AtomicBoolean
+import android.os.SystemClock
+import com.example.fcc.integrity.ReleasePresence
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -32,6 +35,8 @@ data class ReleaseUi(
     val ready: File? = null,
     val failure: String? = null,
     val installing: Boolean = false,
+    val checkFailure: String? = null,
+    val retryAllowed: Boolean = true,
 )
 
 class ReleaseController private constructor(
@@ -45,24 +50,56 @@ class ReleaseController private constructor(
     private val mutable = MutableStateFlow(ReleaseUi())
     val state = mutable.asStateFlow()
     private val downloadFolder = File(app.cacheDir, "verified-releases")
-    private val opened = AtomicBoolean(false)
+    private val wakeup = Channel<Boolean>(Channel.CONFLATED)
+    private val schedule = UpdateSchedule()
     private val refreshLock = Mutex()
 
-    private fun openSession() {
-        if (opened.compareAndSet(false, true)) scope.launch { refresh() }
+    fun retryCheck() {
+        wakeup.trySend(true)
     }
 
-    private suspend fun refresh(connection: ReleaseTransport = transport): Boolean = refreshLock.withLock {
+    // One foreground observer. Resuming the Activity does not reset the retry deadline.
+    suspend fun watch() = withContext(Dispatchers.IO) {
+        var manual = false
+        while (true) {
+            currentCoroutineContext().ensureActive()
+            val wait = refreshLock.withLock {
+                val signed = ReleasePresence.canSign()
+                val now = SystemClock.elapsedRealtime()
+                if (schedule.due(now, signed, manual)) {
+                    val ui = mutable.value
+                    if (ui.progress != null || ui.installing) return@withLock 60_000L
+                    refresh(signed)
+                }
+                schedule.remaining(SystemClock.elapsedRealtime())
+            }
+            manual = withTimeoutOrNull(wait) { wakeup.receive() } ?: false
+        }
+    }
+
+    private suspend fun refresh(signed: Boolean) {
         val job = currentCoroutineContext()
         try {
             job.ensureActive()
-            val manifest = verifier.read(connection.manifest(version), version) ?: return@withLock false
+            val manifest = requireNotNull(verifier.read(transport.manifest(version), version))
+            job.ensureActive()
             updateOffer(compatibleApk(manifest.apk), job::ensureActive)
-            true
+            mutable.update { it.copy(checkFailure = null, retryAllowed = true) }
+            schedule.success(SystemClock.elapsedRealtime(), signed)
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (_: Exception) {
-            false
+        } catch (error: Exception) {
+            job.ensureActive()
+            val retry = (error as? ManifestUnavailable)?.retrySeconds ?: 0
+            schedule.failure(SystemClock.elapsedRealtime(), signed, retry)
+            val message = when {
+                retry > 0 -> "Consulta de atualização indisponível. Aguarde ${(retry + 59) / 60} min."
+                error is ManifestUnavailable -> "Servidor de atualizações indisponível."
+                error is java.io.IOException -> "Sem conexão para consultar atualizações."
+                else -> "Não foi possível validar a atualização."
+            }
+            ReleasePresence.event("WARN", "Update", if (error is java.io.IOException) "connection" else "invalid")
+            mutable.update { it.copy(checkFailure = message, retryAllowed = retry == 0L) }
         }
     }
 
@@ -80,7 +117,7 @@ class ReleaseController private constructor(
             if (before.apk == apk && before.ready == candidate && candidate.isFile && candidate.length() == apk.size) candidate
             else candidate.takeIf {
                 try {
-                    verifyDownloadedFile(it, apk, checkActive) && verifyApkIdentity(app, apk, it)
+                    verifyDownloadedFile(it, apk, checkActive) && verifyApkIdentity(app, apk.versionCode, apk.versionName, apk.signerSha256, it)
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {
@@ -115,40 +152,53 @@ class ReleaseController private constructor(
         val job = currentCoroutineContext()
         val checkActive = { job.ensureActive() }
         var ready: File? = null
-        var failed = false
+        var failureMessage: String? = null
         return try {
             checkActive()
             check(confirmOffer(apk, connection))
             checkActive()
             if (!downloadFolder.isDirectory) check(downloadFolder.mkdirs())
-            val partial = File(downloadFolder, "download.partial.apk")
+            val partial = File(downloadFolder, "download-${apk.sha256}.partial.apk")
             val result = File(downloadFolder, "free-claude-code-${apk.versionCode}.apk")
             try {
-                connection.download(apk, partial, checkActive) { percent ->
+                if (!verifyDownloadedFile(partial, apk, checkActive)) connection.download(apk, partial, checkActive) { percent ->
                     mutable.update { it.copy(progress = percent) }
                 }
                 checkActive()
-                check(verifyApkIdentity(app, apk, partial))
+                check(verifyApkIdentity(app, apk.versionCode, apk.versionName, apk.signerSha256, partial))
                 check(confirmOffer(apk, connection))
                 checkActive()
                 check(partial.renameTo(result))
                 downloadFolder.listFiles()?.forEach { if (it != result) it.delete() }
                 ready = result
-            } finally {
-                partial.delete()
+                ReleasePresence.event("INFO", "Update", "verified")
+            } catch (failure: Exception) {
+                if (failure !is java.io.IOException && failure !is CancellationException) partial.delete()
+                throw failure
             }
             true
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (_: Exception) {
-            failed = true
+        } catch (error: Exception) {
+            val reason = when (error) {
+                is DownloadLimit -> "limited"
+                is java.io.IOException -> "connection"
+                else -> "invalid"
+            }
+            ReleasePresence.event("ERROR", "Update", reason)
+            failureMessage = when (error) {
+                is ManifestUnavailable -> "O servidor de atualizações está indisponível. Tente mais tarde."
+                is DownloadLimit -> "Limite de downloads. Tente novamente em ${error.seconds / 60} min ${error.seconds % 60} s."
+                is java.io.IOException -> "Conexão interrompida. Toque para tentar retomar o download."
+                else -> "Não foi possível confirmar ou validar o APK. Verifique a atualização."
+            }
             false
         } finally {
             mutable.update {
                 it.copy(
                     progress = null,
                     ready = ready.takeIf { _ -> it.apk == apk },
-                    failure = if (failed) "Não foi possível confirmar, baixar e validar o APK. Tente novamente." else null,
+                    failure = failureMessage,
                 )
             }
         }
@@ -161,8 +211,7 @@ class ReleaseController private constructor(
         if (current.installing || !mutable.compareAndSet(current, current.copy(installing = true, failure = null))) return
         scope.launch {
             try {
-                if (!confirmOffer(apk)) return@launch
-                if (!verifyDownloadedFile(ready, apk) || !verifyApkIdentity(app, apk, ready)) {
+                if (!verifyDownloadedFile(ready, apk) || !verifyApkIdentity(app, apk.versionCode, apk.versionName, apk.signerSha256, ready)) {
                     ready.delete()
                     mutable.update { it.copy(ready = null, failure = "O APK não passou na verificação. Baixe novamente.") }
                     return@launch
@@ -196,13 +245,13 @@ class ReleaseController private constructor(
     companion object {
         @Volatile private var current: ReleaseController? = null
 
-        internal fun onPresenceVerified() {
+        fun onPresenceVerified() {
             val controller = current ?: return
-            if (controller.opened.get()) controller.scope.launch { controller.refresh() }
+            controller.wakeup.trySend(false)
         }
 
         fun from(context: Context, endpoint: String, publicKey: String, version: Int): ReleaseController? =
-            configured(context, endpoint, publicKey, version)?.also { it.openSession() }
+            configured(context, endpoint, publicKey, version)
 
         private fun configured(context: Context, endpoint: String, publicKey: String, version: Int): ReleaseController? {
             if (endpoint.isBlank() || publicKey.isBlank() || version <= 0) return null
@@ -239,33 +288,4 @@ private fun verifyDownloadedFile(file: File, offered: ReleaseApk, checkActive: (
         }
     }
     return count == offered.size && secureEquals(digest.digest().hex(), offered.sha256)
-}
-
-@Suppress("DEPRECATION")
-private fun packageFlags(): Int =
-    if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
-
-@Suppress("DEPRECATION")
-private fun PackageInfo.releaseSigners(): Set<String> {
-    val values = if (Build.VERSION.SDK_INT >= 28) signingInfo?.apkContentsSigners else signatures
-    return values?.map { sha256(it.toByteArray()) }?.toSet().orEmpty()
-}
-
-@Suppress("DEPRECATION")
-private fun installedSigners(context: Context): Set<String> =
-    context.packageManager.getPackageInfo(context.packageName, packageFlags()).releaseSigners()
-
-@Suppress("DEPRECATION")
-private fun verifyApkIdentity(context: Context, offered: ReleaseApk, file: File): Boolean {
-    val manager = context.packageManager
-    val flags = packageFlags()
-    val installed = manager.getPackageInfo(context.packageName, flags)
-    val candidate = manager.getPackageArchiveInfo(file.absolutePath, flags) ?: return false
-    fun PackageInfo.code(): Long = if (Build.VERSION.SDK_INT >= 28) longVersionCode else versionCode.toLong()
-    val existingSigners = installed.releaseSigners()
-    return candidate.packageName == installed.packageName &&
-        candidate.code() == offered.versionCode.toLong() && candidate.code() > installed.code() &&
-        candidate.versionName == offered.versionName &&
-        existingSigners.isNotEmpty() && existingSigners == candidate.releaseSigners() &&
-        (offered.signerSha256 == null || existingSigners == setOf(offered.signerSha256))
 }

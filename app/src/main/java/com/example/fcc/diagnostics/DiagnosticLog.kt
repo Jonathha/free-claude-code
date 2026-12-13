@@ -1,7 +1,12 @@
 package com.example.fcc.diagnostics
 
 import android.content.Context
+import com.example.BuildConfig
+import com.example.fcc.integrity.ReleasePresence
 import java.io.File
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.FutureTask
 import java.util.concurrent.ThreadPoolExecutor
@@ -10,6 +15,8 @@ import java.util.concurrent.atomic.AtomicInteger
 
 internal object DiagnosticLog {
     @Volatile private var directory: File? = null
+    private val revision = MutableStateFlow(0L)
+    val changes = revision.asStateFlow()
     private val dropped = AtomicInteger()
     private class LogWrite(val important: Boolean, val action: () -> Unit) : Runnable {
         override fun run() = action()
@@ -28,6 +35,9 @@ internal object DiagnosticLog {
     fun install(context: Context) {
         if (directory != null) return
         val root = File(context.filesDir, "diagnostics")
+        if (!BuildConfig.DEBUG && BuildConfig.FCC_UPDATE_BASE_URL.isNotBlank()) {
+            ReleasePresence.initializeLogs(context)
+        }
         directory = root
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
@@ -46,6 +56,7 @@ internal object DiagnosticLog {
         writer.execute {
             runCatching { DiagnosticFiles.pruneFatal(root) }
             runCatching { recordPreviousExits(context.applicationContext, root) }
+            revision.update { it + 1 }
         }
         record("INFO", "App", "Processo iniciado")
     }
@@ -53,14 +64,18 @@ internal object DiagnosticLog {
     fun record(level: String, source: String, detail: String) {
         val root = directory ?: return
         val at = System.currentTimeMillis()
-        val thread = if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) "main" else "worker#${Thread.currentThread().id}"
-        val origin = diagnosticOrigin(Thread.currentThread().stackTrace)
-        val boundedDetail = ("thread=$thread" + origin?.let { " | origem=$it" }.orEmpty() + " | " + detail).take(4096)
+        val thread = if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) "main"
+            else "worker#${android.os.Process.myTid()}"
+        ReleasePresence.event(
+            level, source, if (thread == "main") "main" else "worker")
+        val origin = if (level == "INFO") null else diagnosticOrigin(Thread.currentThread().stackTrace)
+        val boundedDetail = ("thread=$thread" + origin?.let { " | origem=$it" }.orEmpty() + " | " + detail.take(4096)).take(4096)
         writer.execute(LogWrite(level != "INFO") {
             runCatching {
                 val lost = dropped.getAndSet(0)
                 if (lost > 0) DiagnosticFiles.append(root, DiagnosticFiles.line("WARN", "Logs", "$lost evento(s) descartado(s) por saturação da fila."), true)
                 DiagnosticFiles.append(root, DiagnosticFiles.line(level, source, boundedDetail, at), level != "INFO")
+                revision.update { it + 1 }
             }
         })
     }
@@ -69,7 +84,11 @@ internal object DiagnosticLog {
         record("ERROR", source, exceptionSummary(error))
 
     fun stall(detail: String) {
-        directory?.let { root -> runCatching { DiagnosticFiles.fatal(root, "UI", detail) } }
+        val root = directory ?: return
+        runCatching {
+            DiagnosticFiles.fatal(root, "UI", detail)
+            revision.update { it + 1 }
+        }
     }
 
     fun snapshot(): List<String> = directory?.let { DiagnosticFiles.read(it) }.orEmpty()
@@ -78,7 +97,9 @@ internal object DiagnosticLog {
         val root = directory ?: return true
         val task = FutureTask<Boolean> {
             dropped.set(0)
-            DiagnosticFiles.clear(root)
+            val local = DiagnosticFiles.clear(root)
+            revision.update { it + 1 }
+            ReleasePresence.clearPendingLogs() && local
         }
         return try {
             writer.prestartCoreThread()

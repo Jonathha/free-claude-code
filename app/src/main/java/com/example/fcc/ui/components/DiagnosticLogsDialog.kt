@@ -25,7 +25,9 @@ import androidx.compose.ui.unit.dp
 import com.example.fcc.diagnostics.DiagnosticLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -36,11 +38,14 @@ internal fun DiagnosticLogsDialog(onDismiss: () -> Unit) {
     var logs by remember { mutableStateOf(emptyList<String>()) }
     var clearing by remember { mutableStateOf(false) }
     var clearFailed by remember { mutableStateOf(false) }
-    LaunchedEffect(clearing) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(clearing, lifecycle) {
         if (clearing) return@LaunchedEffect
-        while (isActive) {
-            logs = withContext(Dispatchers.IO) { DiagnosticLog.snapshot() }
-            delay(1000)
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            DiagnosticLog.changes.collect {
+                logs = withContext(Dispatchers.IO) { DiagnosticLog.snapshot() }
+                delay(1000)
+            }
         }
     }
     AlertDialog(
