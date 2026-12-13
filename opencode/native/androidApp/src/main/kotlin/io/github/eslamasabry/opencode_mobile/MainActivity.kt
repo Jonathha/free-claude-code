@@ -97,14 +97,12 @@ class MainActivity : ComponentActivity() {
                         if (AppLocale.changed(tag)) recreate()
                     }
                 }
+                val fccSettings = (application as OcApplication).settingsContent?.invoke()
                 if (!appearanceKnown) LaunchGround()
                 if (appearanceKnown) CompositionLocalProvider(
                     io.github.eslamasabry.oc.feature.chat.composer.LocalEmbeddedConversation provides
                         (application as OcApplication).conversationContent,
-                    io.github.eslamasabry.oc.feature.settings.ui.LocalApplicationSettings provides {
-                        setResult(RESULT_FIRST_USER)
-                        finish()
-                    },
+                    io.github.eslamasabry.oc.feature.settings.ui.LocalApplicationSettings provides fccSettings,
                     io.github.eslamasabry.oc.feature.chats.ui.LocalApplicationHistory provides
                         (application as OcApplication).historyContent,
                     LocalKitSecureWindow provides secureWindow,
@@ -129,6 +127,7 @@ class MainActivity : ComponentActivity() {
                                         }
                                     },
                                 )
+                                fccSettings?.overlay?.invoke()
                             }
                             if (inDrawer) Spacer(Modifier.width(28.dp).fillMaxHeight().clickable { finish() })
                         }

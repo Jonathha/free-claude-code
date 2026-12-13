@@ -15,10 +15,7 @@ internal fun AppShell(viewModel: FccViewModel, config: FccConfig) {
         val history = androidx.activity.compose.rememberLauncherForActivityResult(
             androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
         ) { result ->
-            when (result.resultCode) {
-                android.app.Activity.RESULT_FIRST_USER -> ui.openSettings()
-                android.app.Activity.RESULT_OK -> ui.showQuickModelPicker = true
-            }
+            if (result.resultCode == android.app.Activity.RESULT_OK) ui.showQuickModelPicker = true
         }
         LaunchedEffect(openCode) {
             if (openCode.firstLaunch()) {

@@ -22,6 +22,8 @@ import com.example.ui.theme.FccTheme
 import io.github.eslamasabry.oc.feature.chat.composer.EmbeddedSession
 import io.github.eslamasabry.opencode_mobile.OcApplication
 import kotlinx.coroutines.launch
+import io.github.eslamasabry.oc.feature.settings.ui.HostSetting
+import io.github.eslamasabry.oc.feature.settings.ui.HostSettings
 import io.github.eslamasabry.oc.feature.chats.ui.ApplicationHistory
 import io.github.eslamasabry.oc.feature.chats.ui.ApplicationConversation
 import com.example.fcc.ui.FccViewModel
@@ -72,6 +74,49 @@ internal class OpenCodeHost : OcApplication(), OpenCodeEntry, io.github.eslamasa
     override fun bindHistory(owner: FccViewModel): () -> Unit {
         historyOwner = owner
         return { if (historyOwner === owner) historyOwner = null }
+    }
+
+    override val settingsContent: @Composable () -> HostSettings? = {
+        val owner = historyOwner
+        if (owner == null) null else {
+            val config by owner.config.collectAsStateWithLifecycle()
+            val ui = rememberAppUiState(owner)
+            ui.embeddedSettings = true
+            val rows = buildList {
+                fun page(title: String, page: AppSettingsPage) {
+                    add(HostSetting(page.name, title) { ui.openSettingsPage(page) })
+                }
+                page("Personalização", AppSettingsPage.PERSONALIZATION)
+                page("Voz e ditado", AppSettingsPage.VOICE)
+                page("Cofre de credenciais", AppSettingsPage.VAULT)
+                page("Memória", AppSettingsPage.MEMORY)
+                for ((name, mode) in listOf("Claro" to ThemeMode.LIGHT, "Escuro" to ThemeMode.DARK, "Sistema" to ThemeMode.SYSTEM)) {
+                    add(HostSetting(mode.name, "Tema do FCC • $name", true, mode == config.themeMode) {
+                        owner.setThemeMode(mode)
+                    })
+                }
+                page("Painel técnico", AppSettingsPage.TECHNICAL)
+                for (section in SettingsSection.entries) {
+                    add(HostSetting(section.name, getString(section.labelRes)) {
+                        ui.settingsSection = section
+                        ui.openSettingsPage(AppSettingsPage.TECHNICAL_DIRECT)
+                    })
+                }
+            }
+            HostSettings(rows) {
+                if (ui.showSettings) {
+                    val dark = when (config.themeMode) {
+                        ThemeMode.LIGHT -> false
+                        ThemeMode.DARK -> true
+                        ThemeMode.SYSTEM -> androidx.compose.foundation.isSystemInDarkTheme()
+                    }
+                    FccTheme(darkTheme = dark) {
+                        SettingsOverlay(owner, config, ui)
+                        AppDialogs(owner, config, ui)
+                    }
+                }
+            }
+        }
     }
 
     override val historyContent: @Composable () -> ApplicationHistory? = {

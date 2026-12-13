@@ -18,10 +18,7 @@ internal fun AppSidebar(config: FccConfig, viewModel: FccViewModel, ui: AppUiSta
     val settings = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
     ) { result ->
-        when (result.resultCode) {
-            android.app.Activity.RESULT_FIRST_USER -> ui.openSettings()
-            android.app.Activity.RESULT_OK -> ui.showQuickModelPicker = true
-        }
+        if (result.resultCode == android.app.Activity.RESULT_OK) ui.showQuickModelPicker = true
     }
     val serverState by viewModel.serverState.collectAsStateWithLifecycle()
     val conversations by viewModel.conversations.collectAsStateWithLifecycle()

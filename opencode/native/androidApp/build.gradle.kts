@@ -37,6 +37,7 @@ dependencies {
     api(project(":android:linux"))
     api(project(":feature:chat"))
     api(project(":feature:chats"))
+    api(project(":feature:settings"))
     // One line per shipped module (plan 03 §20.1: the coordinator adds each at merge). Metro merges
     // every
     // contribution on this classpath into AndroidAppGraph.
@@ -71,7 +72,6 @@ dependencies {
             ":engine:attention", // Native watched-server Inbox and explicit monitoring consent.
             ":ui:kit-chat",
             ":ui:kit-content",
-            ":feature:settings",
             ":feature:capabilities",
             ":feature:onboarding",
             ":engine:settings",

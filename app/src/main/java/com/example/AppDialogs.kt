@@ -32,9 +32,7 @@ internal fun AppDialogs(viewModel: FccViewModel, config: FccConfig, ui: AppUiSta
     val openCodeLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
     ) { result ->
-        if (result.resultCode == android.app.Activity.RESULT_FIRST_USER) {
-            ui.openSettings()
-        } else if (result.resultCode == android.app.Activity.RESULT_OK) {
+        if (result.resultCode == android.app.Activity.RESULT_OK) {
             returnToModels = true
             ui.showQuickModelPicker = true
         }

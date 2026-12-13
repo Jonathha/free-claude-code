@@ -280,6 +280,11 @@ private fun ColumnScope.HubBody(
     LaunchedEffect(entries) { actions.onSearchEntries(entries) }
     val insideEntries = rememberInsideEntries(hub.insideSearchable)
     LaunchedEffect(insideEntries) { actions.onInsideEntries(insideEntries) }
+    val applicationSettings = LocalApplicationSettings.current
+    var showApplication by rememberSaveable { mutableStateOf(false) }
+    val matches = applicationSettings?.rows.orEmpty().filter {
+        if (hub.query.isBlank()) showApplication else it.title.contains(hub.query.trim(), true)
+    }
     val field = rememberTextFieldState(hub.query)
     // Back clears the search in the presenter; the field follows.
     LaunchedEffect(hub.query) {
@@ -293,9 +298,12 @@ private fun ColumnScope.HubBody(
                 val row = SettingsSearch.find(text, entries).firstOrNull()
                 if (row != null) actions.onTarget(row)
                 else SettingsSearch.findInside(text, insideEntries).firstOrNull()?.let(actions::onInside)
+                    ?: applicationSettings?.rows?.firstOrNull {
+                        text.isNotBlank() && it.title.contains(text.trim(), ignoreCase = true)
+                    }?.open?.invoke()
             },
             resultCount =
-                (hub.results.size + hub.insideResults.size).takeIf { hub.query.isNotBlank() && it > 0 },
+                (hub.results.size + hub.insideResults.size + matches.size).takeIf { hub.query.isNotBlank() && it > 0 },
             prominent = true,
             state = field,
             modifier = Modifier.testTag("settings-search"),
@@ -306,7 +314,6 @@ private fun ColumnScope.HubBody(
         val large =
             LocalDensity.current.fontScale * 10 >= // F: lib/ui/screens/settings_screen.dart:290
                 18 // F: lib/ui/screens/settings_screen.dart:290
-        val applicationSettings = LocalApplicationSettings.current
         KitRowGroup(leadingTiles = true) {
             hub.groups.forEach { group ->
                 KitRow(
@@ -336,16 +343,17 @@ private fun ColumnScope.HubBody(
                     modifier = Modifier.heightIn(min = HUB_ROW_HEIGHT.dp).testTag("settings-fcc"),
                     leading = if (large) null else KitRowLeading.Glyph(KitIcons.phone),
                     trailing = if (large) KitRowTrailing.None else KitRowTrailing.Chevron,
-                    onClick = applicationSettings,
+                    selected = showApplication,
+                    onClick = { showApplication = !showApplication },
                 )
             }
         }
-    } else if (hub.results.isEmpty() && hub.insideResults.isEmpty()) {
+    } else if (hub.results.isEmpty() && hub.insideResults.isEmpty() && matches.isEmpty()) {
         KitSearchNoMatch(
             query = hub.query,
             onClear = { actions.onQuery("") },
         )
-    } else {
+    } else if (hub.results.isNotEmpty() || hub.insideResults.isNotEmpty()) {
         KitRowGroup {
             hub.results.forEach { row ->
                 KitRow(
@@ -369,6 +377,20 @@ private fun ColumnScope.HubBody(
             }
         }
     }
+    if (matches.isNotEmpty()) {
+        KitRowGroup {
+            matches.forEach { row ->
+                KitRow(
+                    title = row.title,
+                    modifier = Modifier.testTag("settings-fcc-" + row.key),
+                    selected = row.selected,
+                    trailing = if (row.choice) KitRowTrailing.None else KitRowTrailing.Chevron,
+                    onClick = row.open,
+                )
+            }
+        }
+    }
+
 }
 
 /** A roomy index row's height (Dart `KitRow.roomyHeight`). */
@@ -650,4 +672,14 @@ private fun otherConversationsHint(
         OtherConversationsMode.Hidden -> Res.string.dockModeHiddenHint
     }
 
-public val LocalApplicationSettings = androidx.compose.runtime.staticCompositionLocalOf<(() -> Unit)?> { null }
+public class HostSetting(
+    public val key: String,
+    public val title: String,
+    public val choice: Boolean = false,
+    public val selected: Boolean = false,
+    public val open: () -> Unit,
+)
+
+public class HostSettings(public val rows: List<HostSetting>, public val overlay: @Composable () -> Unit)
+
+public val LocalApplicationSettings = staticCompositionLocalOf<HostSettings?> { null }
