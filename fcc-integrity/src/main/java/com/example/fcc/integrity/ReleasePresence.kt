@@ -17,6 +17,7 @@ import java.security.KeyStore
 import java.security.MessageDigest
 import java.security.PrivateKey
 import java.security.Signature
+import java.security.cert.X509Certificate
 import java.security.spec.ECGenParameterSpec
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
@@ -31,6 +32,17 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 enum class Authorization { UNKNOWN, ACTIVE, RETIRED, SUSPENDED, BLOCKED, UNVERIFIED, OFFLINE, UNAVAILABLE, INVALID_SIGNER }
+
+internal fun presenceHandshake(recheckKey: () -> Unit, send: (attest: Boolean) -> Int): Int {
+    val status = send(false)
+    if (status != 428) return status
+    // A long-lived process may still have the APK identity after the chain expires.
+    recheckKey()
+    return send(true)
+}
+
+internal fun needsPresenceKey(bindingMatches: Boolean, expiresAt: Long?, now: Long): Boolean =
+    !bindingMatches || expiresAt == null || expiresAt <= now
 
 object ReleasePresence {
     const val OFFICIAL_SIGNER = "2bdf3cb5b885ba1ea7f8c03b72f621c90db0802aab76519d33d2ab06389a18c9"
@@ -97,8 +109,9 @@ object ReleasePresence {
                     val shipment = if (registered == current && authorized() && acceptsLogs) {
                         runCatching { writer?.outbox?.due(System.currentTimeMillis()) }.getOrNull()
                     } else null
-                    var status = send(current, false, shipment)
-                    if (status == 428) status = send(current, true)
+                    val status = presenceHandshake(recheckKey = { ensurePresenceKey(context, current) }) { attest ->
+                        send(current, attest, if (attest) null else shipment)
+                    }
                     if (status == 200 && registered != current) {
                         registered = current
                         verified()
@@ -114,6 +127,7 @@ object ReleasePresence {
                         retryAfter = System.currentTimeMillis() + if (status == 451) 900000 else 180000
                     }
                 }.onFailure {
+                    if (it is java.security.UnrecoverableKeyException) identity = null
                     registered = null
                     state = if (it is IOException) Authorization.OFFLINE else Authorization.UNAVAILABLE
                     retryAfter = System.currentTimeMillis() + 180_000 }
@@ -149,11 +163,16 @@ object ReleasePresence {
             }
         }
         val current = Identity(origin, id, version, digest.digest().hex())
+        ensurePresenceKey(context, current)
+        return current
+    }
+
+    private fun ensurePresenceKey(context: Context, current: Identity) {
         val prefs = context.getSharedPreferences("fcc.presence", Context.MODE_PRIVATE)
-        val store = keyStore()
-        val chain = store.getCertificateChain(alias)
-        if (prefs.getString("binding", null) != current.binding || chain.isNullOrEmpty() ||
-            chain.any { (it as java.security.cert.X509Certificate).notAfter.time <= System.currentTimeMillis() }) {
+        val chain = keyStore().getCertificateChain(alias)
+        val expiresAt = chain?.minOfOrNull { (it as X509Certificate).notAfter.time }
+        val matches = prefs.getString("binding", null) == current.binding
+        if (needsPresenceKey(matches, expiresAt, System.currentTimeMillis())) {
             val challenge = MessageDigest.getInstance("SHA-256").digest("fcc-device-v1:${current.binding}".toByteArray())
             val generator = KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, "AndroidKeyStore")
             generator.initialize(KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_SIGN)
@@ -163,7 +182,6 @@ object ReleasePresence {
             generator.generateKeyPair()
             prefs.edit().putString("binding", current.binding).apply()
         }
-        return current
     }
 
     private fun keyStore() = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
@@ -171,7 +189,9 @@ object ReleasePresence {
 
     private fun sign(text: String): String {
         val signer = Signature.getInstance("SHA256withECDSA")
-        signer.initSign(keyStore().getKey(alias, null) as PrivateKey)
+        val key = keyStore().getKey(alias, null) as? PrivateKey
+            ?: throw java.security.UnrecoverableKeyException("Presence key unavailable")
+        signer.initSign(key)
         signer.update(text.toByteArray())
         return encode(signer.sign())
     }
