@@ -27,10 +27,37 @@ import io.github.eslamasabry.oc.feature.chats.ui.ApplicationConversation
 import com.example.fcc.ui.FccViewModel
 import com.example.fcc.ui.components.SidebarConversationDialog
 
-internal class OpenCodeHost : OcApplication(), OpenCodeEntry {
+internal class OpenCodeHost : OcApplication(), OpenCodeEntry, io.github.eslamasabry.opencode_mobile.LocalExecutionHost {
+    override suspend fun firstLaunch(): Boolean = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val prefs = getSharedPreferences("fcc.opencode.entry", MODE_PRIVATE)
+        if (prefs.getBoolean("presented", false)) return@withContext false
+        val linux = io.github.eslamasabry.opencode_mobile.BuiltinLinux.get(this@OpenCodeHost)
+        if (linux.installed) return@withContext false
+        try {
+            linux.checkDeviceSupport()
+            true
+        } catch (failure: Exception) {
+            DiagnosticLog.record("WARN", "OpenCode", "Local boundary unavailable: " + failure.javaClass.simpleName)
+            false
+        }
+    }
+
+    override fun requireProtectedServices() {
+        val config = FccRuntime.get(this).configStore.current()
+        check(com.example.fcc.proxy.AdminAccess.protectedProxy(config)) {
+            "Ative a autenticação do proxy e defina um token privado de pelo menos 24 caracteres nas configurações do servidor FCC."
+        }
+        com.example.fcc.proxy.AdminAccess.localExecutionStarted = true
+    }
+
     override fun onCreate() {
         super.onCreate()
-        if (isMainProcess()) DiagnosticLog.install(this)
+        if (isMainProcess()) {
+            DiagnosticLog.install(this)
+            if (java.io.File(filesDir, "linux/ubuntu.ready").isFile) {
+                com.example.fcc.proxy.AdminAccess.localExecutionStarted = true
+            }
+        }
     }
 
     override fun onDiagnostic(level: String, source: String) {
@@ -149,7 +176,15 @@ internal class OpenCodeHost : OcApplication(), OpenCodeEntry {
                 },
                 openCode = { source = false; models = true },
             )
-            session.picker(models) { models = false }
+            session.picker(models, { models = false }) {
+                val owner = activity?.intent?.getStringExtra("fcc.owner")
+                if (owner != null && owner == historyOwner?.activeConversationId?.value) {
+                    getSharedPreferences("fcc.opencode.links", MODE_PRIVATE).edit()
+                        .putString("profile.$owner", session.profile)
+                        .putString("session.$owner", session.session)
+                        .apply()
+                }
+            }
             preview?.let { PreviewSheetDialog(it, { preview = null }, ::submit) }
         }
     }

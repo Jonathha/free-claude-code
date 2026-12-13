@@ -66,7 +66,9 @@ internal fun AppDialogs(viewModel: FccViewModel, config: FccConfig, ui: AppUiSta
                 application = { ownModels = true },
                 openCode = {
                     ui.showQuickModelPicker = false
-                    openCodeLauncher.launch(openCode.destination(context).putExtra("fcc.models", true))
+                    val request = openCode.destination(context).putExtra("fcc.models", true)
+                    viewModel.activeConversationId.value?.let { request.putExtra("fcc.owner", it) }
+                    openCodeLauncher.launch(request)
                 },
             )
         } else if (ready) ClaudeModelPickerDialog(

@@ -21,6 +21,7 @@ val openCodeReview = providers.gradleProperty("fccOpenCodeReview").orNull == "tr
 
 android {
   if (openCodeReview) {
+    buildTypes.getByName("debug").buildConfigField("boolean", "FCC_EMBEDDED_OC", "true")
     sourceSets.getByName("debug") {
       java.srcDir("src/opencode/java")
       manifest.srcFile("src/opencode/AndroidManifest.xml")
@@ -46,6 +47,7 @@ android {
     val updateOrigin = providers.environmentVariable("FCC_UPDATE_BASE_URL").orElse("").get()
     val updatePin = providers.environmentVariable("FCC_UPDATE_PUBLIC_KEY").orElse("").get()
     require(updateOrigin.isBlank() == updatePin.isBlank()) { "Configure both updater values or neither" }
+    buildConfigField("boolean", "FCC_EMBEDDED_OC", "false")
     buildConfigField("String", "FCC_UPDATE_BASE_URL", javaBuildString(updateOrigin))
     buildConfigField("String", "FCC_UPDATE_PUBLIC_KEY", javaBuildString(updatePin))
 
@@ -108,6 +110,10 @@ android {
   packaging {
     jniLibs {
       useLegacyPackaging = true
+      if (openCodeReview) {
+        keepDebugSymbols += "**/libaiteam_*.so"
+        excludes += listOf("**/libsherpa-onnx-c-api.so", "**/libsherpa-onnx-cxx-api.so")
+      }
       keepDebugSymbols += setOf("**/libfcc_git.so", "**/libfcc_git_remote_http.so")
     }
     resources {
@@ -173,6 +179,7 @@ googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.W
 // Some unused dependencies are commented out below instead of being removed.
 // This makes it easy to add them back in the future if needed.
 if (openCodeReview) {
+  apply(from = rootProject.file("opencode/termux.gradle.kts"))
   androidComponents.beforeVariants(androidComponents.selector().withBuildType("debug")) {
     it.minSdk = 26
   }

@@ -34,6 +34,7 @@ android {
 tasks.withType<KotlinJvmCompile>().configureEach { compilerOptions.jvmTarget.set(JvmTarget.JVM_17) }
 
 dependencies {
+    api(project(":android:linux"))
     api(project(":feature:chat"))
     api(project(":feature:chats"))
     // One line per shipped module (plan 03 §20.1: the coordinator adds each at merge). Metro merges
@@ -119,8 +120,6 @@ dependencies {
             ":engine:voice",
             ":android:voice",
             ":feature:voice",
-            ":android:linux", // P12-FIX-LINUX-VOICE: the real built-in Linux (proot runtime + its
-            // native libraries)
             ":engine:linuxsetup", // P12-BUILD-RUNTIME-C: the phone setup engine
             ":engine:setupscripts", // P12-BUILD-RUNTIME-C: the setup prelude the job scripts run
             // under

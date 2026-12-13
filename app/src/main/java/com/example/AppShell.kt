@@ -20,6 +20,11 @@ internal fun AppShell(viewModel: FccViewModel, config: FccConfig) {
                 android.app.Activity.RESULT_OK -> ui.showQuickModelPicker = true
             }
         }
+        LaunchedEffect(openCode) {
+            if (openCode.firstLaunch()) {
+                history.launch(openCode.destination(context).putExtra("fcc.setup", true))
+            }
+        }
         androidx.compose.runtime.DisposableEffect(openCode, viewModel, ui, context) {
             ui.openIntegratedHistory = {
                 history.launch(openCode.destination(context).putExtra("fcc.history", true))

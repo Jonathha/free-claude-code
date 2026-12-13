@@ -198,7 +198,7 @@ internal class AndroidSharedFolderAccess(
         SharedFolderState(
             export.storagePermissionGranted(),
             linux.sharedStorageBroadAccess(),
-            !linux.prootIsConfined,
+            !linux.requiresNativeSandbox && !linux.prootIsConfined,
             linux.sharedStorageRestartRequired(),
         )
 

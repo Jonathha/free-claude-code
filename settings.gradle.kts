@@ -1,4 +1,11 @@
 pluginManagement {
+  if (providers.gradleProperty("fccOpenCodeReview").orNull == "true") {
+    resolutionStrategy.eachPlugin {
+      if (requested.id.id in setOf("com.android.application", "com.android.library")) {
+        useVersion("9.5.1")
+      }
+    }
+  }
   repositories {
     google {
       content {
@@ -17,6 +24,21 @@ dependencyResolutionManagement {
   repositories {
     google()
     mavenCentral()
+    if (providers.gradleProperty("fccOpenCodeReview").orNull == "true") {
+      exclusiveContent {
+        forRepository { maven { url = uri("https://jitpack.io") } }
+        filter { includeGroup("com.github.termux.termux-app") }
+      }
+      exclusiveContent {
+        forRepository {
+          maven {
+            url = settingsDir.resolve("opencode/native/third_party/maven").toURI()
+            metadataSources { mavenPom(); artifact() }
+          }
+        }
+        filter { includeGroup("com.k2fsa.sherpa.onnx") }
+      }
+    }
   }
 }
 
@@ -30,6 +52,7 @@ include(":fcc-integrity")
 if (providers.gradleProperty("fccOpenCodeReview").orNull == "true") {
   includeBuild("opencode/native") {
     dependencySubstitution {
+      substitute(module("io.github.kyant0:backdrop")).using(project(":third_party:backdrop"))
       substitute(module("com.example.fcc:opencode")).using(project(":androidApp"))
     }
   }

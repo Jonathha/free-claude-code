@@ -32,7 +32,7 @@ internal fun createFccProxyHttpServer(
             installFccProxyInferenceRoutes(access, inference)
 
             post("/stop") {
-                if (!access.requireLoopback(call)) return@post
+                if (!access.requireAdmin(call)) return@post
                 if (!access.verifyProxyAuth(call)) return@post
                 call.respondFccProxyJson(HttpStatusCode.OK, buildJsonObject { put("status", "stopping") })
                 onStopRequested()

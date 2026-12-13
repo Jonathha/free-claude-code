@@ -8,17 +8,17 @@ import io.ktor.server.routing.post
 
 internal fun Route.installFccProxyAdminApiRoutes(adminController: AdminApiController, access: FccProxyAccess) {
     get("/admin/api/status") {
-        if (!access.requireLoopback(call)) return@get
+        if (!access.requireAdmin(call)) return@get
         call.respondFccProxyJson(HttpStatusCode.OK, adminController.getStatusJson())
     }
 
     get("/admin/api/config") {
-        if (!access.requireLoopback(call)) return@get
+        if (!access.requireAdmin(call)) return@get
         call.respondFccProxyJson(HttpStatusCode.OK, adminController.getConfigJson())
     }
 
     post("/admin/api/config/apply") {
-        if (!access.requireLoopback(call)) return@post
+        if (!access.requireAdmin(call)) return@post
         val body = runCatching { WireTranslators.parseObject(call.receiveText()) }.getOrNull()
         if (body == null) {
             call.respondFccProxyError(HttpStatusCode.BadRequest, "Invalid JSON")
@@ -28,23 +28,23 @@ internal fun Route.installFccProxyAdminApiRoutes(adminController: AdminApiContro
     }
 
     get("/admin/api/models") {
-        if (!access.requireLoopback(call)) return@get
+        if (!access.requireAdmin(call)) return@get
         call.respondFccProxyJson(HttpStatusCode.OK, adminController.getModelsJson())
     }
 
     post("/admin/api/models/refresh") {
-        if (!access.requireLoopback(call)) return@post
+        if (!access.requireAdmin(call)) return@post
         call.respondFccProxyJson(HttpStatusCode.OK, adminController.refreshModelsJson())
     }
 
     post("/admin/api/providers/{providerId}/test") {
-        if (!access.requireLoopback(call)) return@post
+        if (!access.requireAdmin(call)) return@post
         val pid = call.parameters["providerId"].orEmpty()
         call.respondFccProxyJson(HttpStatusCode.OK, adminController.testProviderJson(pid))
     }
 
     get("/admin/api/providers/{providerId}/local-status") {
-        if (!access.requireLoopback(call)) return@get
+        if (!access.requireAdmin(call)) return@get
         val pid = call.parameters["providerId"].orEmpty()
         call.respondFccProxyJson(HttpStatusCode.OK, adminController.testProviderJson(pid))
     }

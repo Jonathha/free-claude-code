@@ -18,6 +18,10 @@ open class FccViewModelConversationDelete(application: Application) : FccViewMod
         val removed = _conversations.value.firstOrNull { it.id == conversationId }
         val remaining = _conversations.value.filterNot { it.id == conversationId }
         _conversations.value = remaining
+        if (com.example.BuildConfig.FCC_EMBEDDED_OC && removed != null) {
+            getApplication<Application>().getSharedPreferences("fcc.opencode.links", 0).edit()
+                .remove("profile.$conversationId").remove("session.$conversationId").apply()
+        }
         refreshSummaries()
 
         if (_activeConversationId.value == conversationId) {

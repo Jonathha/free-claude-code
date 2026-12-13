@@ -22,6 +22,8 @@ async function waitForRestart(restart, target) {
   while (performance.now() < deadline) {
     try {
       const response = await fetch(statusUrl, {
+        headers: adminHeaders(statusUrl),
+        redirect: "error",
         cache: "no-store",
         credentials: "omit",
         signal: AbortSignal.timeout(1500),

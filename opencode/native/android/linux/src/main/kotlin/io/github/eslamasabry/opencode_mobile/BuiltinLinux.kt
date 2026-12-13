@@ -107,8 +107,12 @@ class BuiltinLinux(private val context: Context) {
             if (e.errno == OsConstants.ENOENT) false else throw e
         }
 
+    // Enrollment and the requirement to use the native launcher are separate.
     val prootIsConfined: Boolean
-        get() = protectedProot || markerPresent()
+        get() = protectedProot || markerPresent() || (kernelProbe.isInitialized() && kernelProbe.value)
+
+    val requiresNativeSandbox: Boolean
+        get() = context.applicationContext is LocalExecutionHost
 
     private fun protectionTier(): String {
         protectedTier?.let {
@@ -1078,20 +1082,28 @@ class BuiltinLinux(private val context: Context) {
         }
     }
 
-    /** proot's own path: the program a terminal session (LocalTerminal.kt) starts. */
-    val prootPath: String
-        get() {
-            requireLocalBoundary()
-            return "$nativeDir/libproot.so"
-        }
+    private val prootPath: String
+        get() = "$nativeDir/libproot.so"
 
-    // FCC's administrative HTTP routes can accept loopback alone. The upstream
-    // sandbox handles filesystem access but not TCP. Fail before download or exec.
-    private fun requireLocalBoundary() {
+    // Only cache a successful kernel probe. The launcher still applies the policy
+    // before each exec and must never retry without it.
+    private val kernelProbe = lazy {
+        requirePhoneBoundaryKernel()
+        true
+    }
+
+    fun checkDeviceSupport() {
         check(android.os.Process.is64Bit() && Build.SUPPORTED_64_BIT_ABIS.any {
             it == "arm64-v8a" || it == "x86_64"
         }) { "OpenCode local requer ARM64 ou x86_64." }
-        error("OpenCode local indisponível enquanto o isolamento dos serviços do FCC está pendente.")
+        check(kernelProbe.value)
+    }
+
+    private fun requireLocalBoundary() {
+        checkDeviceSupport()
+        val host = context.applicationContext as? LocalExecutionHost
+            ?: error("Host local não autorizado")
+        host.requireProtectedServices()
     }
 
     /**
@@ -1176,8 +1188,7 @@ class BuiltinLinux(private val context: Context) {
                 }) +
                 program
         workLeases.observeTerminalsSoon()
-        return if (prootIsConfined && protectionTier() != "proot") protectedCommand(command)
-        else command
+        return protectedCommand(command)
     }
 
     private fun prepareGuestForProot() {
@@ -1796,7 +1807,7 @@ class BuiltinLinux(private val context: Context) {
     /** D16-4: selected projects and the Download/OpenCode outbox are the native default. */
     @Synchronized
     fun sharedStorageBroadAccess(): Boolean =
-        !prootIsConfined &&
+        !requiresNativeSandbox && !prootIsConfined &&
             try {
                 val fd =
                     Os.open(
@@ -1817,7 +1828,7 @@ class BuiltinLinux(private val context: Context) {
 
     @Synchronized
     fun setSharedStorageBroadAccess(enabled: Boolean) {
-        check(!enabled || !prootIsConfined) {
+        check(!enabled || (!requiresNativeSandbox && !prootIsConfined)) {
             "Shared storage remains limited to selected folders."
         }
         val atomic = android.util.AtomicFile(sharedStorageModeFile)
@@ -1974,11 +1985,10 @@ class BuiltinLinux(private val context: Context) {
 
     /** The executable must match argv[0], including for the native PTY bridge. */
     val prootLaunchPath: String
-        get() =
-            if (prootIsConfined && protectionTier() != "proot") "$nativeDir/libaiteam_sandbox.so"
-            else prootPath
+        get() = "$nativeDir/libaiteam_sandbox.so"
 
     private fun protectedCommand(command: List<String>): List<String> {
+        requireLocalBoundary()
         PhoneEngineNative.verifyBundle(context, "libaiteam_sandbox.so")
         val tmp = prootTmpDir()
         val policy =
@@ -2650,6 +2660,7 @@ class BuiltinLinux(private val context: Context) {
         port: Int,
         notice: String?,
     ): Map<String, Any?> {
+        requireLocalBoundary()
         // Quiesce the tracked daemon before proof. Its stored receipt and
         // cached flags may belong to an older package/generation.
         phoneEngine.prepareFreshStart(profile)
@@ -2677,14 +2688,7 @@ class BuiltinLinux(private val context: Context) {
             appLog.w { "phone engine start blocked: $blocker" }
             throw PhoneEngineNative.Failure("restart_required")
         }
-        val tier =
-            try {
-                requirePhoneBoundaryKernel()
-                "landlock"
-            } catch (failure: PhoneEngineNative.Failure) {
-                if (failure.code != "boundary_unsupported") throw failure
-                "proot"
-            }
+        val tier = "landlock"
         protectedTier = tier
         var reason = if (blocked) "restart_required" else "boundary_unverified"
         var controls: Map<String, Any?>? =

@@ -145,11 +145,39 @@ class MainActivity : ComponentActivity() {
                                             Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0
                                 )
                                     settings.whatsNewStarter.start()
+                                settings.firstRunStarter.awaitReady()
                                 val navigator = graph.shell.navigator
                                 navigator.restoreStack(
                                     LastRoute.reopen(lastRoute, navigator.top.value, ChatsRoute.Home)
                                 )
                                 lastRoute = emptyList()
+                                if (savedInstanceState == null && intent.getBooleanExtra("fcc.models", false)) {
+                                    val owner = intent.getStringExtra("fcc.owner")
+                                    val links = getSharedPreferences("fcc.opencode.links", MODE_PRIVATE)
+                                    val profile = owner?.let { links.getString("profile.$it", null) }
+                                    val session = owner?.let { links.getString("session.$it", null) }
+                                    val top = navigator.top.value
+                                    if (top == ChatsRoute.Home || top is io.github.eslamasabry.oc.ui.routes.ChatRoute) {
+                                        // Never inherit the last unrelated chat. A new link must be chosen explicitly.
+                                        val routes = mutableListOf<AppRoute>(ChatsRoute.Home)
+                                        if (!profile.isNullOrBlank() && !session.isNullOrBlank()) {
+                                            routes += io.github.eslamasabry.oc.ui.routes.ChatRoute(
+                                                io.github.eslamasabry.oc.core.common.ids.ConversationRef(
+                                                    io.github.eslamasabry.oc.core.common.ids.ProfileId(profile),
+                                                    io.github.eslamasabry.oc.core.common.ids.SessionId(session),
+                                                )
+                                            )
+                                        }
+                                        navigator.restoreStack(routes)
+                                    }
+                                }
+                                if (intent.getBooleanExtra("fcc.setup", false)) {
+                                    if (savedInstanceState == null && navigator.top.value == ChatsRoute.Home) {
+                                        navigator.open(io.github.eslamasabry.oc.ui.routes.PhoneSetupRoute.Setup)
+                                    }
+                                    getSharedPreferences("fcc.opencode.entry", MODE_PRIVATE).edit()
+                                        .putBoolean("presented", true).apply()
+                                }
                                 if (savedInstanceState == null && intent.getBooleanExtra("fcc.history", false) &&
                                     navigator.top.value is io.github.eslamasabry.oc.ui.routes.ChatRoute
                                 ) {

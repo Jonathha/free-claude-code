@@ -38,7 +38,7 @@ object LocalTerminalWiring {
                         linux.prootLaunchPath,
                         app.filesDir.absolutePath,
                         linux.prootCommand(listOf("/bin/bash", "-l")),
-                        (System.getenv() + linux.prootEnvironment()).map { (key, value) ->
+                        linux.prootEnvironment().map { (key, value) ->
                             "$key=$value"
                         },
                         linux.prootIsConfined,

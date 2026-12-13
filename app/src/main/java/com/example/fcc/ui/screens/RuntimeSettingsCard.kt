@@ -30,6 +30,18 @@ internal fun RuntimeSettingsCard(
         Spacer(modifier = Modifier.height(10.dp))
         RuntimePortTokenRow(state.portStr, state.onPortChange, state.authToken, state.onAuthTokenChange)
         Spacer(modifier = Modifier.height(8.dp))
+        if (com.example.BuildConfig.FCC_EMBEDDED_OC && (!state.authEnabled || state.authToken.trim().length < 24)) {
+            androidx.compose.material3.Text(
+                "Para executar o OpenCode neste aparelho, ative a autenticação e salve um token privado de pelo menos 24 caracteres. Atualize os clientes do proxy se trocar o token.",
+                color = colors.textStrong,
+            )
+            androidx.compose.material3.TextButton(onClick = {
+                val bytes = ByteArray(32).also(java.security.SecureRandom()::nextBytes)
+                state.onAuthTokenChange(android.util.Base64.encodeToString(bytes,
+                    android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP or android.util.Base64.NO_PADDING))
+                state.onAuthEnabledChange(true)
+            }) { androidx.compose.material3.Text("Gerar token para salvar") }
+        }
         RuntimeRateRow(
             state.rateLimitStr, state.onRateLimitChange,
             state.rateWindowStr, state.onRateWindowChange,

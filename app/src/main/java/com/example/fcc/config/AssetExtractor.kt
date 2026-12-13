@@ -30,6 +30,12 @@ class AssetExtractor(private val context: Context) {
 
     fun readAdminStaticBytes(filename: String): ByteArray? {
         val clean = filename.trimStart('/')
+        if (com.example.BuildConfig.FCC_EMBEDDED_OC) {
+            if (clean.split('/').any { it == "." || it == ".." || it.isEmpty() }) return null
+            if (clean != "session_layout.css" && clean != "app-icon.svg") {
+                return runCatching { context.assets.open("fcc/admin_static/$clean").use { it.readBytes() } }.getOrNull()
+            }
+        }
         if (clean == "session_layout.css") return adminFragments.sessionLayout?.toByteArray(Charsets.UTF_8)
         if (clean == "admin.css" || clean in setOf(
                 "admin_part_01.css", "admin_part_02.css", "admin_part_03.css", "admin_part_04.css"

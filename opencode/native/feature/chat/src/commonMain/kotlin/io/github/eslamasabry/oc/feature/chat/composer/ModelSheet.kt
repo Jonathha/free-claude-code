@@ -59,10 +59,14 @@ internal fun ModelSheet(
     models: ComposerModels,
     actions: BasicComposerActions,
     onDismiss: () -> Unit,
+    onSelected: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val selectAndClose: (ComposerModel?) -> Unit = { choice ->
-        scope.launch { if (actions.selectModel(choice)) onDismiss() }
+        scope.launch { if (actions.selectModel(choice)) {
+            onSelected()
+            onDismiss()
+        } }
     }
     // The model list loads when the sheet opens empty; a retry after failure is the person's own
     // tap.

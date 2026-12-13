@@ -1,6 +1,8 @@
 """Read-only comparison. Run from FCC with python3 opencode/verify_import.py PATH_TO_SOURCE."""
 from pathlib import Path
 import re
+import json
+import hashlib
 import subprocess as sp
 import sys
 import xml.etree.ElementTree as ET
@@ -48,9 +50,12 @@ for p in xml + [base / "app/src/opencode/AndroidManifest.xml", base / "app/src/m
 print("XML parsed:", len(xml)+2)
 assert "android.intent.category.LAUNCHER" not in (native/"androidApp/src/main/AndroidManifest.xml").read_text()
 jni = native / "android/linux/src/main/jniLibs"
+pins = json.loads((jni.parent / "assets/aiteam-engine-manifest.json").read_text())["abis"]
 for abi, machine in [("arm64-v8a",183),("x86_64",62)]:
     libs = list((jni / abi).glob("*.so"))
     assert len(libs) == 7
+    for name, expected in pins[abi]["sha256"].items():
+        assert hashlib.sha256((jni / abi / name).read_bytes()).hexdigest() == expected, name
     for lib in libs:
         data = lib.read_bytes()[:20]
         assert data[:6] == b"\x7fELF\x02\x01" and int.from_bytes(data[18:20],"little")==machine, lib

@@ -74,7 +74,7 @@ class LinuxTerminalBridge(
                     linux.prootLaunchPath,
                     app.filesDir.absolutePath,
                     argv,
-                    (System.getenv() + linux.prootEnvironment(compat)).map { (key, value) ->
+                    linux.prootEnvironment(compat).map { (key, value) ->
                         "$key=$value"
                     },
                     owner,

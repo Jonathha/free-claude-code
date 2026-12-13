@@ -17,6 +17,7 @@ import androidx.compose.ui.window.Dialog
 import com.example.ui.theme.LocalFccColors
 
 internal interface OpenCodeEntry {
+    suspend fun firstLaunch(): Boolean
     fun bindHistory(owner: com.example.fcc.ui.FccViewModel): () -> Unit
     fun destination(context: Context): Intent
 }

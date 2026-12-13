@@ -40,7 +40,7 @@ public class EmbeddedSession(
     public val remove: (Int) -> Unit,
     public val attach: () -> Unit,
     public val stop: () -> Unit,
-    public val picker: @Composable (Boolean, () -> Unit) -> Unit,
+    public val picker: @Composable (Boolean, () -> Unit, () -> Unit) -> Unit,
 )
 
 public val LocalEmbeddedConversation =
@@ -94,8 +94,8 @@ internal fun EmbeddedConversation(chat: ChatUi, chrome: ComposerChrome, render: 
             remove = vm::removeAttachment,
             attach = vm::attachFile,
             stop = { if (chrome.busy() && !chrome.stopping()) chrome.onStop() },
-            picker = { visible, dismiss ->
-                ModelSheet(visible, state.targetKey, state.models, vm, dismiss)
+            picker = { visible, dismiss, selected ->
+                ModelSheet(visible, state.targetKey, state.models, vm, dismiss, selected)
             },
         ))
     }

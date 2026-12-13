@@ -78,6 +78,9 @@ fun ServerScreen(
     val clipboard = LocalClipboardManager.current
     val uriHandler = LocalUriHandler.current
 
+    val adminCode = androidx.compose.runtime.remember(config.port) {
+        androidx.compose.runtime.mutableStateOf<String?>(null)
+    }
     val isRunning = serverState is ProxyServerState.Running
     val (serverLabel, serverTone) = when (serverState) {
         is ProxyServerState.Running -> "Ativo :${serverState.port}" to StatusTone.SUCCESS
@@ -94,6 +97,27 @@ fun ServerScreen(
     }
 
     val endpointUrl = "http://127.0.0.1:${config.port}"
+    val confirming = androidx.compose.runtime.remember(config.port) {
+        androidx.compose.runtime.mutableStateOf(false)
+    }
+    if (confirming.value) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirming.value = false },
+            title = { Text("Autorizar painel local") },
+            text = { Text("Digite este código apenas no painel em $endpointUrl/admin. Ele vale por 30 minutos.\n\n" +
+                adminCode.value.orEmpty().chunked(4).joinToString(" ")) },
+            confirmButton = {
+                Button(enabled = (serverState as? ProxyServerState.Running)?.port == config.port,
+                    onClick = { confirming.value = false; uriHandler.openUri("$endpointUrl/admin") }) {
+                    Text("Abrir painel")
+                }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = { confirming.value = false; adminCode.value = null
+                    com.example.fcc.proxy.AdminAccess.revoke() }) { Text("Cancelar") }
+            },
+        )
+    }
 
     LazyColumn(
         modifier = Modifier
@@ -143,6 +167,10 @@ fun ServerScreen(
                     }
                 }
 
+                adminCode.value?.let { code ->
+                    Text("Código do painel por 30 minutos • " + code.chunked(4).joinToString(" "),
+                        style = MonoTextStyle, color = colors.textStrong)
+                }
                 if (serverState is ProxyServerState.Error) {
                     Text(
                         text = serverState.message,
@@ -190,8 +218,12 @@ fun ServerScreen(
                 Spacer(modifier = Modifier.height(8.dp))
                 OutlinedButton(
                     onClick = {
+                        if (com.example.BuildConfig.FCC_EMBEDDED_OC) {
+                            adminCode.value = com.example.fcc.proxy.AdminAccess.issue(config.port)
+                        }
                         if (!isRunning) onStartServer()
-                        runCatching { uriHandler.openUri("$endpointUrl/admin") }
+                        if (com.example.BuildConfig.FCC_EMBEDDED_OC) confirming.value = true
+                        else runCatching { uriHandler.openUri("$endpointUrl/admin") }
                     },
                     modifier = Modifier
                         .fillMaxWidth()

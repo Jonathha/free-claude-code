@@ -99,7 +99,15 @@ class ProxyServerIntegrationTest {
         // Admin UI HTML + status endpoint on loopback
         val adminStatus = Request.Builder().url("http://127.0.0.1:$port/admin/api/status").get().build()
         http.newCall(adminStatus).execute().use { resp ->
-            assertEquals(200, resp.code)
+            assertEquals(if (com.example.BuildConfig.FCC_EMBEDDED_OC) 401 else 200, resp.code)
+        }
+        if (com.example.BuildConfig.FCC_EMBEDDED_OC) {
+            val access = com.example.fcc.proxy.AdminAccess
+            val code = access.issue(port)
+            val authorized = adminStatus.newBuilder().header("X-FCC-Admin", code).build()
+            http.newCall(authorized).execute().use { assertEquals(200, it.code) }
+            access.revoke()
+            http.newCall(authorized).execute().use { assertEquals(401, it.code) }
         }
     }
 }
