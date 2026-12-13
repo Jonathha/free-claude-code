@@ -17,7 +17,7 @@ internal fun AppTopBarNavigation(ui: AppUiState) {
                 ui.keyboardController?.hide()
                 ui.scope.launch {
                     if (ui.drawerState.isOpen) ui.drawerState.close()
-                    else ui.drawerState.open()
+                    else ui.openIntegratedHistory?.invoke() ?: ui.drawerState.open()
                 }
             },
         )

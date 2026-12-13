@@ -348,6 +348,13 @@ public fun ChatsScreen(
     val shownNotice = HomeNotices.shown(HomeNotices.active(state, appCondition = appStatus != null, replyOffer = replyOffer != null))
     // The words every row shares are read once here, not again by each row; a row's menu words are only used when it opens.
     val rowWords = rememberHomeRowWords()
+    val applicationHistory = LocalApplicationHistory.current?.invoke()
+    val localRows = remember(applicationHistory?.rows, state.filters) {
+        applicationHistory?.rows.orEmpty().filter {
+            !state.filters.running && !state.filters.needsYou && state.filters.projectDirectory == null &&
+                it.title.contains(state.filters.query.trim(), ignoreCase = true)
+        }
+    }
     // A command or a message can carry a token: masked as the chat masks it.
     val mask = io.github.eslamasabry.oc.ui.kitchat.header.rememberKitMask()
     val sectionGap = LocalKitTokens.current.sectionGap.dp
@@ -629,6 +636,44 @@ public fun ChatsScreen(
             }
             item(key = "home-line-agents", contentType = "home-own-line") {
                 io.github.eslamasabry.oc.ui.kit.status.KitStatusLineFold(agentLine.takeIf { downloadInList })
+            }
+            if (applicationHistory != null && state.filters.query.isBlank()) {
+                item(key = "fcc-new") {
+                    KitRowPanel(label = "Free Claude Code") {
+                        KitRecentRow(
+                            title = stringResource(Res.string.chatsHomeNewChat),
+                            agent = KitFeedAgent("fcc", "Free Claude Code"),
+                            time = null,
+                            onClick = applicationHistory.create,
+                        )
+                    }
+                }
+            }
+            items(count = localRows.size, key = { "fcc-row:" + localRows[it].id }, contentType = { "fcc" }) { index ->
+                val row = localRows[index]
+                var expanded by remember(row.id) { mutableStateOf(false) }
+                val title = mask(row.title)
+                KitMenu(
+                    expanded = expanded,
+                    items = if (!expanded) emptyList() else listOf(
+                        KitMenuItem(if (row.pinned) rowWords.unpin else rowWords.pin,
+                            { expanded = false; row.pin() }, icon = if (row.pinned) KitIcons.unpin else KitIcons.pin),
+                        KitMenuItem(rowWords.rename, { expanded = false; row.rename() }, icon = KitIcons.edit),
+                        KitMenuItem(rowWords.delete, { expanded = false; row.delete() }, icon = KitIcons.delete, destructive = true),
+                    ),
+                    onDismissRequest = { expanded = false },
+                    title = title,
+                ) {
+                    KitRecentRow(
+                        title = title,
+                        agent = KitFeedAgent("fcc", "Free Claude Code"),
+                        time = if (state.nowMs > 0) kitRelativeAgeShort(row.updated, state.nowMs) else null,
+                        onClick = row.open,
+                        pinned = row.pinned,
+                        onLongClick = { expanded = true },
+                        onLongClickLabel = rowWords.rowActions,
+                    )
+                }
             }
             if (state.phase != ChatsPhase.Opening)
                 sections.forEachIndexed { index, section -> item(key = "home-section-$index", contentType = "home-section") { section() } }
@@ -1680,3 +1725,19 @@ internal fun newConversationStatus(
         )
 
 private const val NEW_CONVERSATION_STATUS_ID = "new-conversation:opening"
+
+public class ApplicationConversation(
+    public val id: String,
+    public val title: String,
+    public val updated: Long,
+    public val pinned: Boolean,
+    public val open: () -> Unit,
+    public val pin: () -> Unit,
+    public val rename: () -> Unit,
+    public val delete: () -> Unit,
+)
+
+public class ApplicationHistory(public val rows: List<ApplicationConversation>, public val create: () -> Unit)
+
+public val LocalApplicationHistory =
+    androidx.compose.runtime.staticCompositionLocalOf<(@Composable () -> ApplicationHistory?)?> { null }

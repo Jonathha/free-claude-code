@@ -9,4 +9,9 @@
     <style name="NativeTrampolineTheme" parent="android:style/Theme.Translucent.NoTitleBar">
         <item name="android:defaultFocusHighlightEnabled">false</item>
     </style>
+    <style name="FccOpenCodePanel" parent="NativeAppTheme">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">true</item>
+    </style>
 </resources>

@@ -35,6 +35,8 @@ internal class AppUiState(
     var settingsScrollY by settingsScrollState
     var settingsSection by settingsSectionState
 
+    var openIntegratedHistory: (() -> Unit)? = null
+
     fun openSettings() {
         settingsScrollY = 0
         openSettingsPage(AppSettingsPage.HOME)

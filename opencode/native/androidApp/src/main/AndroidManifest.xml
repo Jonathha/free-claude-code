@@ -51,7 +51,7 @@
         <meta-data android:name="google_analytics_automatic_screen_reporting_enabled" android:value="false" />
         <uses-library android:name="android.ext.adservices" android:required="false" tools:node="remove" />
         <activity android:name=".MainActivity" android:exported="false"
-            android:theme="@style/NativeAppTheme" android:launchMode="singleTop"
+            android:theme="@style/FccOpenCodePanel" android:launchMode="singleTop"
             android:windowSoftInputMode="adjustResize" />
         <activity android:name=".IdleStartActivity" android:exported="false"
             android:excludeFromRecents="true" android:noHistory="true" android:theme="@style/NativeTrampolineTheme" />

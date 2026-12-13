@@ -3,6 +3,15 @@ package io.github.eslamasabry.opencode_mobile
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -96,24 +105,33 @@ class MainActivity : ComponentActivity() {
                         setResult(RESULT_FIRST_USER)
                         finish()
                     },
+                    io.github.eslamasabry.oc.feature.chats.ui.LocalApplicationHistory provides
+                        (application as OcApplication).historyContent,
                     LocalKitSecureWindow provides secureWindow,
                     LocalKitTerminalSlot provides AndroidKitTerminalSlot,
                     LocalTerminalLinkHost provides (graph as TerminalLinksGraph).terminalLinkHost,
                     LocalKitLogoLoader provides (graph as ProviderLogoGraph).kitLogoLoader,
                 ) {
                     MigrationRoot(graph.migration, graph.shell.navigator, platform) {
-                        App(
-                            graph.shell,
-                            platform,
-                            graph.metroViewModelFactory,
-                            appearance,
-                            AppLocale.applied,
-                            windowContent = { shell ->
-                                UpdateNoticeHost((graph as UpdateNoticeAccessors).updateNotices) {
-                                    IncomingShareHost(platformHub.incomingShare, shell)
-                                }
-                            },
-                        )
+                        val currentRoute by graph.shell.navigator.top.collectAsState()
+                        val inDrawer = intent.getBooleanExtra("fcc.history", false) && currentRoute == ChatsRoute.Home
+                        Row(Modifier.fillMaxSize()) {
+                            Box(Modifier.weight(1f).fillMaxHeight()) {
+                                App(
+                                    graph.shell,
+                                    platform,
+                                    graph.metroViewModelFactory,
+                                    appearance,
+                                    AppLocale.applied,
+                                    windowContent = { shell ->
+                                        UpdateNoticeHost((graph as UpdateNoticeAccessors).updateNotices) {
+                                            IncomingShareHost(platformHub.incomingShare, shell)
+                                        }
+                                    },
+                                )
+                            }
+                            if (inDrawer) Spacer(Modifier.width(28.dp).fillMaxHeight().clickable { finish() })
+                        }
                         // A parked launch is handed over only after the migration gate and shell
                         // have actually composed. This effect dies with its Activity's composition.
                         LaunchedEffect(Unit) {
@@ -132,6 +150,11 @@ class MainActivity : ComponentActivity() {
                                     LastRoute.reopen(lastRoute, navigator.top.value, ChatsRoute.Home)
                                 )
                                 lastRoute = emptyList()
+                                if (savedInstanceState == null && intent.getBooleanExtra("fcc.history", false) &&
+                                    navigator.top.value is io.github.eslamasabry.oc.ui.routes.ChatRoute
+                                ) {
+                                    navigator.restoreStack(listOf(ChatsRoute.Home))
+                                }
                                 if (savedInstanceState == null && intent.getBooleanExtra("fcc.settings", false)) {
                                     navigator.open(io.github.eslamasabry.oc.ui.routes.SettingsRoute.Home)
                                 }

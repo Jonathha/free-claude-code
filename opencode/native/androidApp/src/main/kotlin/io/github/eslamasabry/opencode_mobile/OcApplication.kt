@@ -48,6 +48,7 @@ import io.github.eslamasabry.opencode_mobile.graph.PlatformAccessors
  * never migrates.
  */
 open class OcApplication : Application(), GraphOwner {
+    open val historyContent: (@androidx.compose.runtime.Composable () -> io.github.eslamasabry.oc.feature.chats.ui.ApplicationHistory?)? = null
     open val conversationContent: (@androidx.compose.runtime.Composable (io.github.eslamasabry.oc.feature.chat.composer.EmbeddedSession) -> Unit)? = null
 
     protected open fun onDiagnostic(level: String, source: String) = Unit

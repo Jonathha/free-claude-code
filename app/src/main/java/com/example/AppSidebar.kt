@@ -28,6 +28,10 @@ internal fun AppSidebar(config: FccConfig, viewModel: FccViewModel, ui: AppUiSta
     val activeConversationId by viewModel.activeConversationId.collectAsStateWithLifecycle()
     LaunchedEffect(ui.drawerState.currentValue) {
         if (ui.drawerState.currentValue == DrawerValue.Closed) ui.showConversationSearch = false
+        else ui.openIntegratedHistory?.let { launchHistory ->
+            launchHistory()
+            ui.scope.launch { ui.drawerState.close() }
+        }
     }
     val subtitle = sidebarStatusSubtitle(config, serverState is ProxyServerState.Running)
     ChatSidebarDrawerContent(

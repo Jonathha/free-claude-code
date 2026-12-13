@@ -22,6 +22,10 @@ import com.example.ui.theme.FccTheme
 import io.github.eslamasabry.oc.feature.chat.composer.EmbeddedSession
 import io.github.eslamasabry.opencode_mobile.OcApplication
 import kotlinx.coroutines.launch
+import io.github.eslamasabry.oc.feature.chats.ui.ApplicationHistory
+import io.github.eslamasabry.oc.feature.chats.ui.ApplicationConversation
+import com.example.fcc.ui.FccViewModel
+import com.example.fcc.ui.components.SidebarConversationDialog
 
 internal class OpenCodeHost : OcApplication(), OpenCodeEntry {
     override fun onCreate() {
@@ -35,6 +39,43 @@ internal class OpenCodeHost : OcApplication(), OpenCodeEntry {
 
     override fun destination(context: Context) =
         Intent(context, io.github.eslamasabry.opencode_mobile.MainActivity::class.java)
+
+    private var historyOwner by mutableStateOf<FccViewModel?>(null)
+
+    override fun bindHistory(owner: FccViewModel): () -> Unit {
+        historyOwner = owner
+        return { if (historyOwner === owner) historyOwner = null }
+    }
+
+    override val historyContent: @Composable () -> ApplicationHistory? = {
+        val owner = historyOwner
+        val activity = androidx.activity.compose.LocalActivity.current
+        if (owner == null || activity == null) null else {
+            val conversations by owner.conversations.collectAsStateWithLifecycle()
+            var dialog by remember(owner) { mutableStateOf<Pair<String, Boolean>?>(null) }
+            val selected = conversations.firstOrNull { it.id == dialog?.first }
+            if (selected != null) FccTheme {
+                SidebarConversationDialog(
+                    conversation = selected,
+                    rename = dialog?.second == true,
+                    onDismiss = { dialog = null },
+                    onRename = { owner.renameConversation(selected.id, it); dialog = null },
+                    onDelete = { owner.deleteConversation(selected.id); dialog = null },
+                )
+            }
+            remember(owner, activity, conversations) {
+                ApplicationHistory(conversations.sortedByDescending { it.isPinned }.map { row ->
+                    ApplicationConversation(
+                        row.id, row.title, row.updatedAtMs, row.isPinned,
+                        open = { owner.selectConversation(row.id); activity.finish() },
+                        pin = { owner.toggleConversationPin(row.id) },
+                        rename = { dialog = row.id to true },
+                        delete = { dialog = row.id to false },
+                    )
+                }) { owner.startNewChat(); activity.finish() }
+            }
+        }
+    }
 
     override val conversationContent: @Composable (EmbeddedSession) -> Unit = { session ->
         val store = FccRuntime.get(this).configStore
