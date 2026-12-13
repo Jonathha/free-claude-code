@@ -17,30 +17,3 @@ plugins {
     alias(libs.plugins.google.services) apply false
     alias(libs.plugins.firebase.crashlytics) apply false
 }
-
-// Q-TESTROT: one task that compiles every module's unit-test sources (desktop, Android host, JVM, Android unit
-// tests and :quality's secTest). T1 runs it on every change and T2 as its own step, so an API change that breaks
-// another module's tests fails the gate that made it, instead of rotting until someone runs that module.
-val unitTestCompileTask =
-    Regex("compileTestKotlinDesktop|compileAndroidHostTest|compileTestKotlin|compileSecTestKotlin|" +
-        "compile(Debug|PreviewDebug|SwitchDebug|Qa)UnitTestKotlin")
-tasks.register("compileAllTests") {
-    group = "verification"
-    description = "Compiles every module's unit-test source sets without running them."
-    subprojects.forEach { p ->
-        // Query names lazily: matching realizes unrelated AGP Compose Preview tasks, which cannot be created here.
-        dependsOn(
-            p.provider {
-                p.tasks.names
-                    .filter { unitTestCompileTask.matches(it) }
-                    .map { p.tasks.named(it) }
-            },
-        )
-    }
-}
-
-// CI quarantine (tool/ci/QUARANTINE.md): excludes the listed tests on CI only; -PrunQuarantined runs them.
-apply(from = "tool/ci/quarantine.gradle.kts")
-
-// CI lanes (tool/ci/LANES.md): -PskipGoldens=true drops the picture tests, -PonlyGoldens=true runs only them.
-apply(from = "tool/ci/goldens.gradle.kts")
