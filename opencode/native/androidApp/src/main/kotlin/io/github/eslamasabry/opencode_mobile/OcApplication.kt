@@ -50,7 +50,7 @@ import io.github.eslamasabry.opencode_mobile.graph.PlatformAccessors
 open class OcApplication : Application(), GraphOwner {
     open val settingsContent: (@androidx.compose.runtime.Composable () -> io.github.eslamasabry.oc.feature.settings.ui.HostSettings?)? = null
     open val historyContent: (@androidx.compose.runtime.Composable () -> io.github.eslamasabry.oc.feature.chats.ui.ApplicationHistory?)? = null
-    open val conversationContent: (@androidx.compose.runtime.Composable (io.github.eslamasabry.oc.feature.chat.composer.EmbeddedSession) -> Unit)? = null
+    open fun onModelSelected(owner: String, profile: String, session: String) = Unit
 
     protected open fun onDiagnostic(level: String, source: String) = Unit
     private val persistentDiagnostics = object : io.github.eslamasabry.oc.core.common.LogSink {

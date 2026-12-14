@@ -59,7 +59,8 @@ internal object Telemetry {
         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         // Gap 3: the Firebase singletons are built on a background thread on first use, not here on the main thread.
         val vendor: TelemetryVendor? =
-            if (DeferredFirebaseTelemetryVendor.Config.present(app)) {
+            // Embedded FCC uses its signed Worker reports and a separate post-install consent.
+            if (!BuildConfig.FCC_EMBEDDED_OC && DeferredFirebaseTelemetryVendor.Config.present(app)) {
                 val build = UmamiBuild(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE.toString())
                 val phoneFacts = UmamiPhoneFacts(app, System::currentTimeMillis)
                 // Our own random install id: it exists only while usage reports are on (the sender tells it).

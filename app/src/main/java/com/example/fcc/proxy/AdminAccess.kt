@@ -1,15 +1,30 @@
 package com.example.fcc.proxy
 
 import android.os.SystemClock
+import com.example.fcc.model.FccConfig
 import java.security.MessageDigest
 import java.security.SecureRandom
+import java.util.Base64
 
 /** Separate from inference credentials. A new invitation revokes the previous browser. */
 internal object AdminAccess {
     @Volatile var localExecutionStarted = false
 
-    fun protectedProxy(config: com.example.fcc.model.FccConfig): Boolean =
-        config.proxyAuthEnabled && config.proxyAuthToken.trim().length >= 24
+    fun protectedProxy(config: FccConfig): Boolean =
+        config.proxyAuthEnabled && validProxyToken(config.proxyAuthToken)
+
+    fun validProxyToken(token: String): Boolean = token.trim().length >= 24
+
+    fun newProxyToken(): String =
+        Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(32).also(random::nextBytes))
+
+    fun forLocalExecution(config: FccConfig): FccConfig {
+        if (protectedProxy(config)) return config
+        return config.copy(
+            proxyAuthEnabled = true,
+            proxyAuthToken = config.proxyAuthToken.takeIf(::validProxyToken) ?: newProxyToken(),
+        )
+    }
 
     private val random = SecureRandom()
     private var code: String? = null

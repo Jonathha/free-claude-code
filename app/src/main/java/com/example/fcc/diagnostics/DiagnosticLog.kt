@@ -32,12 +32,15 @@ internal object DiagnosticLog {
             } else if (!executor.queue.offer(task)) dropped.incrementAndGet()
         })
 
+    private val releaseLogs = !BuildConfig.DEBUG && BuildConfig.FCC_UPDATE_BASE_URL.isNotBlank()
+
+    fun initializeSharing(context: Context, grantConsent: Boolean = false): Boolean =
+        runCatching { ReleasePresence.initializeLogs(context, releaseLogs, grantConsent) }.getOrDefault(false)
+
     fun install(context: Context) {
         if (directory != null) return
         val root = File(context.filesDir, "diagnostics")
-        if (!BuildConfig.DEBUG && BuildConfig.FCC_UPDATE_BASE_URL.isNotBlank()) {
-            ReleasePresence.initializeLogs(context)
-        }
+        if (releaseLogs) initializeSharing(context)
         directory = root
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->

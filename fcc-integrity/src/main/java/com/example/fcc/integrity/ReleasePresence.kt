@@ -54,8 +54,13 @@ object ReleasePresence {
     private var acceptsLogs = false
     private val logForeground = ForegroundClock(SystemClock::elapsedRealtime)
 
-    @Synchronized fun initializeLogs(context: Context) {
-        if (writer == null) writer = LogWriter(LogOutbox(File(context.noBackupFilesDir, "fcc-events-v1"), logForeground::elapsed))
+    @Synchronized fun initializeLogs(context: Context, release: Boolean, grantConsent: Boolean = false): Boolean {
+        if (writer != null) return true
+        val outbox = LogOutbox(File(context.noBackupFilesDir, "fcc-events-v1"), logForeground::elapsed)
+        if (grantConsent && !outbox.grantConsent()) return false
+        if (!outbox.sharingAllowed) return false
+        if (release) writer = LogWriter(outbox)
+        return true
     }
 
     fun event(level: String, source: String, context: String) {

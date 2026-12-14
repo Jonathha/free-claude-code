@@ -19,7 +19,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import io.github.eslamasabry.oc.feature.chat.composer.EmbeddedConversation
+import io.github.eslamasabry.oc.feature.chat.composer.LocalEmbeddedConversation
+import io.github.eslamasabry.oc.ui.routes.ChatRoute
 import io.github.eslamasabry.oc.ui.kit.content.terminal.AndroidKitTerminalSlot
 import io.github.eslamasabry.oc.ui.kit.content.terminal.LocalKitTerminalSlot
 import io.github.eslamasabry.oc.ui.kit.content.terminal.LocalTerminalLinkHost
@@ -98,10 +104,29 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 val fccSettings = (application as OcApplication).settingsContent?.invoke()
+                var routesReady by remember { mutableStateOf(false) }
+                val currentRoute by graph.shell.navigator.top.collectAsState()
+                val active = (currentRoute as? ChatRoute)?.ref
+                val embedded = remember(routesReady, active) {
+                    if (!routesReady || active == null) null else EmbeddedConversation(
+                        ref = active,
+                        consumePickerRequest = {
+                            intent.getBooleanExtra("fcc.models", false).also {
+                                if (it) intent.removeExtra("fcc.models")
+                            }
+                        },
+                        onModelSelected = {
+                            intent.getStringExtra("fcc.owner")?.let { owner ->
+                                (application as OcApplication).onModelSelected(
+                                    owner, active.profileId.raw, active.sessionId.raw
+                                )
+                            }
+                        },
+                    )
+                }
                 if (!appearanceKnown) LaunchGround()
                 if (appearanceKnown) CompositionLocalProvider(
-                    io.github.eslamasabry.oc.feature.chat.composer.LocalEmbeddedConversation provides
-                        (application as OcApplication).conversationContent,
+                    LocalEmbeddedConversation provides embedded,
                     io.github.eslamasabry.oc.feature.settings.ui.LocalApplicationSettings provides fccSettings,
                     io.github.eslamasabry.oc.feature.chats.ui.LocalApplicationHistory provides
                         (application as OcApplication).historyContent,
@@ -111,7 +136,6 @@ class MainActivity : ComponentActivity() {
                     LocalKitLogoLoader provides (graph as ProviderLogoGraph).kitLogoLoader,
                 ) {
                     MigrationRoot(graph.migration, graph.shell.navigator, platform) {
-                        val currentRoute by graph.shell.navigator.top.collectAsState()
                         val inDrawer = intent.getBooleanExtra("fcc.history", false) && currentRoute == ChatsRoute.Home
                         Row(Modifier.fillMaxSize()) {
                             Box(Modifier.weight(1f).fillMaxHeight()) {
@@ -170,7 +194,7 @@ class MainActivity : ComponentActivity() {
                                         navigator.restoreStack(routes)
                                     }
                                     // The "fcc.models" request stays in the Intent: the host consumes it
-                                    // once the first conversation is on screen (see OpenCodeHost).
+                                    // once the active conversation has mounted its composer.
                                 }
                                 if (intent.getBooleanExtra("fcc.setup", false)) {
                                     if (savedInstanceState == null && navigator.top.value == ChatsRoute.Home) {
@@ -190,6 +214,7 @@ class MainActivity : ComponentActivity() {
                                 // B-619: a recreated window that came back on Conversations alone gets the
                                 // welcome back while nothing is saved, as a fresh start would.
                                 if (savedInstanceState != null) settings.firstRunStarter.resume()
+                                routesReady = true
                                 if (routeWhenReady) {
                                     routeWhenReady = false
                                     platformHub.route(intent)

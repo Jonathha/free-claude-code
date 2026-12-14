@@ -31,6 +31,7 @@ import java.net.ServerSocket
 class ProxyServerIntegrationTest {
 
     private lateinit var context: Context
+    private lateinit var store: SecureConfigStore
     private lateinit var server: FccProxyServer
     private var port: Int = 18082
     private val http = OkHttpClient()
@@ -40,7 +41,7 @@ class ProxyServerIntegrationTest {
         context = ApplicationProvider.getApplicationContext()
         port = ServerSocket(0).use { it.localPort }
         val logBuffer = ProxyLogBuffer()
-        val store = SecureConfigStore(context)
+        store = SecureConfigStore(context)
         store.replace(FccConfig(port = port, proxyAuthEnabled = true, proxyAuthToken = "test_secret_token"))
         val assets = AssetExtractor(context).apply { ensureExtracted() }
         val providerClient = ProviderHttpClient(store, logBuffer)
@@ -56,6 +57,20 @@ class ProxyServerIntegrationTest {
     @After
     fun teardown() {
         server.stop()
+    }
+
+    @Test
+    fun localSetupPersistsOneTokenAndRunningProxyReadsIt() {
+        val initial = store.current()
+        val results = List(4) { java.util.concurrent.CompletableFuture.supplyAsync { store.ensureLocalProxyAuth() } }
+        val ready = results.first().join()
+        assertTrue(results.all { it.join() == ready })
+        assertEquals(initial.copy(proxyAuthToken = ready.proxyAuthToken), ready)
+        assertEquals(ready, SecureConfigStore(context).current())
+        val models = Request.Builder().url("http://127.0.0.1:$port/v1/models").build()
+        http.newCall(models).execute().use { assertEquals(401, it.code) }
+        val auth = models.newBuilder().header("x-api-key", ready.proxyAuthToken).build()
+        http.newCall(auth).execute().use { assertEquals(200, it.code) }
     }
 
     @Test

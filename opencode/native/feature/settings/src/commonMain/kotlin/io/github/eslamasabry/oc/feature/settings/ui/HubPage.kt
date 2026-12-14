@@ -283,7 +283,7 @@ private fun ColumnScope.HubBody(
     val applicationSettings = LocalApplicationSettings.current
     var showApplication by rememberSaveable { mutableStateOf(false) }
     val matches = applicationSettings?.rows.orEmpty().filter {
-        if (hub.query.isBlank()) showApplication else it.title.contains(hub.query.trim(), true)
+        if (hub.query.isBlank()) it.showOnHub || showApplication else it.title.contains(hub.query.trim(), true)
     }
     val field = rememberTextFieldState(hub.query)
     // Back clears the search in the presenter; the field follows.
@@ -677,6 +677,7 @@ public class HostSetting(
     public val title: String,
     public val choice: Boolean = false,
     public val selected: Boolean = false,
+    public val showOnHub: Boolean = false,
     public val open: () -> Unit,
 )
 

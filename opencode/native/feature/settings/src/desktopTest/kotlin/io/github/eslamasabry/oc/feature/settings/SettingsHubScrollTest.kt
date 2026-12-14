@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
@@ -18,6 +19,9 @@ import io.github.eslamasabry.oc.feature.settings.presentation.HubUi
 import io.github.eslamasabry.oc.feature.settings.presentation.SettingsGroupId
 import io.github.eslamasabry.oc.feature.settings.presentation.SettingsPage
 import io.github.eslamasabry.oc.feature.settings.presentation.SettingsUi
+import io.github.eslamasabry.oc.feature.settings.ui.HostSetting
+import io.github.eslamasabry.oc.feature.settings.ui.HostSettings
+import io.github.eslamasabry.oc.feature.settings.ui.LocalApplicationSettings
 import io.github.eslamasabry.oc.feature.settings.ui.SettingsScreen
 import io.github.eslamasabry.oc.ui.design.effects.AppearanceMode
 import io.github.eslamasabry.oc.ui.design.effects.KitAppearance
@@ -30,11 +34,34 @@ import io.github.eslamasabry.oc.ui.kitchat.LocalKitRedactor
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
 import kotlin.test.Test
+import kotlin.test.assertEquals
 
 /** Jank pass: the hub keeps its place while a group is open over it. */
 @OptIn(ExperimentalTestApi::class)
 class SettingsHubScrollTest {
     private val hub = HubUi(groups = SettingsGroupId.entries.toPersistentList())
+
+    @Test
+    fun `FCC provider keys open directly and personalization opens from the expanded group`() = runComposeUiTest {
+        val calls = mutableListOf<String>()
+        val settings = HostSettings(listOf(
+            HostSetting("PROVIDERS", "Provedores e chaves de API", showOnHub = true) { calls += "providers" },
+            HostSetting("PERSONALIZATION", "Personalização") { calls += "personalization" },
+        )) {}
+        setContent {
+            SettingsThemed {
+                CompositionLocalProvider(LocalApplicationSettings provides settings) {
+                    SettingsScreen(SettingsUi(hub = hub), RecordingActions())
+                }
+            }
+        }
+        onNodeWithTag("settings-fcc-PERSONALIZATION").assertDoesNotExist()
+        onNodeWithTag("settings-fcc-PROVIDERS").performScrollTo().performClick()
+        onNodeWithTag("settings-fcc").performScrollTo().performClick()
+        onNodeWithTag("settings-fcc-PERSONALIZATION").performScrollTo().performClick()
+        onNodeWithTag("settings-fcc-PROVIDERS").performScrollTo().assertIsDisplayed()
+        assertEquals(listOf("providers", "personalization"), calls)
+    }
 
     @Test
     fun `JANK-SET-6 going back to the hub finds it where it was left`() = runComposeUiTest {

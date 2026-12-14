@@ -4,6 +4,7 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import com.example.fcc.model.FccConfig
+import com.example.fcc.proxy.AdminAccess
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -28,10 +29,19 @@ class SecureConfigStore(private val context: Context) {
     private val configFile = File(context.filesDir, "fcc_secure_config.bin")
     private val lock = Any()
 
+    private var unreadableConfig = false
     private val _config = MutableStateFlow(loadInternal())
     val config: StateFlow<FccConfig> = _config.asStateFlow()
 
     fun current(): FccConfig = _config.value
+
+    internal fun ensureLocalProxyAuth(): FccConfig = synchronized(lock) {
+        // Never replace saved credentials with defaults after a failed keystore read.
+        check(!unreadableConfig) { "Não foi possível ler a configuração protegida do FCC." }
+        val current = _config.value
+        val next = AdminAccess.forLocalExecution(current)
+        if (next === current) current else replace(next)
+    }
 
     fun update(transform: (FccConfig) -> FccConfig): FccConfig {
         synchronized(lock) {
@@ -54,7 +64,7 @@ class SecureConfigStore(private val context: Context) {
         if (!configFile.exists()) return FccConfig()
         return runCatching {
             val bytes = configFile.readBytes()
-            if (bytes.size <= GCM_IV_LENGTH + 1) return FccConfig()
+            check(bytes.size > GCM_IV_LENGTH + 1)
             val iv = bytes.copyOfRange(0, GCM_IV_LENGTH)
             val cipherText = bytes.copyOfRange(GCM_IV_LENGTH, bytes.size)
             val cipher = Cipher.getInstance(TRANSFORMATION)
@@ -62,6 +72,7 @@ class SecureConfigStore(private val context: Context) {
             val plain = cipher.doFinal(cipherText).toString(Charsets.UTF_8)
             json.decodeFromString<FccConfig>(plain)
         }.getOrElse {
+            unreadableConfig = true
             FccConfig()
         }
     }
@@ -78,6 +89,7 @@ class SecureConfigStore(private val context: Context) {
             configFile.writeBytes(iv + encrypted)
             tmp.delete()
         }
+        unreadableConfig = false
     }
 
     private fun getOrCreateSecretKey(): SecretKey {

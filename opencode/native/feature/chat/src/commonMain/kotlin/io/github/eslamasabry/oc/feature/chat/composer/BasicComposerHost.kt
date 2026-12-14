@@ -29,6 +29,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -544,15 +545,16 @@ public fun BasicComposer(
         }
     // Leaving this conversation (a switch, Files, Back) ends any dictation into its box.
     voice?.StopWhenLeft(voiceField)
-    var modelsOpen by remember(state.targetKey) { mutableStateOf(false) }
+    var modelsOpen by rememberSaveable(state.targetKey) { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
-    // Error card -> "Choose another model": open the list once, then acknowledge.
+    // The host and the error card both open this conversation's own picker.
+    val embedded = LocalEmbeddedConversation.current?.takeIf { it.ref == conversationRef }
     val pickerId = chrome.modelPickerRequest()
-    LaunchedEffect(pickerId) {
-        if (pickerId != null) {
+    LaunchedEffect(pickerId, embedded) {
+        if (embedded?.consumePickerRequest?.invoke() == true || pickerId != null) {
             focusManager.clearFocus()
             modelsOpen = true
-            chrome.modelPickerDone(pickerId)
+            if (pickerId != null) chrome.modelPickerDone(pickerId)
         }
     }
     // F2 / Shift+F2: the next or previous recent model, only when there is another one to switch to.
@@ -1412,6 +1414,7 @@ public fun BasicComposer(
         models = state.models,
         actions = actions,
         onDismiss = { modelsOpen = false },
+        onSelected = { embedded?.onModelSelected?.invoke() },
     )
     ComposerHistorySheet(
         visible = historyOpen,

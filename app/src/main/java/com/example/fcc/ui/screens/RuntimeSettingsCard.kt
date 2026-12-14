@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.fcc.model.FccConfig
+import com.example.fcc.proxy.AdminAccess
 import com.example.fcc.ui.components.FccSectionCard
 import com.example.ui.theme.LocalFccColors
 
@@ -30,15 +31,13 @@ internal fun RuntimeSettingsCard(
         Spacer(modifier = Modifier.height(10.dp))
         RuntimePortTokenRow(state.portStr, state.onPortChange, state.authToken, state.onAuthTokenChange)
         Spacer(modifier = Modifier.height(8.dp))
-        if (com.example.BuildConfig.FCC_EMBEDDED_OC && (!state.authEnabled || state.authToken.trim().length < 24)) {
+        if (com.example.BuildConfig.FCC_EMBEDDED_OC && (!state.authEnabled || !AdminAccess.validProxyToken(state.authToken))) {
             androidx.compose.material3.Text(
-                "Para executar o OpenCode neste aparelho, ative a autenticação e salve um token privado de pelo menos 24 caracteres. Atualize os clientes do proxy se trocar o token.",
+                "Ao iniciar o OpenCode neste aparelho, o FCC ativa a autenticação e gera um token se o atual tiver menos de 24 caracteres. Se o token mudar, atualize os clientes do proxy.",
                 color = colors.textStrong,
             )
             androidx.compose.material3.TextButton(onClick = {
-                val bytes = ByteArray(32).also(java.security.SecureRandom()::nextBytes)
-                state.onAuthTokenChange(android.util.Base64.encodeToString(bytes,
-                    android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP or android.util.Base64.NO_PADDING))
+                state.onAuthTokenChange(AdminAccess.newProxyToken())
                 state.onAuthEnabledChange(true)
             }) { androidx.compose.material3.Text("Gerar token para salvar") }
         }

@@ -43,12 +43,21 @@ internal class ForegroundClock(private val now: () -> Long) {
 
 // Only the writer and the presence executor touch disk. The UI never acquires this lock.
 internal class LogOutbox(private val root: File, private val foregroundTime: () -> Long) {
+    private val consent = File(root, "consent-v1")
     private val segment = Regex("[0-9]{19}\\.log")
     private val pending = File(root, "sending")
     private val attempt = File(root, "attempt")
     private val window = File(root, "window")
     private val windowWriting = File(root, "window-writing")
     private var foregroundMark = foregroundTime()
+
+    val sharingAllowed: Boolean get() = consent.isFile
+
+    @Synchronized fun grantConsent(): Boolean {
+        if (sharingAllowed) return true
+        // Older builds queued events before asking. Never upload those on first consent.
+        return (root.isDirectory || root.mkdirs()) && clear() && consent.createNewFile()
+    }
 
     private fun storeWindow(anchor: Long, credited: Long) {
         windowWriting.writeText(credited.toString())
