@@ -169,6 +169,8 @@ class MainActivity : ComponentActivity() {
                                         }
                                         navigator.restoreStack(routes)
                                     }
+                                    // The "fcc.models" request stays in the Intent: the host consumes it
+                                    // once the first conversation is on screen (see OpenCodeHost).
                                 }
                                 if (intent.getBooleanExtra("fcc.setup", false)) {
                                     if (savedInstanceState == null && navigator.top.value == ChatsRoute.Home) {

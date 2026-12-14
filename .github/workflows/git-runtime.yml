@@ -97,12 +97,14 @@ jobs:
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '9.3.1'
+          gradle-version: '9.9.0'
       - uses: actions/download-artifact@v4
         with:
           pattern: fcc-git-*
           merge-multiple: true
           path: runtime
+      - name: Prepare OpenCode voice artifact
+        run: bash opencode/native/tools/vendor/fetch.sh
       - name: Build signed debug APK
         env:
           FCC_GIT_RUNTIME_PREBUILT_DIR: ${{ github.workspace }}/runtime
@@ -115,7 +117,7 @@ jobs:
             sdkmanager="$(find "$ANDROID_HOME/cmdline-tools" -type f -path '*/bin/sdkmanager' | sort -V | tail -n 1)"
           fi
           test -x "$sdkmanager"
-          "$sdkmanager" --sdk_root="$ANDROID_HOME" --install 'platforms;android-36.1' 'ndk;27.2.12479018'
+          "$sdkmanager" --sdk_root="$ANDROID_HOME" --install 'platforms;android-37.1' 'build-tools;37.0.0' 'ndk;27.2.12479018'
           if [[ "${{ inputs.run_updater_tests }}" == 'true' ]]; then
             gradle :fcc-integrity:testDebugUnitTest :fcc-updater:testDebugUnitTest --tests 'com.example.fcc.update.*' --stacktrace
           fi
@@ -184,12 +186,14 @@ jobs:
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '9.3.1'
+          gradle-version: '9.9.0'
       - uses: actions/download-artifact@v4
         with:
           pattern: fcc-git-*
           merge-multiple: true
           path: runtime
+      - name: Prepare OpenCode voice artifact
+        run: bash opencode/native/tools/vendor/fetch.sh
       - name: Prepare release SDK
         run: |
           sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
@@ -197,7 +201,7 @@ jobs:
             sdkmanager="$(find "$ANDROID_HOME/cmdline-tools" -type f -path '*/bin/sdkmanager' | sort -V | tail -n 1)"
           fi
           test -x "$sdkmanager"
-          "$sdkmanager" --sdk_root="$ANDROID_HOME" --install 'platforms;android-36.1' 'ndk;27.2.12479018' 'build-tools;36.0.0'
+          "$sdkmanager" --sdk_root="$ANDROID_HOME" --install 'platforms;android-37.1' 'build-tools;37.0.0' 'ndk;27.2.12479018'
       - name: Build and verify production APK
         env:
           FCC_GIT_RUNTIME_PREBUILT_DIR: ${{ github.workspace }}/runtime
@@ -226,7 +230,7 @@ jobs:
           gradle :app:assembleRelease --no-daemon --no-build-cache --stacktrace
           apk=app/build/outputs/apk/release/app-release.apk
           expected="$EXPECTED_CERT"
-          signer="$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$apk" | awk '/^Signer #[0-9]+ certificate SHA-256 digest:/ {print tolower($NF)}')"
+          signer="$("$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs "$apk" | awk '/^Signer #[0-9]+ certificate SHA-256 digest:/ {print tolower($NF)}')"
           [[ "$signer" == "$expected" ]]
           unzip -Z1 "$apk" > "$RUNNER_TEMP/apk-release-entries.txt"
           for abi in arm64-v8a armeabi-v7a x86_64; do

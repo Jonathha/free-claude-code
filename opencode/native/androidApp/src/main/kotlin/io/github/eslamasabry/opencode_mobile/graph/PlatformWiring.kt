@@ -191,10 +191,16 @@ object PlatformBindings {
             AndroidUpdatePlatform(application, dispatchers.io),
             PrefsUpdateStore(application, dispatchers.io),
             clock,
-            // Release builds only (Flutter #126): a debuggable build cannot take a release APK.
-            supported = AppUpdates.supportedOn(build.debuggable),
+            // Embedded in FCC: the APK belongs to FCC, so OpenCode's release feed never runs here.
+            supported = !io.github.eslamasabry.opencode_mobile.BuildConfig.FCC_EMBEDDED_OC &&
+                // Release builds only (Flutter #126): a debuggable build cannot take a release APK.
+                AppUpdates.supportedOn(build.debuggable),
             // B-218: only builds signed with the public CI key can install public GitHub releases.
-            policy = UpdatePolicy(publicSignerSha256 = AppUpdates.PUBLIC_RELEASE_SIGNER_SHA256),
+            policy = if (io.github.eslamasabry.opencode_mobile.BuildConfig.FCC_EMBEDDED_OC) {
+                UpdatePolicy()
+            } else {
+                UpdatePolicy(publicSignerSha256 = AppUpdates.PUBLIC_RELEASE_SIGNER_SHA256)
+            },
         )
 }
 

@@ -16,27 +16,18 @@ fun javaBuildString(value: String): String {
   return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 }
 
-// Only the review source set consumes the API 26 library. Keep the shipping variants unchanged.
-val openCodeReview = providers.gradleProperty("fccOpenCodeReview").orNull == "true"
-
 android {
-  if (openCodeReview) {
-    buildTypes.getByName("debug").buildConfigField("boolean", "FCC_EMBEDDED_OC", "true")
-    sourceSets.getByName("debug") {
-      java.srcDir("src/opencode/java")
-      manifest.srcFile("src/opencode/AndroidManifest.xml")
-    }
-  }
   namespace = "com.example"
   ndkVersion = "27.2.12479018"
-  compileSdk { version = release(if (openCodeReview) 37 else 36) { minorApiLevel = 1 } }
+  compileSdk { version = release(37) { minorApiLevel = 1 } }
 
   defaultConfig {
     ndk {
       abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
     }
     applicationId = "com.aistudio.freeclaudecode.qx7mwp"
-    minSdk = 24
+    // OpenCode Mobile requires API 26; FCC keeps targetSdk 28 for its existing behavior.
+    minSdk = 26
     targetSdk = 28
     val releaseCode = providers.environmentVariable("FCC_RELEASE_VERSION_CODE").orNull
     versionCode = releaseCode?.let {
@@ -47,7 +38,7 @@ android {
     val updateOrigin = providers.environmentVariable("FCC_UPDATE_BASE_URL").orElse("").get()
     val updatePin = providers.environmentVariable("FCC_UPDATE_PUBLIC_KEY").orElse("").get()
     require(updateOrigin.isBlank() == updatePin.isBlank()) { "Configure both updater values or neither" }
-    buildConfigField("boolean", "FCC_EMBEDDED_OC", "false")
+    buildConfigField("boolean", "FCC_EMBEDDED_OC", "true")
     buildConfigField("String", "FCC_UPDATE_BASE_URL", javaBuildString(updateOrigin))
     buildConfigField("String", "FCC_UPDATE_PUBLIC_KEY", javaBuildString(updatePin))
 
@@ -94,8 +85,8 @@ android {
 
   compileOptions {
     isCoreLibraryDesugaringEnabled = true
-    sourceCompatibility = if (openCodeReview) JavaVersion.VERSION_17 else JavaVersion.VERSION_11
-    targetCompatibility = if (openCodeReview) JavaVersion.VERSION_17 else JavaVersion.VERSION_11
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
   }
   buildFeatures {
     compose = true
@@ -110,10 +101,9 @@ android {
   packaging {
     jniLibs {
       useLegacyPackaging = true
-      if (openCodeReview) {
-        keepDebugSymbols += "**/libaiteam_*.so"
-        excludes += listOf("**/libsherpa-onnx-c-api.so", "**/libsherpa-onnx-cxx-api.so")
-      }
+      // Sherpa's JNI bridge needs only libonnxruntime; the two API helper libraries stay out of the APK.
+      keepDebugSymbols += "**/libaiteam_*.so"
+      excludes += listOf("**/libsherpa-onnx-c-api.so", "**/libsherpa-onnx-cxx-api.so")
       keepDebugSymbols += setOf("**/libfcc_git.so", "**/libfcc_git_remote_http.so")
     }
     resources {
@@ -176,17 +166,13 @@ secrets {
 
 googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.WARN }
 
+// The terminal fork is part of the permanent build: :android:terminal resolves the pinned Termux AAR.
+apply(from = rootProject.file("opencode/termux.gradle.kts"))
+
 // Some unused dependencies are commented out below instead of being removed.
 // This makes it easy to add them back in the future if needed.
-if (openCodeReview) {
-  apply(from = rootProject.file("opencode/termux.gradle.kts"))
-  androidComponents.beforeVariants(androidComponents.selector().withBuildType("debug")) {
-    it.minSdk = 26
-  }
-}
-
 dependencies {
-  if (openCodeReview) add("debugImplementation", "com.example.fcc:opencode:5b3fd174")
+  implementation("com.example.fcc:opencode:5b3fd174")
   implementation(project(":fcc-updater"))
   implementation(platform(libs.androidx.compose.bom))
   // implementation(platform(libs.firebase.bom))

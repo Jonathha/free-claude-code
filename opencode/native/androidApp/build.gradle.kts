@@ -24,6 +24,8 @@ android {
         buildConfigField("int", "VERSION_CODE", code.toString())
         buildConfigField("String", "VERSION_NAME", "\"" + name.replace("\\", "\\\\").replace("\"", "\\\"") + "\"")
         buildConfigField("String", "FLAVOR", "\"fcc\"")
+        // Embedded in FCC: OpenCode's GitHub update feed and release signer do not own this APK.
+        buildConfigField("boolean", "FCC_EMBEDDED_OC", "true")
         buildConfigField("int", "PHONE_SERVER_PORT", "4098")
         buildConfigField("long", "AGENT_INSTALL_MIN_FREE_BYTES", "0L")
         buildConfigField("String", "UMAMI_URL", "\"\"")

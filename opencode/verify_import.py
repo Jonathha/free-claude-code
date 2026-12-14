@@ -45,9 +45,9 @@ targets = set(re.findall(r'"(:[\w:-]+)"', modules[":androidApp"].read_text()))
 assert not targets - modules.keys(), targets - modules.keys()
 print("Gradle modules:", len(modules), "direct project references:", len(targets))
 xml = [p for p in native.rglob("*.xml") if "/src/main/" in str(p) or "/src/commonMain/" in str(p)]
-for p in xml + [base / "app/src/opencode/AndroidManifest.xml", base / "app/src/main/AndroidManifest.xml"]:
+for p in xml + [base / "app/src/main/AndroidManifest.xml"]:
     ET.parse(p)
-print("XML parsed:", len(xml)+2)
+print("XML parsed:", len(xml)+1)
 assert "android.intent.category.LAUNCHER" not in (native/"androidApp/src/main/AndroidManifest.xml").read_text()
 jni = native / "android/linux/src/main/jniLibs"
 pins = json.loads((jni.parent / "assets/aiteam-engine-manifest.json").read_text())["abis"]

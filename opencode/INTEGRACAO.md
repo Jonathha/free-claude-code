@@ -1,4 +1,4 @@
-# FCC e OpenCode Mobile — revisão parcial
+# FCC e OpenCode Mobile — integração permanente
 
 Base FCC `8cb4368a3ad23d1a39b55978f2100907924d278b` (main). Origem Eslamasabry/opencode-mobile-next `5b3fd1743dac63ec0aabeee1e91d3ee03946cd9c` (master). O submódulo upstream_repo permaneceu na referência original. Não houve recuperação de checkout anterior.
 
@@ -8,36 +8,57 @@ O commit 0ae988c contém 9.879 arquivos originais com modos e blobs Git preserva
 
 A partir da raiz do FCC, use `python3 opencode/verify_import.py /caminho/do/checkout/original` com o histórico local dos checkpoints e readelf. O script compara modos e hashes com a origem, verifica caminhos de projetos explícitos, lê XMLs e verifica ABI e NEEDED de 14 ELF. Não verifica a resolução completa do Gradle, o merge dos manifests nem compatibilidade Kotlin. O analisador Tree-sitter não conseguiu analisar a classe inteira em BuiltinLinux.kt, inclusive na versão original. A revisão de nomes de arquivos sensíveis e delimitadores de chaves privadas encontrou exemplos em testes de redação de dados, sem evidência de chave de publicação. Não equivale a auditoria de segredos.
 
-## Atualização
+## Build permanente
 
-O caminho de debug com fccOpenCodeReview usa o wrapper em opencode/native, o AGP da origem, o transformador do Termux e o repositório local do Sherpa. O script native/tools/vendor/fetch.sh prepara o AAR de voz. A abertura inicial verifica suporte ao kernel. A seleção confirmada associa perfil e sessão à conversa FCC existente. A pesquisa do hub inclui controles FCC. Os editores próprios continuam disponíveis. O analisador Kotlin 2.4.21 leu 7.050 arquivos sem erros de sintaxe na revisão intermediária. Essas verificações não garantem compatibilidade de tipos nem isolamento no dispositivo.
+O composite build `opencode/native` é incluído sempre em `settings.gradle.kts`; não existe mais a propriedade `fccOpenCodeReview`, o source set `app/src/opencode` ou dependência restrita a debug. O módulo `androidApp` é compilado como biblioteca com o namespace original, o grafo Metro, os recursos e os serviços originais, e entra em todas as variantes do FCC. `FCC_EMBEDDED_OC` é `true` em todas as variantes.
 
-## Fluxos ligados no código de revisão
+O toolchain acompanha a origem: wrapper Gradle 9.9.0 com SHA-256 fixado, AGP 9.5.1, `compileSdk 37.1`, `minSdk 26`, Java 17 e JDK 21 para a lógica de build. O FCC mantém `targetSdk 28`. `fcc-updater` e `fcc-integrity` usam a mesma API de compilação e o mesmo bytecode. O workflow prepara `platforms;android-37.1`, `build-tools;37.0.0`, o NDK e executa `opencode/native/tools/vendor/fetch.sh` antes do Gradle. O AAR de voz continua fora do Git e é validado por SHA-256.
 
-A propriedade fccOpenCodeReview seleciona um composite build e a dependência de debug. Não está ativa por padrão. A biblioteca androidApp conserva o namespace, o grafo e os recursos e perde o launcher. OpenCodeHost integra a inicialização, recebe avisos e erros categorizados pelo DiagnosticLog do FCC e usa o mesmo FccRuntime. Os corpos dos logs não são repassados ao armazenamento do FCC. A tela secundária usa o grafo original de navegação e perfil. AppDialogs mantém o modal original e seleciona o catálogo via ModelSheet quando há uma sessão viva. Uma conexão ou sessão pode precisar ser aberta antes de ver esse catálogo.
+O Sherpa precisa de `libsherpa-onnx-jni.so` e `libonnxruntime.so`; `libsherpa-onnx-c-api.so` e `libsherpa-onnx-cxx-api.so` ficam excluídos do APK. O transformador do Termux remove apenas as classes originais de `TerminalSession`, como antes.
 
-EmbeddedConversation usa BasicComposerViewModel para envio, anexos e modelos, e ComposerChrome para cancelamento. Converte instantâneos da transcrição em mensagens do ChatScreen do FCC por perfil, sessão e turno. Os pedidos de autorização e estados de falha continuam em telas originais do OpenCode. Não há reenvio automático ao agente FCC. Nenhuma instrução de sistema, definição de ferramenta ou catálogo de modelos do FCC foi alterado. O histórico dos dois sistemas continua separado. A lista ChatsScreen recebe linhas do FCC via KitRecentRow, com ações no dono original do histórico. O painel mantém 28 dp de margem. O hub de configurações recebeu uma linha para reabrir as páginas do FCC.
+## Fluxos ligados
+
+`OpenCodeHost` substitui `FccApplication` como `Application`: chama `OcApplication`, instala o `DiagnosticLog` do FCC, aplica o marcador de execução local e expõe o destino da Activity original do OpenCode. Os componentes do OpenCode entram pelo merge do manifesto da biblioteca; o manifesto do FCC mantém o launcher, o proxy, o Shizuku e o FileProvider, e absorve as permissões de armazenamento, rede local, voz e notificações promovidas.
+
+A tela principal do FCC continua sendo o launcher e a conversa principal. O grafo original do OpenCode abre por Activity explícita para configurações, histórico, modelos e setup. `firstLaunch()` abre a configuração do Linux quando ainda não há uma instalação; a seleção confirmada associa perfil e sessão à conversa FCC pelo extra `fcc.owner`. O histórico do FCC e o histórico do OpenCode permanecem separados. Os logs do OpenCode entram no `DiagnosticLog` apenas por categoria, sem corpos de mensagens.
+
+`EmbeddedConversation` usa `BasicComposerViewModel` para envio, anexos e modelos, e `ComposerChrome` para cancelamento. A projeção da transcrição agora cobre `BlockRow`, `ThoughtRow`, `PromptRow.files`, `WorkLineRow`, `NoticeRow` e o motivo em `FooterRow`; as linhas usam a chave estável da própria linha, não apenas turno e papel. Imagens de prompt em `data:` são gravadas no cache do app para o balão do FCC; outros anexos aparecem pelo nome. Falhas e interrupções continuam visíveis, e o agente FCC não é acionado automaticamente.
+
+## Rede e atualizações
+
+O OpenCode pode abrir um host LAN ou Tailscale escolhido pelo usuário, então a política de rede do app permite tráfego claro. O tráfego de provedores do FCC fora de loopback é recusado no interceptor de `ProviderHttpClients`; `localhost`, `127.0.0.0/8` e `::1` continuam aceitos. O painel administrativo continua restrito a loopback e, com a integração embutida, exige o código temporário emitido pelo FCC e o cabeçalho `Host` de `127.0.0.1`.
+
+O feed de atualização e a assinatura de release do OpenCode não pertencem ao APK do FCC. No build embutido, `AppUpdates` nasce sem suporte, sem feed e sem o signer público do OpenCode; a página de Updates continua no grafo, mas não baixa nem instala releases do projeto original. O atualizador do FCC continua sendo o único caminho de atualização do APK.
 
 ## Impedimentos antes de publicar
 
+* Nenhuma compilação, execução de Gradle, emulador ou aparelho foi usada nesta revisão. A compatibilidade entre AGP 9.5.1, Compose do FCC, Compose Multiplatform da origem, recursos e manifests ainda precisa ser comprovada por build. O merge dos manifests e a resolução de dependências não foram observados.
 * O mesmo UID Android é usado pelo processo hospedeiro. BuiltinLinux pode usar PRoot sem Landlock, dependendo do marcador. No lançador protegido, engine/phone/src/boundary.rs configura handled_access_net em zero. FccProxyAdminApiRoutes e FccProxyAccess aceitam loopback em operações administrativas. O isolamento de arquivos não demonstra isolamento TCP. O processo isolado usado pelo leitor de PDF não fornece acesso normal a armazenamento privado e rede. A revisão exige Landlock ABI 6, o lançador nativo e autenticação do proxy com token de pelo menos 24 caracteres. O painel exige código temporário. Não considerar isso uma solução de isolamento. Falta mediar acessos locais e ao workspace e verificar todos os lançadores e serviços antes de liberar o modo local.
 * Ubuntu Base 24.04.5 vem de cdimage.ubuntu.com. AgentPinsJson fixa @opencode/cli-linux-arm64 e cli-linux-x64-baseline em 2.4.3 no NPM. fetch_proot.sh prepara PRoot 5.1.107.102 e dependências. A tela PhoneSetup não foi imposta no primeiro uso. Os binários para arm64-v8a e x86_64 não atendem a armeabi-v7a.
-* A origem pede Gradle 9.9.0, AGP 9.5.1, API 37.1, JDK 21 e bytecode 17. O wrapper FCC é 9.3.1, AGP 9.1.1, compileSdk 36.1 e minSdk 24. A configuração de revisão pede API mínima 26 em debug. O composite não fornece um segundo runtime Gradle. É necessário compatibilizar o wrapper e os plugins, verificar recursos e dependências transitivas, incluindo o AAR externo de voz preparado pelo tools/vendor/fetch.sh com SHA-256. Nenhuma compilação foi realizada.
-* A revisão não comprova conexão a computadores, retomada de sessão, atualização, autorização das ferramentas ou compatibilidade do streaming. Falta vincular conversa, perfil, projeto e workspace de modo persistente durante a alternância entre mecanismos. A projeção de mensagens ainda não cobre todos os eventos de trabalho, avisos e anexos. Os painéis de configuração do FCC conservam seu próprio estilo. A navegação por Activity e o estado do histórico após recriação precisam de validação. Confirmar os caminhos de inicialização, notificações, migração, integridade e privacidade antes de liberar.
-* Checkpoint parcial em main a pedido do responsável. Não distribuir como versão validada. O workflow de push observado seleciona apenas fcc-updater-library-validation. O workflow de runtime usa workflow_dispatch. Revalidar os gatilhos e a ponta da branch quando a integração estiver pronta.
+* A revisão não comprova conexão a computadores, retomada de sessão, atualização, autorização das ferramentas ou compatibilidade do streaming. Falta validar a alternância entre conversa, perfil, projeto e workspace. A navegação por Activity, o estado do histórico após recriação, as notificações, a migração, a integridade e a privacidade precisam de teste no aparelho. Confirmar também que o Firebase sem `google-services.json` permanece inativo e que os serviços de segundo plano do OpenCode respeitam o ciclo de vida do FCC.
+* O workflow de push observado seleciona apenas fcc-updater-library-validation. O workflow de runtime usa workflow_dispatch. Revalidar os gatilhos e a ponta da branch quando a integração estiver pronta. Não distribuir como versão validada antes dessas verificações.
 
-## Arquivos anteriores do FCC alterados
-- app/build.gradle.kts
-- app/src/main/java/com/example/AppDialogs.kt
-- app/src/main/java/com/example/AppShell.kt
-- app/src/main/java/com/example/AppSidebar.kt
-- app/src/main/java/com/example/AppTopBarNavigation.kt
-- app/src/main/java/com/example/AppUiState.kt
-- app/src/main/java/com/example/fcc/ui/screens/ChatScreen.kt
-- app/src/main/java/com/example/fcc/ui/screens/ChatScreenComposer.kt
-- settings.gradle.kts
+## Arquivos do FCC alterados nesta etapa
 
-## Módulos presentes na revisão
+- `.github/workflows/git-runtime.yml`
+- `.github/workflows/library-validation.yml`
+- `app/build.gradle.kts`
+- `app/src/main/AndroidManifest.xml`
+- `app/src/main/java/com/example/OpenCodeHost.kt` (movido de `app/src/opencode`)
+- `app/src/main/java/com/example/FccApplication.kt` (removido)
+- `app/src/main/java/com/example/fcc/proxy/ProviderHttpClients.kt`
+- `app/src/main/res/xml/network_security_config.xml`
+- `fcc-integrity/build.gradle.kts`
+- `fcc-updater/build.gradle.kts`
+- `gradle/libs.versions.toml`
+- `gradle/wrapper/gradle-wrapper.properties`
+- `settings.gradle.kts`
+- `opencode/native/androidApp/build.gradle.kts`
+- `opencode/native/androidApp/src/main/kotlin/io/github/eslamasabry/opencode_mobile/graph/PlatformWiring.kt`
+- `opencode/native/feature/chat/src/commonMain/kotlin/io/github/eslamasabry/oc/feature/chat/composer/EmbeddedConversation.kt`
+- `opencode/verify_import.py`
+
+## Módulos presentes
 
 - **android** — background, camera, linux, media, migration, notifications, platform, schedules, terminal, tiles, voice, webview, widgets
 - **core** — common, data, domain, markdown, model, net, net-okhttp, security, testing
@@ -47,7 +68,7 @@ EmbeddedConversation usa BasicComposerViewModel para envio, anexos e modelos, e 
 - **ui** — design, gate, kit, kit-chat, kit-content, routes, shell, words
 - **tools** — flutter-migration-readers, strings
 - **third_party** — backdrop
-- **androidApp** — biblioteca Android
+- **androidApp** — biblioteca Android embutida
 
 ## Configurações de origem por grupo
 
