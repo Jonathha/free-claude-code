@@ -93,6 +93,8 @@ public final class SidebarNativeDialog {
                 cursor.setSize(dp(context, 2), dp(context, 20));
                 input.setTextCursorDrawable(cursor);
             }
+            input.setText(initialTitle);
+            input.setSelection(input.length());
             input.setMinimumHeight(dp(context, 56));
             addBelow(content, input, 18);
         }

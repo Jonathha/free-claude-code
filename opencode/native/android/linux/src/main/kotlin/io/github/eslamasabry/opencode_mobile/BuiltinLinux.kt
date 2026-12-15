@@ -251,8 +251,21 @@ class BuiltinLinux(private val context: Context) {
         UNPACK,
     }
 
+    /** Fixed diagnostic stages; never include paths or exception text. */
+    enum class InstallPhase(val label: String, val failure: String) {
+        COMPATIBILITY("Compatibilidade", "O aparelho não passou pela verificação de compatibilidade do Linux."),
+        PROTECTED_CONFIGURATION("Configuração protegida", "Não foi possível confirmar a configuração protegida do FCC."),
+        STORAGE("Armazenamento", "Não foi possível preparar o armazenamento privado do Linux."),
+        DOWNLOAD("Download", "Não foi possível baixar a base Linux."),
+        INTEGRITY("Integridade", "Não foi possível verificar a integridade da base Linux."),
+        EXTRACTION("Extração", "Não foi possível extrair ou preparar a base Linux."),
+        PROOT("Teste do PRoot", "Não foi possível confirmar que o PRoot inicia a base Linux."),
+    }
+
     /** How [install] reports to a setup job (SetupRunner.kt), and hears a cancel. */
     interface InstallProgress {
+        fun phase(which: InstallPhase) {}
+
         fun stage(which: InstallStage) {}
 
         fun bytes(done: Long, total: Long) {}
@@ -279,7 +292,9 @@ class BuiltinLinux(private val context: Context) {
      * unpack, not the download.
      */
     fun install(image: Image = imageForDevice(), progress: InstallProgress) {
-        requireLocalBoundary()
+        progress.phase(InstallPhase.COMPATIBILITY)
+        requireLocalBoundary { progress.phase(InstallPhase.PROTECTED_CONFIGURATION) }
+        progress.phase(InstallPhase.STORAGE)
         synchronized(this) {
             check(!installingRuntime) { "A runtime installation is already running" }
             projectStorage.prepare()
@@ -289,9 +304,11 @@ class BuiltinLinux(private val context: Context) {
         try {
             home.mkdirs()
             val archive = File(context.cacheDir, "ubuntu-base.tar.gz")
+            progress.phase(InstallPhase.DOWNLOAD)
             progress.stage(InstallStage.DOWNLOAD)
             progress.log("Downloading ${image.url}")
             download(image, archive, progress)
+            progress.phase(InstallPhase.EXTRACTION)
             progress.stage(InstallStage.UNPACK)
             progress.log("Unpacking Ubuntu Base $VERSION")
             projectStorage.resetRootfs()
@@ -1099,8 +1116,9 @@ class BuiltinLinux(private val context: Context) {
         check(kernelProbe.value)
     }
 
-    private fun requireLocalBoundary() {
+    private fun requireLocalBoundary(onDeviceChecked: () -> Unit = {}) {
         checkDeviceSupport()
+        onDeviceChecked()
         val host = context.applicationContext as? LocalExecutionHost
             ?: error("Host local não autorizado")
         host.requireProtectedServices()
@@ -7092,6 +7110,7 @@ exec gc supervisor run
             }
         }
         connection.disconnect()
+        progress.phase(InstallPhase.INTEGRITY)
         val actual = digest.digest().joinToString("") { "%02x".format(it) }
         if (actual != image.sha256) {
             target.delete()

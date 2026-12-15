@@ -13,6 +13,8 @@ internal class GeminiSseAnthropicRelay(
     internal var activeKind: String? = null
     internal var stopReason = "end_turn"
     internal var outTokens = 0
+    internal var receivedTerminalEvent = false
+    internal var invalidFinishReason = false
 
     suspend fun run() {
         emitLine("event: message_start\ndata: ${geminiMessageStart()}\n\n")
@@ -23,6 +25,10 @@ internal class GeminiSseAnthropicRelay(
             if (payload.isEmpty() || payload == "[DONE]") continue
             val chunk = runCatching { WireTranslators.parseObject(payload) }.getOrNull() ?: continue
             handleGeminiChunk(chunk)
+        }
+        if (!receivedTerminalEvent || invalidFinishReason) {
+            emitInterruptedAnthropicStream(emitLine)
+            return
         }
         if (activeKind != null && blockIdx >= 0) {
             emitGeminiBlockStop()

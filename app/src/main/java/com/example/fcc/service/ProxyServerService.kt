@@ -30,6 +30,12 @@ class ProxyServerService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val action = intent?.action
         val runtime = FccRuntime.get(applicationContext)
+        if (action != ACTION_START && action != ACTION_RESTART && action != ACTION_STOP) {
+            releaseWakeLock()
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+            return START_NOT_STICKY
+        }
 
         when (action) {
             ACTION_STOP -> {
@@ -40,15 +46,9 @@ class ProxyServerService : Service() {
                 stopSelf()
                 return START_NOT_STICKY
             }
-            ACTION_RESTART -> {
-                runtime.proxyServer.restart()
-            }
-            else -> {
-                runtime.proxyServer.start()
-            }
         }
 
-        val notification = buildNotification(runtime)
+        val notification = buildNotification(runtime, starting = true)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(
                 NOTIFICATION_ID,
@@ -58,8 +58,16 @@ class ProxyServerService : Service() {
         } else {
             startForeground(NOTIFICATION_ID, notification)
         }
+        val started = if (action == ACTION_RESTART) runtime.proxyServer.restart() else runtime.proxyServer.start()
+        if (!started) {
+            releaseWakeLock()
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        getSystemService(NotificationManager::class.java)?.notify(NOTIFICATION_ID, buildNotification(runtime))
         acquireWakeLock()
-        return START_STICKY
+        return START_REDELIVER_INTENT
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -100,7 +108,7 @@ class ProxyServerService : Service() {
         }
     }
 
-    private fun buildNotification(runtime: FccRuntime): Notification {
+    private fun buildNotification(runtime: FccRuntime, starting: Boolean = false): Notification {
         val cfg = runtime.configStore.current()
         val openIntent = PendingIntent.getActivity(
             this,
@@ -125,8 +133,8 @@ class ProxyServerService : Service() {
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(getString(R.string.proxy_notif_title))
-            .setContentText("http://127.0.0.1:${cfg.port} • ${cfg.model}")
+            .setContentTitle(if (starting) "Iniciando proxy FCC" else getString(R.string.proxy_notif_title))
+            .setContentText(if (starting) "Iniciando servidor local…" else "http://127.0.0.1:${(runtime.proxyServer.state.value as? com.example.fcc.proxy.ProxyServerState.Running)?.port ?: cfg.port} • ${cfg.model}")
             .setContentIntent(openIntent)
             .setOngoing(true)
             .addAction(0, getString(R.string.proxy_notif_restart), restartIntent)

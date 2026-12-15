@@ -37,7 +37,7 @@ class SecureConfigStore(private val context: Context) {
 
     internal fun ensureLocalProxyAuth(): FccConfig = synchronized(lock) {
         // Never replace saved credentials with defaults after a failed keystore read.
-        check(!unreadableConfig) { "Não foi possível ler a configuração protegida do FCC." }
+        checkWritable()
         val current = _config.value
         val next = AdminAccess.forLocalExecution(current)
         if (next === current) current else replace(next)
@@ -45,6 +45,7 @@ class SecureConfigStore(private val context: Context) {
 
     fun update(transform: (FccConfig) -> FccConfig): FccConfig {
         synchronized(lock) {
+            checkWritable()
             val next = transform(_config.value)
             saveInternal(next)
             _config.value = next
@@ -68,7 +69,7 @@ class SecureConfigStore(private val context: Context) {
             val iv = bytes.copyOfRange(0, GCM_IV_LENGTH)
             val cipherText = bytes.copyOfRange(GCM_IV_LENGTH, bytes.size)
             val cipher = Cipher.getInstance(TRANSFORMATION)
-            cipher.init(Cipher.DECRYPT_MODE, getOrCreateSecretKey(), GCMParameterSpec(GCM_TAG_BITS, iv))
+            cipher.init(Cipher.DECRYPT_MODE, getOrCreateSecretKey(allowCreate = false), GCMParameterSpec(GCM_TAG_BITS, iv))
             val plain = cipher.doFinal(cipherText).toString(Charsets.UTF_8)
             json.decodeFromString<FccConfig>(plain)
         }.getOrElse {
@@ -77,22 +78,31 @@ class SecureConfigStore(private val context: Context) {
         }
     }
 
+    private fun checkWritable() {
+        check(!unreadableConfig) { "Não foi possível ler a configuração protegida do FCC." }
+    }
+
     private fun saveInternal(cfg: FccConfig) {
+        checkWritable()
         val plain = json.encodeToString(FccConfig.serializer(), cfg).toByteArray(Charsets.UTF_8)
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, getOrCreateSecretKey())
         val iv = cipher.iv
         val encrypted = cipher.doFinal(plain)
-        val tmp = File(context.filesDir, "fcc_secure_config.bin.tmp")
-        tmp.writeBytes(iv + encrypted)
-        if (!tmp.renameTo(configFile)) {
-            configFile.writeBytes(iv + encrypted)
+        val tmp = File.createTempFile("fcc_secure_config.", ".tmp", context.filesDir)
+        try {
+            tmp.outputStream().use { out ->
+                out.write(iv + encrypted)
+                out.fd.sync()
+            }
+            check(tmp.renameTo(configFile)) { "Não foi possível salvar a configuração protegida do FCC." }
+        } finally {
             tmp.delete()
         }
         unreadableConfig = false
     }
 
-    private fun getOrCreateSecretKey(): SecretKey {
+    private fun getOrCreateSecretKey(allowCreate: Boolean = true): SecretKey {
         // Use AndroidKeyStore on real Android devices; deterministic fallback only when AndroidKeyStore is absent (e.g. JVM Robolectric).
         val hasAndroidKeyStore = runCatching { KeyStore.getInstance(ANDROID_KEYSTORE) }.isSuccess
         if (!hasAndroidKeyStore) {
@@ -100,6 +110,7 @@ class SecureConfigStore(private val context: Context) {
             val raw = if (fallbackFile.exists() && fallbackFile.length() == 32L) {
                 fallbackFile.readBytes()
             } else {
+                check(allowCreate) { "Chave de configuração indisponível." }
                 ByteArray(32).also {
                     SecureRandom().nextBytes(it)
                     fallbackFile.writeBytes(it)
@@ -110,6 +121,7 @@ class SecureConfigStore(private val context: Context) {
 
         val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
         (keyStore.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
+        check(allowCreate) { "Chave de configuração indisponível." }
 
         val keyGen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
         val spec = KeyGenParameterSpec.Builder(

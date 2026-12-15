@@ -65,8 +65,7 @@ public fun WelcomeScreen(state: WelcomeUi, actions: WelcomeActions) {
         // Settings is the bar's one action; Report a problem is a row in Settings, under Help.
         topBar = {
             KitTopBar(
-                title = stringResource(Res.string.openCodeConnectionLabel),
-                brand = true,
+                title = "",
                 actions =
                     listOf(
                         // Native addition: language and appearance before anything else, for a person who cannot

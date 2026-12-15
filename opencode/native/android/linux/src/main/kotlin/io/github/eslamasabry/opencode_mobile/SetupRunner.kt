@@ -370,27 +370,46 @@ class SetupRunner private constructor(private val context: Context) {
         if (spec.id != "linux") return "Unknown native component ${spec.id}"
         val downloading = spec.labels["download"] ?: "Downloading Linux base"
         val unpacking = spec.labels["unpack"] ?: "Unpacking Linux base"
-        linux.install(
-            progress = object : BuiltinLinux.InstallProgress {
-                override fun stage(which: BuiltinLinux.InstallStage) {
-                    val label = if (which == BuiltinLinux.InstallStage.DOWNLOAD) downloading else unpacking
-                    logLine("==> $label")
-                    event(component, SetupProtocol.Event.Stage(label))
-                }
+        var phase = BuiltinLinux.InstallPhase.COMPATIBILITY
+        return try {
+            linux.install(
+                progress = object : BuiltinLinux.InstallProgress {
+                    override fun phase(which: BuiltinLinux.InstallPhase) {
+                        phase = which
+                        if (which != BuiltinLinux.InstallPhase.DOWNLOAD && which != BuiltinLinux.InstallPhase.EXTRACTION) {
+                            logLine("==> ${which.label}")
+                            event(component, SetupProtocol.Event.Stage(which.label))
+                        }
+                    }
 
-                override fun bytes(done: Long, total: Long) =
-                    event(component, SetupProtocol.Event.Bytes(done, total))
+                    override fun stage(which: BuiltinLinux.InstallStage) {
+                        val label = if (which == BuiltinLinux.InstallStage.DOWNLOAD) downloading else unpacking
+                        logLine("==> $label")
+                        event(component, SetupProtocol.Event.Stage(label))
+                    }
 
-                override fun log(line: String) = logLine(line)
+                    override fun bytes(done: Long, total: Long) =
+                        event(component, SetupProtocol.Event.Bytes(done, total))
 
-                override val cancelled: Boolean get() = this@SetupRunner.cancelled
-            },
-        )
-        if (cancelled) return "cancelled"
-        val probeError = probeLinux(spec, component, freshInstall = true)
-        if (probeError != null) return probeError
-        event(component, SetupProtocol.Event.Version(BuiltinLinux.VERSION))
-        return null
+                    override fun log(line: String) = logLine(line)
+
+                    override val cancelled: Boolean get() = this@SetupRunner.cancelled
+                },
+            )
+            if (cancelled) return "cancelled"
+            phase = BuiltinLinux.InstallPhase.PROOT
+            val probeError = probeLinux(spec, component, freshInstall = true)
+            if (probeError != null) return probeError
+            event(component, SetupProtocol.Event.Version(BuiltinLinux.VERSION))
+            null
+        } catch (error: SetupPersistenceException) {
+            throw error
+        } catch (error: Exception) {
+            if (cancelled) return "cancelled"
+            Log.e(BuiltinLinux.TAG, "Linux setup ${phase.name}: ${BuiltinLinux.failureShape(error)}")
+            if (NativeRuntimeOwnership.isUnknownFailure(error)) NativeRuntimeOwnership.UNKNOWN_CODE
+            else "${phase.label}: ${phase.failure}"
+        }
     }
 
     private fun probeLinux(spec: Spec, component: SetupComponentStatus, freshInstall: Boolean): String? {

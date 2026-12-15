@@ -13,6 +13,8 @@ internal suspend fun OpenAiSseAnthropicRelay.handleOpenAiChunk(chunk: JsonObject
         ?.jsonPrimitiveOrNull()?.intOrNull?.let { outTokens = it }
     val choice = chunk["choices"]?.jsonArray?.firstOrNull() as? JsonObject ?: return
     val finish = choice["finish_reason"]?.jsonPrimitiveOrNull()?.contentOrNull
+    if (finish == "stop" || finish == "length" || finish == "tool_calls") receivedTerminalEvent = true
+    else if (!finish.isNullOrBlank()) invalidFinishReason = true
     if (finish == "tool_calls") stopReason = "tool_use"
     else if (finish == "length") stopReason = "max_tokens"
 

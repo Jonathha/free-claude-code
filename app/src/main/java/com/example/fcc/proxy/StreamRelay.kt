@@ -3,6 +3,10 @@ package com.example.fcc.proxy
 import com.example.fcc.model.ProviderApiFormat
 import okhttp3.Response
 
+internal suspend fun emitInterruptedAnthropicStream(emitLine: suspend (String) -> Unit) {
+    emitLine("event: error\ndata: {\"type\":\"error\",\"error\":{\"type\":\"api_error\",\"message\":\"Resposta do provedor interrompida antes da conclusão.\"}}\n\n")
+}
+
 internal suspend fun streamRelay(
     response: Response,
     clientFormat: ClientWireFormat,

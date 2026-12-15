@@ -27,6 +27,7 @@ open class FccViewModelConversations(application: Application) : FccViewModelCha
             refreshActiveDeepSeekHistory()
             return
         }
+        if (_conversations.value.none { it.id == conversationId }) return
         deepSeekHistoryJob?.cancel()
         if (_isChatStreaming.value) stopChatGeneration()
         removePendingImage()

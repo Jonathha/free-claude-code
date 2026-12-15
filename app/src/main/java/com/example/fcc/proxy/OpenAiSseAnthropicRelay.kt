@@ -14,6 +14,8 @@ internal class OpenAiSseAnthropicRelay(
     internal val toolIndexMap = mutableMapOf<Int, Int>()
     internal var stopReason = "end_turn"
     internal var outTokens = 0
+    internal var receivedTerminalEvent = false
+    internal var invalidFinishReason = false
 
     suspend fun run() {
         emitLine("event: message_start\ndata: ${messageStartEnvelope()}\n\n")
@@ -21,10 +23,18 @@ internal class OpenAiSseAnthropicRelay(
             val line = source.readUtf8Line() ?: break
             if (!line.startsWith("data:")) continue
             val payload = line.removePrefix("data:").trim()
-            if (payload == "[DONE]") break
+            if (payload == "[DONE]") {
+                if (toolIndexMap.isEmpty() && !invalidFinishReason) receivedTerminalEvent = true
+                break
+            }
             if (payload.isEmpty()) continue
             val chunk = runCatching { WireTranslators.parseObject(payload) }.getOrNull() ?: continue
             handleOpenAiChunk(chunk)
+        }
+        if (!receivedTerminalEvent || invalidFinishReason ||
+            (toolIndexMap.isNotEmpty() && stopReason != "tool_use")) {
+            emitInterruptedAnthropicStream(emitLine)
+            return
         }
         finishOpenAiRelay()
     }
