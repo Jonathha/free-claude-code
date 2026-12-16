@@ -1,0 +1,40 @@
+.main.session-main {
+  height: 100dvh;
+  padding: 0;
+  overflow: hidden;
+}
+.session-main .admin-views,
+.session-main .admin-view,
+.session-root {
+  height: 100%;
+  min-height: 0;
+}
+.session-root {
+  padding: 36px clamp(16px, 3vw, 42px) 16px;
+}
+.session-library {
+  height: 100%;
+  overflow: auto;
+}
+.session-markdown table {
+  display: block;
+  overflow-x: auto;
+}
+@media (max-width: 900px) {
+  .app-shell.session-active {
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .app-shell.session-active .sidebar {
+    flex: 0 0 auto;
+  }
+  .main.session-main {
+    flex: 1 1 0;
+    height: auto;
+    min-height: 0;
+  }
+  .session-root {
+    padding: 24px 20px 12px;
+  }
+}

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- OpenCode Mobile may connect to a user-selected LAN or Tailscale host over HTTP. Provider traffic
+     that leaves loopback is still required to use HTTPS in ProviderHttpClients. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

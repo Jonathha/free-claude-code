@@ -1,0 +1,31 @@
+@media (max-width: 700px) {
+  .session-root {
+    padding: 16px 12px 8px;
+  }
+}
+@media (max-width: 600px) {
+  .app-shell.session-active .sidebar {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+  .app-shell.session-active .brand {
+    flex-direction: row;
+    justify-content: flex-start;
+    text-align: left;
+  }
+  .app-shell.session-active .brand-mark {
+    width: 34px;
+    height: 34px;
+  }
+  .app-shell.session-active .section-nav {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .app-shell.session-active .nav-link {
+    justify-content: center;
+    min-height: 34px;
+    padding: 6px 4px;
+    text-align: center;
+    font-size: 11px;
+  }
+}

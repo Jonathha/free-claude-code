@@ -1,0 +1,67 @@
+package com.example.fcc.model
+
+internal fun providerCatalogEntries06(): List<ProviderDescriptor> = listOf(
+ProviderDescriptor(
+            providerId = "kimi_code",
+            displayName = "Kimi Code",
+            websiteUrl = "https://www.kimi.com/code",
+            logoFilename = "kimi-color.svg",
+            credentialEnv = "KIMI_CODE_API_KEY",
+            credentialUrl = "https://www.kimi.com/code/console",
+            defaultBaseUrl = "https://api.kimi.com/coding/v1",
+        ),
+ProviderDescriptor(
+            providerId = "kilo",
+            displayName = "Kilo.ai",
+            websiteUrl = "https://kilo.ai/",
+            logoFilename = "kilocode.svg",
+            credentialEnv = "KILO_API_KEY",
+            credentialUrl = "https://app.kilo.ai",
+            defaultBaseUrl = "https://api.kilo.ai/api/gateway",
+        ),
+ProviderDescriptor(
+            providerId = "minimax",
+            displayName = "MiniMax",
+            websiteUrl = "https://www.minimax.io/",
+            logoFilename = "minimax-color.svg",
+            credentialEnv = "MINIMAX_API_KEY",
+            credentialUrl = "https://platform.minimax.io/user-center/basic-information/interface-key",
+            defaultBaseUrl = "https://api.minimax.io/v1",
+        ),
+ProviderDescriptor(
+            providerId = "cerebras",
+            displayName = "Cerebras",
+            websiteUrl = "https://www.cerebras.ai/",
+            logoFilename = "cerebras-color.svg",
+            credentialEnv = "CEREBRAS_API_KEY",
+            credentialUrl = "https://cloud.cerebras.ai",
+            defaultBaseUrl = "https://api.cerebras.ai/v1",
+        ),
+ProviderDescriptor(
+            providerId = "sambanova",
+            displayName = "SambaNova",
+            websiteUrl = "https://sambanova.ai/",
+            logoFilename = "sambanova-color.svg",
+            credentialEnv = "SAMBANOVA_API_KEY",
+            credentialUrl = "https://cloud.sambanova.ai/apis",
+            defaultBaseUrl = "https://api.sambanova.ai/v1",
+        ),
+ProviderDescriptor(
+            providerId = "fireworks",
+            displayName = "Fireworks",
+            websiteUrl = "https://fireworks.ai/",
+            logoFilename = "fireworks-color.svg",
+            credentialEnv = "FIREWORKS_API_KEY",
+            credentialUrl = "https://fireworks.ai/account/api-keys",
+            defaultBaseUrl = "https://api.fireworks.ai/inference/v1",
+        ),
+ProviderDescriptor(
+            providerId = "novita",
+            displayName = "Novita AI",
+            websiteUrl = "https://novita.ai/",
+            logoFilename = "novita-color.svg",
+            credentialEnv = "NOVITA_API_KEY",
+            credentialUrl = "https://novita.ai/settings/key-management",
+            defaultBaseUrl = "https://api.novita.ai/openai/v1",
+        )
+)

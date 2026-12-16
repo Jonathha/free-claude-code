@@ -1,0 +1,50 @@
+
+.session-shell {
+  display: grid;
+  grid-template-areas:
+    "header"
+    "notice"
+    "transcript"
+    "composer";
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  position: relative;
+}
+
+.session-header {
+  grid-area: header;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.session-header-row {
+  gap: 12px;
+}
+
+.session-title {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  padding: 7px 10px;
+  color: var(--text-strong);
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.session-title:hover,
+.session-title:focus {
+  border-color: var(--line-strong);
+  background: var(--input);
+}
+
+.session-back-button {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.session-back-button:hover {
+  color: var(--text);
+}

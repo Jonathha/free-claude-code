@@ -1,0 +1,67 @@
+package com.example.fcc.model
+
+internal fun providerCatalogEntries08(): List<ProviderDescriptor> = listOf(
+ProviderDescriptor(
+            providerId = "scaleway",
+            displayName = "Scaleway",
+            websiteUrl = "https://www.scaleway.com/",
+            logoFilename = "scaleway.svg",
+            credentialEnv = "SCW_SECRET_KEY",
+            credentialUrl = "https://console.scaleway.com/iam/api-keys",
+            defaultBaseUrl = "https://api.scaleway.ai/v1",
+        ),
+ProviderDescriptor(
+            providerId = "lightning",
+            displayName = "Lightning AI",
+            websiteUrl = "https://lightning.ai/",
+            logoFilename = "lightning.png",
+            credentialEnv = "LIGHTNING_API_KEY",
+            credentialUrl = "https://lightning.ai/lightning-ai/model-apis/models",
+            defaultBaseUrl = "https://lightning.ai/api/v1",
+        ),
+ProviderDescriptor(
+            providerId = "experiential",
+            displayName = "Experiential Labs",
+            websiteUrl = "https://www.experientiallabs.ai/",
+            logoFilename = "experiential.svg",
+            credentialEnv = "EXPLABS_API_KEY",
+            credentialUrl = "https://platform.experientiallabs.ai/settings/api-keys",
+            defaultBaseUrl = "https://api.experientiallabs.ai/v1",
+        ),
+ProviderDescriptor(
+            providerId = "cheaperinference",
+            displayName = "Cheaper Inference",
+            websiteUrl = "https://cheaperinference.com/",
+            logoFilename = "cheaperinference.svg",
+            credentialEnv = "CHEAPER_INFERENCE_API_KEY",
+            credentialUrl = "https://cheaperinference.com/signup",
+            defaultBaseUrl = "https://api.cheaperinference.com/v1",
+        ),
+ProviderDescriptor(
+            providerId = "orcarouter",
+            displayName = "OrcaRouter",
+            websiteUrl = "https://www.orcarouter.ai/",
+            logoFilename = "orcarouter.png",
+            credentialEnv = "ORCAROUTER_API_KEY",
+            credentialUrl = "https://www.orcarouter.ai/console",
+            defaultBaseUrl = "https://api.orcarouter.ai/v1",
+        ),
+ProviderDescriptor(
+            providerId = "atlascloud",
+            displayName = "Atlas Cloud",
+            websiteUrl = "https://www.atlascloud.ai/",
+            logoFilename = "atlascloud.svg",
+            credentialEnv = "ATLASCLOUD_API_KEY",
+            credentialUrl = "https://console.atlascloud.ai/api-keys",
+            defaultBaseUrl = "https://api.atlascloud.ai/v1",
+        ),
+ProviderDescriptor(
+            providerId = "xkiro",
+            displayName = "xKiro",
+            websiteUrl = "https://xkiro.com/",
+            logoFilename = "xkiro.png",
+            credentialEnv = "XKIRO_API_KEY",
+            credentialUrl = "https://xkiro.com/dashboard/api/keys",
+            defaultBaseUrl = "https://api.xkiro.com/v1",
+        )
+)
