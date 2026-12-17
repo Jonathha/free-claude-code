@@ -235,15 +235,54 @@ jobs:
           trap 'rm -f -- "$KEYSTORE_PATH"' EXIT
           printf '%s' "$FCC_RELEASE_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
           unset FCC_RELEASE_KEYSTORE_BASE64
+          if ! keystore_hash="$(keytool -exportcert -keystore "$KEYSTORE_PATH" -alias upload -storepass:env STORE_PASSWORD 2>/dev/null | sha256sum)"; then
+            echo '::error::Cannot read the certificate for alias upload in the release keystore.'
+            exit 1
+          fi
+          if [[ "${keystore_hash%% *}" != "$EXPECTED_CERT" ]]; then
+            echo '::error::Release keystore certificate does not match FCC_RELEASE_CERT_SHA256.'
+            exit 1
+          fi
           gradle :app:assembleRelease --no-daemon --no-build-cache --stacktrace
           apk=app/build/outputs/apk/release/app-release.apk
-          expected="$EXPECTED_CERT"
-          signer="$("$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs "$apk" | awk '/^Signer #[0-9]+ certificate SHA-256 digest:/ {print tolower($NF)}')"
-          [[ "$signer" == "$expected" ]]
-          unzip -Z1 "$apk" > "$RUNNER_TEMP/apk-release-entries.txt"
+          if [[ ! -s "$apk" ]]; then
+            echo "::error::Expected release APK is missing or empty: $apk"
+            exit 1
+          fi
+          if ! cert_output="$("$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs "$apk")"; then
+            echo '::error::apksigner could not verify the release APK signature.'
+            exit 1
+          fi
+          signer="$(LC_ALL=C awk '/^Signer (#[0-9]+|\(.*\)) certificate SHA-256 digest:/ {print tolower($NF)}' <<< "$cert_output")"
+          if [[ -z "$signer" ]]; then
+            echo '::error::apksigner did not report a signing certificate SHA-256 digest.'
+            exit 1
+          fi
+          if [[ "$signer" == *$'\n'* ]]; then
+            echo '::error::apksigner reported more than one signing certificate digest; expected exactly one.'
+            exit 1
+          fi
+          if [[ ! "$signer" =~ ^[a-f0-9]{64}$ ]]; then
+            echo '::error::APK signing certificate SHA-256 digest is malformed.'
+            exit 1
+          fi
+          if [[ "$signer" != "$EXPECTED_CERT" ]]; then
+            echo '::error::APK signing certificate does not match FCC_RELEASE_CERT_SHA256.'
+            exit 1
+          fi
+          entries="$RUNNER_TEMP/apk-release-entries.txt"
+          if ! unzip -Z1 "$apk" > "$entries"; then
+            echo '::error::Cannot list the release APK contents.'
+            exit 1
+          fi
           for abi in arm64-v8a armeabi-v7a x86_64; do
-            grep -Fx "lib/$abi/libfcc_git.so" "$RUNNER_TEMP/apk-release-entries.txt"
-            grep -Fx "lib/$abi/libfcc_git_remote_http.so" "$RUNNER_TEMP/apk-release-entries.txt"
+            for lib in libfcc_git.so libfcc_git_remote_http.so; do
+              entry="lib/$abi/$lib"
+              if ! grep -Fxq -- "$entry" "$entries"; then
+                echo "::error::Required native library is missing from the release APK: $entry"
+                exit 1
+              fi
+            done
           done
           mkdir -p "$RUNNER_TEMP/fcc-release-upload"
           cp "$apk" "$RUNNER_TEMP/fcc-release-upload/free-claude-code.apk"
