@@ -1,7 +1,5 @@
 package com.example.cloud
 
-import android.content.Intent
-import android.os.Process
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.LinearProgressIndicator
@@ -50,11 +48,15 @@ fun CloudNotice(visible: Boolean) {
                         continue
                     }
                     try {
-                        ready = CloudSync.refresh(hash) { progress = it }
+                        ready = CloudSync.refresh(hash) {
+                            if (it != null) ready = null
+                            progress = it
+                        }
                         delay(900000)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
+                        ready = null
                         android.util.Log.w("FCC", "Nuvem indisponível", e)
                         delay(60000)
                     }
@@ -75,10 +77,7 @@ fun CloudNotice(visible: Boolean) {
         text = { Text(if (revision == 0L) "Reabra para voltar à versão instalada."
             else "A revisão $revision foi verificada. Reabra o aplicativo para aplicar.") },
         confirmButton = {
-            TextButton(onClick = {
-                context.startActivity(Intent(context, ReopenActivity::class.java)
-                    .putExtra("source", Process.myPid()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
-            }) { Text("REABRIR O APP") }
+            TextButton(onClick = { ReopenActivity.request(context) }) { Text("REABRIR O APP") }
         },
         dismissButton = { TextButton(onClick = { dismissed = revision }) { Text("Agora não") } },
     )
