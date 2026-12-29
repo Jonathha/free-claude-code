@@ -218,12 +218,9 @@ fun ServerScreen(
                 Spacer(modifier = Modifier.height(8.dp))
                 OutlinedButton(
                     onClick = {
-                        if (com.example.BuildConfig.FCC_EMBEDDED_OC) {
-                            adminCode.value = com.example.fcc.proxy.AdminAccess.issue(config.port)
-                        }
+                        adminCode.value = com.example.fcc.proxy.AdminAccess.issue(config.port)
                         if (!isRunning) onStartServer()
-                        if (com.example.BuildConfig.FCC_EMBEDDED_OC) confirming.value = true
-                        else runCatching { uriHandler.openUri("$endpointUrl/admin") }
+                        confirming.value = true
                     },
                     modifier = Modifier
                         .fillMaxWidth()

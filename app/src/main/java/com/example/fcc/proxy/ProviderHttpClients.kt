@@ -13,8 +13,6 @@ internal fun buildClient(cfg: FccConfig, providerId: String? = null): OkHttpClie
         .connectTimeout((cfg.httpConnectTimeoutSec * 1000).toLong().coerceAtLeast(1000L), TimeUnit.MILLISECONDS)
         .readTimeout((cfg.httpReadTimeoutSec * 1000).toLong().coerceAtLeast(5000L), TimeUnit.MILLISECONDS)
         .writeTimeout((cfg.httpWriteTimeoutSec * 1000).toLong().coerceAtLeast(5000L), TimeUnit.MILLISECONDS)
-        // The app-wide cleartext policy exists for OpenCode's user-selected LAN hosts. FCC provider
-        // traffic outside loopback stays on HTTPS.
         .addInterceptor { chain ->
             val url = chain.request().url
             if (!url.isHttps && !isLoopbackHost(url.host)) {

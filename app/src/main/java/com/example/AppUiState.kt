@@ -35,8 +35,6 @@ internal class AppUiState(
     var settingsScrollY by settingsScrollState
     var settingsSection by settingsSectionState
 
-    var openIntegratedHistory: (() -> Unit)? = null
-
     fun openSettings() {
         settingsScrollY = 0
         openSettingsPage(AppSettingsPage.HOME)
@@ -52,13 +50,7 @@ internal class AppUiState(
         openSettingsPage(AppSettingsPage.TECHNICAL_DIRECT)
     }
 
-    var embeddedSettings = false
-
     fun closeSettingsPage() {
-        if (embeddedSettings) {
-            showSettings = false
-            return
-        }
         val page = settingsPage.parent
         if (page == null) showSettings = false else settingsPage = page
     }

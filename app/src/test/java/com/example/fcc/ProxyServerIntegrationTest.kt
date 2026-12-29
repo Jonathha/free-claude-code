@@ -31,7 +31,6 @@ import java.net.ServerSocket
 class ProxyServerIntegrationTest {
 
     private lateinit var context: Context
-    private lateinit var store: SecureConfigStore
     private lateinit var server: FccProxyServer
     private var port: Int = 18082
     private val http = OkHttpClient()
@@ -41,7 +40,7 @@ class ProxyServerIntegrationTest {
         context = ApplicationProvider.getApplicationContext()
         port = ServerSocket(0).use { it.localPort }
         val logBuffer = ProxyLogBuffer()
-        store = SecureConfigStore(context)
+        val store = SecureConfigStore(context)
         store.replace(FccConfig(port = port, proxyAuthEnabled = true, proxyAuthToken = "test_secret_token"))
         val assets = AssetExtractor(context).apply { ensureExtracted() }
         val providerClient = ProviderHttpClient(store, logBuffer)
@@ -57,20 +56,6 @@ class ProxyServerIntegrationTest {
     @After
     fun teardown() {
         server.stop()
-    }
-
-    @Test
-    fun localSetupPersistsOneTokenAndRunningProxyReadsIt() {
-        val initial = store.current()
-        val results = List(4) { java.util.concurrent.CompletableFuture.supplyAsync { store.ensureLocalProxyAuth() } }
-        val ready = results.first().join()
-        assertTrue(results.all { it.join() == ready })
-        assertEquals(initial.copy(proxyAuthToken = ready.proxyAuthToken), ready)
-        assertEquals(ready, SecureConfigStore(context).current())
-        val models = Request.Builder().url("http://127.0.0.1:$port/v1/models").build()
-        http.newCall(models).execute().use { assertEquals(401, it.code) }
-        val auth = models.newBuilder().header("x-api-key", ready.proxyAuthToken).build()
-        http.newCall(auth).execute().use { assertEquals(200, it.code) }
     }
 
     @Test
@@ -114,15 +99,13 @@ class ProxyServerIntegrationTest {
         // Admin UI HTML + status endpoint on loopback
         val adminStatus = Request.Builder().url("http://127.0.0.1:$port/admin/api/status").get().build()
         http.newCall(adminStatus).execute().use { resp ->
-            assertEquals(if (com.example.BuildConfig.FCC_EMBEDDED_OC) 401 else 200, resp.code)
+            assertEquals(401, resp.code)
         }
-        if (com.example.BuildConfig.FCC_EMBEDDED_OC) {
-            val access = com.example.fcc.proxy.AdminAccess
-            val code = access.issue(port)
-            val authorized = adminStatus.newBuilder().header("X-FCC-Admin", code).build()
-            http.newCall(authorized).execute().use { assertEquals(200, it.code) }
-            access.revoke()
-            http.newCall(authorized).execute().use { assertEquals(401, it.code) }
-        }
+        val access = com.example.fcc.proxy.AdminAccess
+        val code = access.issue(port)
+        val authorized = adminStatus.newBuilder().header("X-FCC-Admin", code).build()
+        http.newCall(authorized).execute().use { assertEquals(200, it.code) }
+        access.revoke()
+        http.newCall(authorized).execute().use { assertEquals(401, it.code) }
     }
 }

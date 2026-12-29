@@ -28,15 +28,6 @@ internal fun AppDialogs(viewModel: FccViewModel, config: FccConfig, ui: AppUiSta
     val webAuthState by viewModel.webAuthState.collectAsStateWithLifecycle()
     val openAiPkceSession by viewModel.openAiPkceSession.collectAsStateWithLifecycle()
     val openAiDeviceSession by viewModel.openAiDeviceSession.collectAsStateWithLifecycle()
-    var returnToModels by remember { mutableStateOf(false) }
-    val openCodeLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        if (result.resultCode == android.app.Activity.RESULT_OK) {
-            returnToModels = true
-            ui.showQuickModelPicker = true
-        }
-    }
     if (ui.showQuickModelPicker) {
         val ime = WindowInsets.ime
         val density = LocalDensity.current
@@ -54,22 +45,7 @@ internal fun AppDialogs(viewModel: FccViewModel, config: FccConfig, ui: AppUiSta
                 ready = true
             }
         }
-        val context = androidx.compose.ui.platform.LocalContext.current
-        val openCode = context.applicationContext as? OpenCodeEntry
-        var ownModels by remember { mutableStateOf(returnToModels) }
-        LaunchedEffect(Unit) { returnToModels = false }
-        if (ready && openCode != null && !ownModels) {
-            ModelSourceDialog(
-                onDismiss = { ui.showQuickModelPicker = false },
-                application = { ownModels = true },
-                openCode = {
-                    ui.showQuickModelPicker = false
-                    val request = openCode.destination(context).putExtra("fcc.models", true)
-                    viewModel.activeConversationId.value?.let { request.putExtra("fcc.owner", it) }
-                    openCodeLauncher.launch(request)
-                },
-            )
-        } else if (ready) ClaudeModelPickerDialog(
+        if (ready) ClaudeModelPickerDialog(
             config = config,
             onDismiss = { ui.showQuickModelPicker = false },
             onSelect = viewModel::quickSelectModelAndEffort,

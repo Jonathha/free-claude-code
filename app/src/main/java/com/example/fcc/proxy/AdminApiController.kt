@@ -27,9 +27,7 @@ class AdminApiController(
     fun renderAdminHtml(): String? {
         val raw = assetExtractor.readAssetText("admin_static/index.html") ?: return null
         val html = raw.replace("__FCC_VERSION__", assetVersion())
-        return if (BuildConfig.FCC_EMBEDDED_OC)
-            html.replace("<head>", "<head><meta name=\"fcc-admin-auth\" content=\"required\">")
-        else html
+        return html.replace("<head>", "<head><meta name=\"fcc-admin-auth\" content=\"required\">")
     }
 
     fun readAsset(filename: String): Pair<ByteArray, String>? {

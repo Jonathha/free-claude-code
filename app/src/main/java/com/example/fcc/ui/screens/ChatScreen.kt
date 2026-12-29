@@ -130,13 +130,6 @@ fun ChatScreen(
     conversationId: String? = null,
     onEditMessage: ((String, String) -> Boolean)? = null,
     onBeforeSend: () -> Boolean = { true },
-    externalModelLabel: String? = null,
-    externalAttachmentPicker: (() -> Unit)? = null,
-    externalDraft: String? = null,
-    externalDraftChanged: ((String) -> Unit)? = null,
-    externalSend: (suspend (String) -> Boolean)? = null,
-    externalFiles: List<String> = emptyList(),
-    removeExternalFile: ((Int) -> Unit)? = null,
 ) {
     val colors = LocalFccColors.current
     val context = LocalContext.current
@@ -181,7 +174,7 @@ fun ChatScreen(
             if (messages.isEmpty()) {
                 ChatScreenEmptyState(
                     config = config,
-                    hasAnyAccount = externalModelLabel != null || hasAnyAccount,
+                    hasAnyAccount = hasAnyAccount,
                     onOpenModelPicker = onOpenModelPicker,
                     onOpenConnect = onOpenConnect,
                     onOpenAdvancedProviders = onOpenAdvancedProviders,
@@ -239,15 +232,7 @@ fun ChatScreen(
             }
         }
 
-        externalFiles.forEachIndexed { index, name ->
-            OutlinedButton(onClick = { removeExternalFile?.invoke(index) }) {
-                Text("Remover • $name", maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
         ChatScreenComposer(
-            externalDraft = externalDraft,
-            externalDraftChanged = externalDraftChanged,
-            externalSend = externalSend,
             externalVoiceText = externalVoiceText,
             onManualDraftEditDuringVoice = onManualDraftEditDuringVoice,
             pendingAttachment = pendingAttachment,
@@ -256,7 +241,7 @@ fun ChatScreen(
             isVoiceListening = isVoiceListening,
             voiceLevel = voiceLevel,
             onToggleVoice = onToggleVoice,
-            onPickImage = externalAttachmentPicker ?: {
+            onPickImage = {
                 imagePickerLauncher.launch(
                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                 )
@@ -265,8 +250,8 @@ fun ChatScreen(
             onSend = { prompt -> onSendMessage(prompt) },
             onBeforeSend = onBeforeSend,
             onStop = onStopStreaming,
-            modelLabel = externalModelLabel ?: if (config.model.startsWith("deepseek_web/")) "DeepSeek" else pickerModelName(config.model),
-            modelEffortLabel = if (externalModelLabel != null) "" else pickerEffortLabel(config.reasoningPolicy),
+            modelLabel = if (config.model.startsWith("deepseek_web/")) "DeepSeek" else pickerModelName(config.model),
+            modelEffortLabel = pickerEffortLabel(config.reasoningPolicy),
             onOpenModelPicker = onOpenModelPicker,
             editingMessage = editingMessage,
             onCancelEdit = { editingMessageId = null },

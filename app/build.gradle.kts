@@ -19,15 +19,14 @@ fun javaBuildString(value: String): String {
 android {
   namespace = "com.example"
   ndkVersion = "27.2.12479018"
-  compileSdk { version = release(37) { minorApiLevel = 1 } }
+  compileSdk { version = release(36) { minorApiLevel = 1 } }
 
   defaultConfig {
     ndk {
       abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
     }
     applicationId = "com.aistudio.freeclaudecode.qx7mwp"
-    // OpenCode Mobile requires API 26; FCC keeps targetSdk 28 for its existing behavior.
-    minSdk = 26
+    minSdk = 24
     targetSdk = 28
     val releaseCode = providers.environmentVariable("FCC_RELEASE_VERSION_CODE").orNull
     versionCode = releaseCode?.let {
@@ -38,7 +37,6 @@ android {
     val updateOrigin = providers.environmentVariable("FCC_UPDATE_BASE_URL").orElse("").get()
     val updatePin = providers.environmentVariable("FCC_UPDATE_PUBLIC_KEY").orElse("").get()
     require(updateOrigin.isBlank() == updatePin.isBlank()) { "Configure both updater values or neither" }
-    buildConfigField("boolean", "FCC_EMBEDDED_OC", "true")
     buildConfigField("String", "FCC_UPDATE_BASE_URL", javaBuildString(updateOrigin))
     buildConfigField("String", "FCC_UPDATE_PUBLIC_KEY", javaBuildString(updatePin))
 
@@ -85,8 +83,8 @@ android {
 
   compileOptions {
     isCoreLibraryDesugaringEnabled = true
-    sourceCompatibility = JavaVersion.VERSION_17
-    targetCompatibility = JavaVersion.VERSION_17
+    sourceCompatibility = JavaVersion.VERSION_11
+    targetCompatibility = JavaVersion.VERSION_11
   }
   buildFeatures {
     compose = true
@@ -101,9 +99,6 @@ android {
   packaging {
     jniLibs {
       useLegacyPackaging = true
-      // Sherpa's JNI bridge needs only libonnxruntime; the two API helper libraries stay out of the APK.
-      keepDebugSymbols += "**/libaiteam_*.so"
-      excludes += listOf("**/libsherpa-onnx-c-api.so", "**/libsherpa-onnx-cxx-api.so")
       keepDebugSymbols += setOf("**/libfcc_git.so", "**/libfcc_git_remote_http.so")
     }
     resources {
@@ -166,13 +161,9 @@ secrets {
 
 googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.WARN }
 
-// The terminal fork is part of the permanent build: :android:terminal resolves the pinned Termux AAR.
-apply(from = rootProject.file("opencode/termux.gradle.kts"))
-
 // Some unused dependencies are commented out below instead of being removed.
 // This makes it easy to add them back in the future if needed.
 dependencies {
-  implementation("com.example.fcc:opencode:5b3fd174")
   implementation(project(":fcc-updater"))
   implementation(platform(libs.androidx.compose.bom))
   // implementation(platform(libs.firebase.bom))

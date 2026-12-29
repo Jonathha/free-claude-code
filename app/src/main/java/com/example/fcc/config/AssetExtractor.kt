@@ -30,30 +30,9 @@ class AssetExtractor(private val context: Context) {
 
     fun readAdminStaticBytes(filename: String): ByteArray? {
         val clean = filename.trimStart('/')
-        if (com.example.BuildConfig.FCC_EMBEDDED_OC) {
-            if (clean.split('/').any { it == "." || it == ".." || it.isEmpty() }) return null
-            if (clean != "session_layout.css" && clean != "app-icon.svg") {
-                return runCatching { context.assets.open("fcc/admin_static/$clean").use { it.readBytes() } }.getOrNull()
-            }
-        }
+        if (clean.split('/').any { it == "." || it == ".." || it.isEmpty() }) return null
         if (clean == "session_layout.css") return adminFragments.sessionLayout?.toByteArray(Charsets.UTF_8)
-        if (clean == "admin.css" || clean in setOf(
-                "admin_part_01.css", "admin_part_02.css", "admin_part_03.css", "admin_part_04.css"
-            )) {
-            val bundled = runCatching {
-                context.assets.open("fcc/admin_static/$clean").use { it.readBytes() }
-            }.getOrNull()
-            if (bundled != null) return bundled
-        }
-        if (clean == "app-icon.svg") {
-            // The extracted asset may still contain the previous launcher artwork.
-            return runCatching { context.assets.open("fcc/app-icon.svg").use { it.readBytes() } }.getOrNull()
-        }
-        val local = File(adminStaticDir, clean)
-        if (local.isFile) {
-            return runCatching { local.readBytes() }.getOrNull()
-        }
-        val assetPath = "fcc/admin_static/$clean"
+        val assetPath = if (clean == "app-icon.svg") "fcc/app-icon.svg" else "fcc/admin_static/$clean"
         return runCatching {
             context.assets.open(assetPath).use { it.readBytes() }
         }.getOrNull()

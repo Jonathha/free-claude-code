@@ -39,7 +39,6 @@ class SecureConfigWriteProtectionTest {
         }.exceptionOrNull() is IllegalStateException)
         assertFalse(transformed)
         assertTrue(runCatching { store.replace(FccConfig(port = 9140)) }.exceptionOrNull() is IllegalStateException)
-        assertTrue(runCatching { store.ensureLocalProxyAuth() }.exceptionOrNull() is IllegalStateException)
         assertArrayEquals(original, file.readBytes())
         assertFalse(File(directory, ".fcc_test_keystore").exists())
     }

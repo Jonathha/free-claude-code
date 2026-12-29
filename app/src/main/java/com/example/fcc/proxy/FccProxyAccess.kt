@@ -14,10 +14,6 @@ internal class FccProxyAccess(
 ) {
     suspend fun verifyProxyAuth(call: RoutingCall): Boolean {
         val cfg = configStore.current()
-        if (AdminAccess.localExecutionStarted && !AdminAccess.protectedProxy(cfg)) {
-            call.respondFccProxyError(HttpStatusCode.Forbidden, "Protected proxy authentication required")
-            return false
-        }
         if (!cfg.proxyAuthEnabled) return true
         val expected = cfg.proxyAuthToken
 
@@ -39,7 +35,6 @@ internal class FccProxyAccess(
 
     suspend fun requireAdmin(call: RoutingCall): Boolean {
         if (!requireLoopback(call)) return false
-        if (!com.example.BuildConfig.FCC_EMBEDDED_OC) return true
         val port = call.request.local.localPort
         if (call.request.header(HttpHeaders.Host) == "127.0.0.1:$port" &&
             AdminAccess.accepts(port, call.request.header("X-FCC-Admin"))) return true

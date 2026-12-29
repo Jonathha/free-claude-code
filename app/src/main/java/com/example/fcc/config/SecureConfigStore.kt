@@ -4,7 +4,6 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import com.example.fcc.model.FccConfig
-import com.example.fcc.proxy.AdminAccess
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -34,14 +33,6 @@ class SecureConfigStore(private val context: Context) {
     val config: StateFlow<FccConfig> = _config.asStateFlow()
 
     fun current(): FccConfig = _config.value
-
-    internal fun ensureLocalProxyAuth(): FccConfig = synchronized(lock) {
-        // Never replace saved credentials with defaults after a failed keystore read.
-        checkWritable()
-        val current = _config.value
-        val next = AdminAccess.forLocalExecution(current)
-        if (next === current) current else replace(next)
-    }
 
     fun update(transform: (FccConfig) -> FccConfig): FccConfig {
         synchronized(lock) {

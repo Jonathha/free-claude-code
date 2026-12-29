@@ -13,22 +13,11 @@ import kotlinx.coroutines.launch
 
 @Composable
 internal fun AppSidebar(config: FccConfig, viewModel: FccViewModel, ui: AppUiState) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val openCode = context.applicationContext as? OpenCodeEntry
-    val settings = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        if (result.resultCode == android.app.Activity.RESULT_OK) ui.showQuickModelPicker = true
-    }
     val serverState by viewModel.serverState.collectAsStateWithLifecycle()
     val conversations by viewModel.conversations.collectAsStateWithLifecycle()
     val activeConversationId by viewModel.activeConversationId.collectAsStateWithLifecycle()
     LaunchedEffect(ui.drawerState.currentValue) {
         if (ui.drawerState.currentValue == DrawerValue.Closed) ui.showConversationSearch = false
-        else ui.openIntegratedHistory?.let { launchHistory ->
-            launchHistory()
-            ui.scope.launch { ui.drawerState.close() }
-        }
     }
     val subtitle = sidebarStatusSubtitle(config, serverState is ProxyServerState.Running)
     ChatSidebarDrawerContent(
@@ -52,8 +41,7 @@ internal fun AppSidebar(config: FccConfig, viewModel: FccViewModel, ui: AppUiSta
         onOpenSettings = {
             ui.scope.launch {
                 ui.drawerState.close()
-                if (openCode == null) ui.openSettings()
-                else settings.launch(openCode.destination(context).putExtra("fcc.settings", true))
+                ui.openSettings()
             }
         },
     )

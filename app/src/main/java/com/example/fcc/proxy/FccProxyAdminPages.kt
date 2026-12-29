@@ -30,11 +30,9 @@ internal fun Route.installFccProxyAdminPages(adminController: AdminApiController
 
 private suspend fun serveFccProxyAdminPage(call: RoutingCall, adminController: AdminApiController, access: FccProxyAccess) {
     if (!access.requireLoopback(call)) return
-    if (com.example.BuildConfig.FCC_EMBEDDED_OC) {
-        call.response.header("Cache-Control", "no-store")
-        call.response.header("X-Frame-Options", "DENY")
-        call.response.header("Referrer-Policy", "no-referrer")
-    }
+    call.response.header("Cache-Control", "no-store")
+    call.response.header("X-Frame-Options", "DENY")
+    call.response.header("Referrer-Policy", "no-referrer")
     val html = adminController.renderAdminHtml()
     if (html == null) {
         call.respondFccProxyError(HttpStatusCode.NotFound, "Admin UI assets missing")
