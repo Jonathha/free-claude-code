@@ -46,12 +46,7 @@ internal class ReleaseVerifier(key: String, private val siteOrigin: HttpUrl? = n
 
     val enabled: Boolean get() = pin != null
 
-    fun read(
-        envelope: ByteArray,
-        installedVersion: Int,
-        now: Long = System.currentTimeMillis() / 1000,
-        requireFresh: Boolean = true,
-    ): ReleaseManifest? = runCatching {
+    fun verifiedPayload(envelope: ByteArray): ByteArray {
         require(envelope.size in 1..ENVELOPE_BYTES)
         val key = requireNotNull(pin)
         val wrapper = envelope.jsonObject()
@@ -63,6 +58,16 @@ internal class ReleaseVerifier(key: String, private val siteOrigin: HttpUrl? = n
         signature.initVerify(key)
         signature.update(bytes)
         require(signature.verify(raw.toDerEcdsa()))
+        return bytes
+    }
+
+    fun read(
+        envelope: ByteArray,
+        installedVersion: Int,
+        now: Long = System.currentTimeMillis() / 1000,
+        requireFresh: Boolean = true,
+    ): ReleaseManifest? = runCatching {
+        val bytes = verifiedPayload(envelope)
         val body = bytes.jsonObject()
         // Accept the retired field only when absent/null so pre-migration manifests remain safe.
         require(body.keys.all { it in setOf("schema", "forVersionCode", "issuedAt", "expiresAt", "apk", "content") })
@@ -193,3 +198,6 @@ private fun JsonObject.optionalNull(key: String): Boolean = when (val value: Jso
     null, JsonNull -> true
     else -> false
 }
+
+fun verifyCloudEnvelope(key: String, envelope: ByteArray): ByteArray =
+    ReleaseVerifier(key).verifiedPayload(envelope)

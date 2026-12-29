@@ -69,6 +69,8 @@ object ReleasePresence {
 
     fun clearPendingLogs() = writer?.clear() ?: true
 
+    fun authorizedHash(): String? = registered?.hash?.takeIf { authorized() }
+
     fun canSign() = registered != null && authorized()
 
     private fun authorized() = state == Authorization.ACTIVE || state == Authorization.RETIRED

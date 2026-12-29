@@ -1,5 +1,6 @@
 package com.example.fcc.terminal
 
+import com.example.cloud.CloudRuntime
 import android.content.Context
 import android.os.Build
 import android.os.SystemClock
@@ -7,7 +8,7 @@ import android.system.Os
 import java.io.File
 import java.util.concurrent.TimeUnit
 
-/** Uses only the native executable and certificate installed with this APK. */
+/** Use the verified executable and certificate from the same revision. */
 internal class BundledGitRuntime(private val context: Context) {
     @Volatile private var prepared: File? = null
 
@@ -27,7 +28,7 @@ internal class BundledGitRuntime(private val context: Context) {
     }
 
     private fun prepare(): File {
-        val native = File(context.applicationInfo.nativeLibraryDir)
+        val native = CloudRuntime.nativeDir ?: File(context.applicationInfo.nativeLibraryDir)
         val git = File(native, "libfcc_git.so")
         val http = File(native, "libfcc_git_remote_http.so")
         check(git.isFile && git.canExecute() && http.isFile && http.canExecute())
@@ -43,7 +44,7 @@ internal class BundledGitRuntime(private val context: Context) {
         link(File(bin, "git-remote-https"), http)
         val temporary = File.createTempFile("ca-", ".tmp", root)
         try {
-            context.assets.open("git-runtime/ca-certificates.crt").use { input ->
+            CloudRuntime.open(context.assets, "git-runtime/ca-certificates.crt").use { input ->
                 temporary.outputStream().use { input.copyTo(it) }
             }
             check(temporary.length() > 0)

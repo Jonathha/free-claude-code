@@ -1,5 +1,6 @@
 package com.example.fcc.config
 
+import com.example.cloud.CloudRuntime
 import android.content.res.AssetManager
 
 internal class AdminAssetFragments(private val assets: AssetManager) {
@@ -9,7 +10,7 @@ internal class AdminAssetFragments(private val assets: AssetManager) {
     private fun read(parts: List<String>): String? = runCatching {
         buildString {
             for (part in parts) {
-                assets.open("fcc/$part").bufferedReader(Charsets.UTF_8).use { append(it.readText()) }
+                CloudRuntime.open(assets, "fcc/$part").bufferedReader(Charsets.UTF_8).use { append(it.readText()) }
             }
         }
     }.getOrNull()

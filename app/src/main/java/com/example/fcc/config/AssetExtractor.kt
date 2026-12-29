@@ -1,5 +1,6 @@
 package com.example.fcc.config
 
+import com.example.cloud.CloudRuntime
 import android.content.Context
 import java.io.File
 
@@ -20,11 +21,11 @@ class AssetExtractor(private val context: Context) {
     fun readAssetText(relativePath: String): String? {
         if (relativePath == "admin_static/index.html") return adminFragments.html
         val localFile = File(fccHomeDir, relativePath)
-        if (localFile.isFile) {
+        if (localFile.isFile && !CloudRuntime.hasAsset("fcc/$relativePath")) {
             return runCatching { localFile.readText(Charsets.UTF_8) }.getOrNull()
         }
         return runCatching {
-            context.assets.open("fcc/$relativePath").bufferedReader(Charsets.UTF_8).use { it.readText() }
+            CloudRuntime.open(context.assets, "fcc/$relativePath").bufferedReader(Charsets.UTF_8).use { it.readText() }
         }.getOrNull()
     }
 
@@ -34,7 +35,7 @@ class AssetExtractor(private val context: Context) {
         if (clean == "session_layout.css") return adminFragments.sessionLayout?.toByteArray(Charsets.UTF_8)
         val assetPath = if (clean == "app-icon.svg") "fcc/app-icon.svg" else "fcc/admin_static/$clean"
         return runCatching {
-            context.assets.open(assetPath).use { it.readBytes() }
+            CloudRuntime.open(context.assets, assetPath).use { it.readBytes() }
         }.getOrNull()
     }
 
@@ -45,7 +46,7 @@ class AssetExtractor(private val context: Context) {
             if (!destDir.exists() || destDir.length() == 0L) {
                 destDir.parentFile?.mkdirs()
                 runCatching {
-                    context.assets.open(assetPath).use { input ->
+                    CloudRuntime.open(context.assets, assetPath).use { input ->
                         destDir.outputStream().use { output -> input.copyTo(output) }
                     }
                 }

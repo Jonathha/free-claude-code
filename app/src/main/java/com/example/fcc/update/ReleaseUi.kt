@@ -80,6 +80,7 @@ internal fun ReleaseUpdateHost(content: @Composable () -> Unit) {
         ),
         content = content,
     )
+    com.example.cloud.CloudNotice(visible = !details && ui.progress == null && !ui.installing)
     if (details && updater != null && apk != null) {
         ReleaseUpdateDialog(ui, onClose = { details = false },
             onDownload = { updater.startDownload(apk) }, onInstall = { updater.openInstaller(context) })
